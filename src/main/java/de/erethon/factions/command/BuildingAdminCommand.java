@@ -18,7 +18,7 @@ public class BuildingAdminCommand extends FCommand {
         setPermission("factions.buildingadmin");
         setPlayerCommand(true);
         setMaxArgs(5);
-        setFUsage("/f buildingadmin");
+        setFUsage("buildingadmin");
         setDescription("...");
         addSubCommand(new BuildingSectionCommand());
         setAllExecutionPrefixes();

@@ -44,7 +44,7 @@ public final class FactionBuildingUi {
         for (int i = 0; i < 5 && current * 5 + i < all.size(); i++) {
             Building row = all.get(current * 5 + i);
             Component name = ui.local(player, ui.buildingName(row.getId()));
-            ui.put(page, "row_" + i, row == building ? name.color(NamedTextColor.GOLD) : name);
+            ui.put(page, "row_" + i, row == building ? name.color(FactionEconomyUi.COPPER) : name);
             page.action("building:" + i, click -> showCatalog(click, faction, current, row));
         }
         ui.pager(player, page, current, last,
@@ -116,7 +116,7 @@ public final class FactionBuildingUi {
                 ? ui.tr(player, "output_buffer", Component.text(site.getOutputBufferItemCount()),
                     Component.text(site.getOutputBufferCapacityItems())) : ui.tr(player, "no_output_buffer"));
         page.meter("progress", (site.isUpgradeInProgress() ? site.getUpgradeProgressPercent() : site.getProgressPercent()) / 100.0,
-                NamedTextColor.AQUA);
+                FactionEconomyUi.SEA);
         ui.put(page, "requirements_label", ui.tr(player, "work_and_blockers"));
         List<Component> blockers = new ArrayList<>();
         if (!site.getMissingSections().isEmpty()) blockers.add(ui.tr(player, "missing_sections",
@@ -160,7 +160,7 @@ public final class FactionBuildingUi {
             int index = current * 4 + i;
             BuildingUserConfig.Setting row = settings.get(index);
             ui.put(page, "row_" + i, ui.local(player, row.displayName())
-                    .color(index == selected ? NamedTextColor.GOLD : NamedTextColor.WHITE));
+                    .color(index == selected ? FactionEconomyUi.COPPER : NamedTextColor.WHITE));
             page.action("setting:" + i, click -> showSettings(click, site, current, index, 0));
         }
         ui.pager(player, page, current, last,
@@ -177,7 +177,7 @@ public final class FactionBuildingUi {
             BuildingUserConfig.Option option = options.get(offset + i);
             boolean available = option.available(faction);
             Component label = ui.local(player, option.displayName());
-            ui.put(page, "option_" + i, label.color(option.id().equals(chosen) ? NamedTextColor.GOLD
+            ui.put(page, "option_" + i, label.color(option.id().equals(chosen) ? FactionEconomyUi.COPPER
                     : available ? NamedTextColor.WHITE : NamedTextColor.GRAY));
             if (available && site.canConfigure(player)) page.action("option:" + i, click -> {
                 if (site.canConfigure(click) && option.available(site.getFaction()))

@@ -13,9 +13,10 @@ public class EconomyCommand extends FCommand {
         setCommand("economy");
         setAliases("eco");
         setPermission("factions.economy");
+        setMinMaxArgs(0, 1);
         setPlayerCommand(true);
-        setFUsage("/f economy");
-        setDescription("...");
+        setFUsage("economy [full|war|front|chest|charter]");
+        setDescription("Opens the faction ledger");
     }
 
     @Override
@@ -23,6 +24,20 @@ public class EconomyCommand extends FCommand {
         Player player = (Player) sender;
         FPlayer fPlayer = getFPlayer(player);
         Faction faction = getFaction(fPlayer);
-        FactionEconomyUi.get().showOverview(player, faction);
+        if (args.length > 1 && args[1].equalsIgnoreCase("war")) {
+            FactionEconomyUi.get().war().showLogistics(player, faction, 0, 0);
+        } else if (args.length > 1 && args[1].equalsIgnoreCase("front")) {
+            FactionEconomyUi.get().war().showFront(player, faction, 0, null);
+        } else if (args.length > 1 && args[1].equalsIgnoreCase("chest")) {
+            FactionEconomyUi.get().war().showChest(player, faction, 0, 0);
+        } else if (args.length > 1 && args[1].equalsIgnoreCase("charter")) {
+            de.erethon.factions.economy.gui.CharterDialog.show(player, faction);
+        } else if (args.length > 1 && args[1].equalsIgnoreCase("full")) {
+            FactionEconomyUi.get().showOverview(player, faction);
+        } else if (plugin.getEconomyRules().memberView() && !faction.isPrivileged(fPlayer)) {
+            de.erethon.factions.economy.gui.MemberEconomyDialog.show(player, faction);
+        } else {
+            FactionEconomyUi.get().showOverview(player, faction);
+        }
     }
 }

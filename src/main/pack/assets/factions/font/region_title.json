@@ -1,0 +1,18 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "factions:font/region_title.png",
+      "ascent": 9,
+      "height": 12,
+      "chars": [""]
+    },
+    {
+      "type": "ttf",
+      "file": "factions_ui:body.ttf",
+      "shift": [0, 0],
+      "size": 11,
+      "oversample": 4
+    }
+  ]
+}

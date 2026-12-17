@@ -1,0 +1,554 @@
+{
+  "atmosphere.loop.exalted": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/exalted",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.ancient": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/ancient",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.mire": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/mire",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.battlefield": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/battlefield",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.dust": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/dust",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.snow": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/snow",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.ember": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/ember",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.blood": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/blood",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.greenwood": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/greenwood",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.arbor": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/arbor",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.birch": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/birch",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.taiga": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/taiga",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.pine": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/pine",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.blossom": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/blossom",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.loop.autumn": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/loop/autumn",
+        "stream": true
+      }
+    ]
+  },
+  "atmosphere.voice.chime": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/chime1",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/chime2",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/chime3",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.nightingale": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/nightingale1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/nightingale2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/nightingale3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/nightingale4",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/nightingale5",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.blackbird": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/blackbird1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/blackbird2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/blackbird3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/blackbird4",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.owl": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/owl1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/owl2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/owl3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.raven": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/raven1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/raven2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/raven3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.loon": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/loon1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/loon2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/loon3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.crow": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/crow1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/crow2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/crow3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.wolf": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/wolf1",
+        "volume": 0.65,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/wolf2",
+        "volume": 0.65,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/wolf3",
+        "volume": 0.65,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.cicada": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/cicada1",
+        "volume": 0.3,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/cicada2",
+        "volume": 0.3,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/cicada3",
+        "volume": 0.3,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.cricket": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/cricket1",
+        "volume": 0.25,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/cricket2",
+        "volume": 0.25,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.frog": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/frog1",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/frog2",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.eagle": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/eagle1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/eagle2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.tree_creak": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/tree_creak1",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/tree_creak2",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/tree_creak3",
+        "volume": 0.5,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.rumble": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/rumble1",
+        "volume": 0.9,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/rumble2",
+        "volume": 0.9,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/rumble3",
+        "volume": 0.9,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.mud_pot": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/mud_pot1",
+        "volume": 0.6,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/mud_pot2",
+        "volume": 0.6,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/mud_pot3",
+        "volume": 0.6,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/mud_pot4",
+        "volume": 0.6,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/mud_pot5",
+        "volume": 0.6,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.chaffinch": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/chaffinch1",
+        "volume": 0.4,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/chaffinch2",
+        "volume": 0.4,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/chaffinch3",
+        "volume": 0.4,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.chiffchaff": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/chiffchaff1",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/chiffchaff2",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/chiffchaff3",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.wren": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/wren1",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.pigeon": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/pigeon1",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/pigeon2",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/pigeon3",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.woodpecker": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/woodpecker1",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/woodpecker2",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/woodpecker3",
+        "volume": 0.45,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.nightjar": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/nightjar1",
+        "volume": 0.3,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/nightjar2",
+        "volume": 0.3,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.breeze": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/breeze1",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/breeze2",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/breeze3",
+        "volume": 0.35,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "atmosphere.voice.gust": {
+    "sounds": [
+      {
+        "name": "factions:atmosphere/voice/gust1",
+        "volume": 0.55,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/gust2",
+        "volume": 0.55,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "factions:atmosphere/voice/gust3",
+        "volume": 0.55,
+        "attenuation_distance": 48
+      }
+    ]
+  }
+}

@@ -2,6 +2,8 @@ package de.erethon.factions.command;
 
 import de.erethon.factions.command.logic.FCommand;
 import de.erethon.factions.data.FMessage;
+import de.erethon.factions.economy.FStorage;
+import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
@@ -11,6 +13,11 @@ import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarObjectiveTier;
 import de.erethon.factions.war.WarObjectiveUpgrade;
+import de.erethon.factions.war.WarUpgradeConfig;
+import de.erethon.factions.war.entities.caravans.ActiveCaravanRoute;
+import de.erethon.factions.war.logistics.SupplyDispatcher;
+import de.erethon.factions.war.entities.caravans.CaravanRoute;
+import de.erethon.factions.war.entities.caravans.CaravanRouting;
 import de.erethon.factions.war.structure.CrystalWarStructure;
 import de.erethon.factions.war.structure.WarCastleStructure;
 import net.kyori.adventure.text.Component;
@@ -18,18 +25,20 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 public class ObjectiveCommand extends FCommand {
 
-    private static final List<String> SUBCOMMANDS = List.of("info", "claim", "upgrade", "repair", "waypoint", "tier", "debug");
+    private static final List<String> SUBCOMMANDS = List.of("info", "claim", "upgrade", "supply", "repair", "waypoint", "tier", "debug");
 
     public ObjectiveCommand() {
         setCommand("objective");
         setAliases("obj");
         setMinMaxArgs(0, Integer.MAX_VALUE);
         setPermissionFromName();
-        setFUsage(getCommand() + " [info|claim|upgrade|repair|waypoint|tier|debug]");
+        setFUsage(getCommand() + " [info|claim|upgrade|supply|repair|waypoint|tier|debug]");
         setDescription("War objective commands");
     }
 
@@ -40,6 +49,7 @@ public class ObjectiveCommand extends FCommand {
             case "info" -> sendInfo(sender, getWarRegion(sender, args.length >= 3 ? args[2] : null));
             case "claim" -> claim(sender, getWarRegion(sender, args.length >= 3 ? args[2] : null));
             case "upgrade" -> upgrade(sender, args, getWarRegion(sender, args.length >= 4 ? args[3] : null));
+            case "supply" -> supply(sender, args, getWarRegion(sender, args.length >= 5 ? args[4] : null));
             case "repair" -> repair(sender, getWarRegion(sender, args.length >= 3 ? args[2] : null));
             case "waypoint" -> waypoint(sender, getWarRegion(sender, args.length >= 3 ? args[2] : null));
             case "tier" -> tier(sender, args, getWarRegion(sender, args.length >= 4 ? args[3] : null));
@@ -73,7 +83,8 @@ public class ObjectiveCommand extends FCommand {
                 ? FMessage.WAR_OBJECTIVE_INFO_CONTESTED_YES.message(formatPercent(tracker.getHighestCaptureProgressPercent()))
                 : FMessage.WAR_OBJECTIVE_INFO_CONTESTED_NO.message(formatPercent(tracker.getHighestCaptureProgressPercent())));
         sender.sendMessage(waypointState(tracker));
-        sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_REPAIR_SUPPLIES.message(String.valueOf(tracker.getRepairSupplies())));
+        sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_REPAIR_SUPPLIES.message(tracker.getRepairSupplies() + "/" + tracker.getDepotCapacity()));
+        sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_DEPOT.message(String.valueOf(tracker.getDepotCapacity()), CaravanRouting.describeCargo(tracker.getDepot())));
         sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_UPGRADES.message(Arrays.toString(Arrays.stream(WarObjectiveUpgrade.values()).filter(upgrade -> tracker.getUpgradeLevel(upgrade) > 0).map(upgrade -> upgrade.name() + "=" + tracker.getUpgradeLevel(upgrade)).toArray())));
         sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_CRYSTALS.message(String.valueOf(region.getStructures(CrystalWarStructure.class).values().stream().filter(c -> !c.isDepleted()).count())));
     }
@@ -90,19 +101,96 @@ public class ObjectiveCommand extends FCommand {
     }
 
     private void upgrade(CommandSender sender, String[] args, WarRegion region) {
-        assure(args.length >= 3, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, "");
+        RegionalWarTracker tracker = region.getRegionalWarTracker();
         FPlayer fPlayer = getFPlayer(sender);
+        if (args.length < 3) {
+            if (sender instanceof Player player && fPlayer.getFaction() != null && fPlayer.getAlliance() == region.getAlliance()) {
+                de.erethon.factions.economy.gui.FactionEconomyUi.get().war().showFront(player, fPlayer.getFaction(), 0, region);
+            } else {
+                listUpgrades(sender, fPlayer, region);
+            }
+            return;
+        }
         assurePlayerHasFaction(fPlayer);
         WarObjectiveUpgrade upgrade = WarObjectiveUpgrade.getByName(args[2]);
         assure(upgrade != null, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, args[2]);
-        double cost = region.getRegionalWarTracker().getModifiedUpgradeCost(fPlayer.getAlliance(), upgrade, region.getRegionalWarTracker().getUpgradeLevel(upgrade) + 1);
-        boolean success = region.getRegionalWarTracker().buyUpgrade(fPlayer.getFaction(), upgrade, fPlayer.getPlayer());
-        assure(success, FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY, String.valueOf(cost));
+        WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(fPlayer.getAlliance(), upgrade, tracker.getUpgradeLevel(upgrade) + 1);
+        RegionalWarTracker.UpgradePurchase result = tracker.buyUpgrade(fPlayer.getFaction(), upgrade, fPlayer.getPlayer());
+        switch (result) {
+            case NOT_OPERATOR -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR, region.getName());
+            case NOT_SUPPORTED -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED, upgrade.name());
+            case MAX_LEVEL -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED, upgrade.name());
+            case MISSING_DEPOT -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING, String.join(", ", tracker.getMissingDepotCost(cost)));
+            case MISSING_HERONE -> assure(false, FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY, String.valueOf(cost.herone()));
+            case SUCCESS -> {
+            }
+        }
         region.saveData();
         sender.sendMessage(FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));
         if (upgrade == WarObjectiveUpgrade.WAYPOINT) {
             FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
         }
+    }
+
+    private void listUpgrades(CommandSender sender, FPlayer fPlayer, WarRegion region) {
+        RegionalWarTracker tracker = region.getRegionalWarTracker();
+        sender.sendMessage(FMessage.WAR_OBJECTIVE_UPGRADE_LIST_HEADER.message(region.getName()));
+        for (WarObjectiveUpgrade upgrade : WarObjectiveUpgrade.values()) {
+            if (upgrade == WarObjectiveUpgrade.WAYPOINT && !tracker.getTier().supportsWaypoint()) {
+                continue;
+            }
+            int level = tracker.getUpgradeLevel(upgrade);
+            String max = String.valueOf(tracker.getMaxUpgradeLevel(upgrade));
+            WarUpgradeConfig.UpgradeCost next = tracker.getModifiedUpgradeCost(fPlayer == null ? null : fPlayer.getAlliance(), upgrade, level + 1);
+            sender.sendMessage(next == null
+                    ? FMessage.WAR_OBJECTIVE_UPGRADE_LIST_MAXED.message(upgrade.name(), String.valueOf(level), max)
+                    : FMessage.WAR_OBJECTIVE_UPGRADE_LIST_ENTRY.message(upgrade.name(), String.valueOf(level), max, next.describe()));
+        }
+    }
+
+    /**
+     * /f objective supply <resource|supplies> <amount> [region]
+     * Sends goods from the town stock to the objective's front depot by caravan.
+     */
+    private void supply(CommandSender sender, String[] args, WarRegion region) {
+        assure(args.length >= 4, FMessage.ERROR_WAR_OBJECTIVE_UNKNOWN_CARGO, "");
+        FPlayer fPlayer = getFPlayer(sender);
+        assurePlayerHasFaction(fPlayer);
+        Faction faction = fPlayer.getFaction();
+        assureSenderHasModPerms(sender, faction);
+        assure(region.getAlliance() != null && region.getAlliance() == faction.getAlliance(), FMessage.ERROR_PERMITLESS_ALLIANCE);
+        boolean supplies = args[2].equalsIgnoreCase(WarUpgradeConfig.SUPPLIES);
+        Resource resource = supplies ? null : Resource.getById(args[2]);
+        assure(supplies || resource != null, FMessage.ERROR_WAR_OBJECTIVE_UNKNOWN_CARGO, args[2]);
+        int amount = parseInt(args[3]);
+        assure(amount > 0, FMessage.ERROR_WAR_OBJECTIVE_UNKNOWN_CARGO, args[3]);
+
+        RegionalWarTracker tracker = region.getRegionalWarTracker();
+        CaravanRouting routing = plugin.getWar().getCaravanRouting();
+        CaravanRoute route = routing.findSupplyRoute(region, faction.getAlliance());
+        assure(route != null, FMessage.ERROR_WAR_OBJECTIVE_NO_SUPPLY_ROUTE, region.getName());
+
+        SupplyDispatcher dispatcher = plugin.getWar().getSupplyDispatcher();
+        int space = dispatcher.getRoom(region, resource);
+        String cargoName = supplies ? WarUpgradeConfig.SUPPLIES : resource.getId();
+        assure(amount <= space, FMessage.ERROR_WAR_OBJECTIVE_DEPOT_FULL, region.getName(), String.valueOf(space), cargoName);
+
+        FStorage storage = faction.getStorage();
+        ActiveCaravanRoute caravan;
+        if (supplies) {
+            int available = dispatcher.getRationStock(faction);
+            assure(available >= amount, FMessage.ERROR_WAR_OBJECTIVE_NOT_ENOUGH_STOCK, String.valueOf(available), cargoName);
+            dispatcher.takeRations(storage, amount);
+            caravan = routing.newRouteFromStartToFinish(route.start(), route.end(), amount, Map.of(), faction.getId());
+        } else {
+            int available = storage.getResource(resource);
+            assure(available >= amount, FMessage.ERROR_WAR_OBJECTIVE_NOT_ENOUGH_STOCK, String.valueOf(available), cargoName);
+            storage.removeResource(resource, amount);
+            caravan = routing.newRouteFromStartToFinish(route.start(), route.end(), 0, Map.of(resource, amount), faction.getId());
+        }
+        routing.startRoute(caravan, false);
+        tracker.addContribution(faction, "supplies_sent", amount);
+        sender.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(amount + " " + cargoName, route.start().getRegion().getName(), region.getName()));
     }
 
     private void repair(CommandSender sender, WarRegion region) {
@@ -114,6 +202,11 @@ public class ObjectiveCommand extends FCommand {
         assure(castle != null, FMessage.ERROR_WAR_OBJECTIVE_NOT_FOUND, "castle");
         castle.startRepair();
         region.getRegionalWarTracker().addContribution(fPlayer.getFaction(), "repairs_started", 1);
+        int repairScore = plugin.getScoringConfig().getRepairScore();
+        if (repairScore > 0 && plugin.getCurrentWarPhase().isInfluencingScoring() && plugin.getWar() != null) {
+            plugin.getWar().getScore().add(region.getAlliance(), repairScore, de.erethon.factions.war.WarScoreType.DEFENSE);
+        }
+        plugin.getWarCampaign().award(fPlayer, de.erethon.factions.war.campaign.TrackEvent.REPAIR);
         region.saveData();
         sender.sendMessage(FMessage.WAR_OBJECTIVE_REPAIR_STARTED.message(region.getName()));
     }
@@ -178,6 +271,17 @@ public class ObjectiveCommand extends FCommand {
         }
         if (args.length == 3 && "upgrade".equalsIgnoreCase(args[1])) {
             return getTabList(Arrays.stream(WarObjectiveUpgrade.values()).map(Enum::name).toList(), args[2]);
+        }
+        if (args.length == 3 && "supply".equalsIgnoreCase(args[1])) {
+            List<String> cargo = new java.util.ArrayList<>(Arrays.stream(Resource.values()).map(Resource::getId).toList());
+            cargo.add(0, WarUpgradeConfig.SUPPLIES);
+            return getTabList(cargo, args[2]);
+        }
+        if (args.length == 5 && "supply".equalsIgnoreCase(args[1])) {
+            if (sender instanceof Player player) {
+                return getTabRegions(player, args[4]);
+            }
+            return getTabRegions(args[4]);
         }
         if (args.length == 3 && "tier".equalsIgnoreCase(args[1])) {
             return getTabList(Arrays.stream(WarObjectiveTier.values()).map(Enum::name).toList(), args[2]);

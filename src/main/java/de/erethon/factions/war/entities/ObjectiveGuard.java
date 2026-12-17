@@ -59,6 +59,7 @@ public class ObjectiveGuard extends Vindicator {
     private Alliance alliance;
     private Region region;
     private RegionStructure structure;
+    private boolean militia;
 
     public ObjectiveGuard(EntityType<? extends Vindicator> type, Level world) {
         super(type, world);
@@ -80,6 +81,9 @@ public class ObjectiveGuard extends Vindicator {
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(plugin.getFConfig().getDefaultObjectiveGuardHealth());
         if (alliance.hasPolicy(FPolicy.STRONGER_OBJECTIVE_GUARDS)) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * 1.5);
+        }
+        if (plugin.getWarCampaign() != null && alliance.getWarCouncil().isActive(de.erethon.factions.war.campaign.WarCouncil.Buff.GUARD_HEALTH, plugin.getCurrentWarPhase().isAllowPvP())) {
+            getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * (1 + plugin.getWarCampaign().getConfig().getCouncilGuardHealth()));
         }
         if (alliance.hasPolicy(FPolicy.OBJECTIVE_GUARDS_REGEN)) {
             getAttribute(Attributes.STAT_HEALTH_REGEN).setBaseValue(0.1);
@@ -123,7 +127,7 @@ public class ObjectiveGuard extends Vindicator {
         }
         if (entity instanceof Player player) {
             FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer((org.bukkit.entity.Player) player.getBukkitEntity());
-            return region.getFaction() != null && fPlayer.getRelation(alliance) == Relation.ENEMY;
+            return fPlayer != null && (militia || region.getFaction() != null) && fPlayer.getRelation(alliance) == Relation.ENEMY;
         }
         return false;
     }
@@ -148,6 +152,29 @@ public class ObjectiveGuard extends Vindicator {
             return super.getEntityData();
         }
         return dataPlayer.getEntityData();
+    }
+
+    /**
+     * Turns this guard into Landsturm militia: weaker or stronger by the multiplier, defends alliance-owned
+     * regions without a faction too, and is never saved with the chunk.
+     */
+    public void makeMilitia(double healthMultiplier) {
+        militia = true;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * healthMultiplier);
+        setHealth(getMaxHealth());
+    }
+
+    public boolean isMilitia() {
+        return militia;
+    }
+
+    public @org.jetbrains.annotations.Nullable Region getGuardedRegion() {
+        return region;
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return !militia && super.shouldBeSaved();
     }
 
     @Override

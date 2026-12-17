@@ -1,0 +1,27 @@
+# World-boss timetable (content configuration, editable in Hermes: Factions > World Bosses).
+#
+# Each meta starts a QuestsXL event at fixed times of day (server time, Europe/Berlin). Use the
+# first event of an event chain (eventChains.yml) so the meta runs through its steps into the
+# boss. Scheduled events no longer start when players walk by; only the timetable starts them.
+# Players see the next start in the sidebar and all starts with /timetable.
+
+# Turns the timetable on or off.
+enabled: true
+# Announce a start this many minutes before it in chat (0-60, 0 = no announcement).
+announceMinutes: 10
+# Skip starts whose run would overlap a war phase with PvP, so metas never compete with war nights.
+skipWarNights: true
+
+metas: {}
+#  plague_rotterswall:
+#    name:
+#      en: "The Plague of Rotterswall"
+#      de: "Die Seuche von Rotterswall"
+#    # Alliance whose land hosts the meta (see /alliance show), or -1 for neutral ground.
+#    # Every alliance has at most one meta.
+#    alliance: 0
+#    # QuestsXL event that opens the chain.
+#    event: rotterswall_plague_1
+#    # How long a run takes, in minutes (15-180). Start times must be at least this far apart.
+#    durationMinutes: 75
+#    times: ["12:00", "15:00", "18:00", "21:00"]

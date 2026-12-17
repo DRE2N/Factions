@@ -295,6 +295,17 @@ public class FDatabaseManager extends EDatabaseManager {
         stateDao.upsertWarState(state);
     }
 
+    /** Saved states by player of everyone whose state was saved since the given time (logout, changes). */
+    public java.util.Map<UUID, String> loadPlayerStatesSince(java.time.Instant since) {
+        awaitReady();
+        java.util.Map<UUID, String> states = new java.util.HashMap<>();
+        jdbi.useHandle(handle -> handle.createQuery("SELECT player_uuid, state FROM f_players WHERE updated_at >= :since")
+                .bind("since", java.sql.Timestamp.from(since))
+                .map((rs, ctx) -> java.util.Map.entry(rs.getObject("player_uuid", UUID.class), rs.getString("state")))
+                .forEach(entry -> states.put(entry.getKey(), entry.getValue())));
+        return states;
+    }
+
     public Optional<String> loadCaravanRoutesState() {
         awaitReady();
         return jdbi.withHandle(handle -> handle.createQuery("SELECT state FROM f_caravan_routes WHERE route_id = 'routes'")
@@ -358,10 +369,10 @@ public class FDatabaseManager extends EDatabaseManager {
             if (region == null) {
                 continue;
             }
-            region.setAlliance(row.allianceId() == null ? null : plugin.getAllianceCache().getById(row.allianceId()));
+            region.restoreAlliance(row.allianceId() == null ? null : plugin.getAllianceCache().getById(row.allianceId()));
             if (region instanceof ClaimableRegion claimable) {
-                claimable.setOwnerRaw(row.ownerFactionId() == null ? null : plugin.getFactionCache().getById(row.ownerFactionId()));
-                claimable.setLastClaimingPrice(row.lastClaimingPrice());
+                claimable.restoreClaim(row.ownerFactionId() == null ? null : plugin.getFactionCache().getById(row.ownerFactionId()),
+                        row.lastClaimingPrice());
             }
         }
     }

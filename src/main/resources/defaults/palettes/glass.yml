@@ -1,0 +1,20 @@
+displayName: Glass
+icon: GLASS
+resource: glass
+unitsPerStack: 6
+stackSize: 64
+dailyFreeStacks: 4
+heronesPerStack: 30
+requiredBuilding: sand_pit
+blocks:
+  - GLASS
+  - GLASS_PANE
+  - WHITE_STAINED_GLASS
+  - WHITE_STAINED_GLASS_PANE
+  - LIGHT_GRAY_STAINED_GLASS
+  - LIGHT_GRAY_STAINED_GLASS_PANE
+  - GRAY_STAINED_GLASS_PANE
+  - BROWN_STAINED_GLASS_PANE
+  - LIGHT_BLUE_STAINED_GLASS_PANE
+  - YELLOW_STAINED_GLASS_PANE
+  - TINTED_GLASS

@@ -1,18 +1,15 @@
 package de.erethon.factions.dialog;
 
-import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.DialogBase;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import de.erethon.factions.Factions;
+import de.erethon.factions.economy.gui.FactionEconomyUi;
+import de.erethon.rhea.Rhea;
+import de.erethon.rhea.RheaPrompt;
+import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
-import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.TranslatableComponent;
-import net.kyori.adventure.text.event.ClickCallback;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.translation.GlobalTranslator;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -20,155 +17,121 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
+/** Opens notices, choices, confirmations and text prompts as painted windows in the player's language. */
 public final class FDialogFactory {
 
-    private static final int DEFAULT_DIALOG_WIDTH = 360;
+    private static final int INPUT_WIDTH = 240;
+    private static RheaPrompt prompt;
+
+    /**
+     * A choice in a dialog. Without an action it is shown but cannot be clicked. {@code closes} shuts the
+     * window before the action runs, for actions that do not open another one.
+     */
+    public record Button(@NotNull Component label, @Nullable Component tooltip, @Nullable Consumer<Player> action, boolean closes) {
+    }
 
     private FDialogFactory() {
     }
 
     public static void showNotice(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body) {
-        player.showDialog(notice(player, title, body));
+        showMultiAction(player, title, body, List.of());
     }
 
     public static void showMultiAction(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
-                                       @NotNull List<ActionButton> actions) {
-        player.showDialog(multiAction(player, title, body, actions));
+                                       @NotNull List<Button> buttons) {
+        prompt().show(player, labels(player), text(player, title), text(player, body),
+                buttons.stream().map(button -> choice(player, button)).toList());
     }
 
     public static void showConfirmation(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
-                                        @NotNull ActionButton yes, @NotNull ActionButton no) {
-        player.showDialog(confirmation(player, title, body, yes, no));
+                                        @NotNull Button yes, @NotNull Button no) {
+        prompt().confirm(player, labels(player), text(player, title), text(player, body), choice(player, yes), choice(player, no));
     }
 
+    /** Asks for one longer text. */
     public static void showTextInput(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
-                                     @NotNull String inputKey, @NotNull Component inputLabel,
-                                     @NotNull Component initialValue, int maxLength,
-                                     @NotNull Component buttonLabel,
+                                     @NotNull Component inputLabel, int maxLength, @NotNull Component buttonLabel,
                                      @NotNull BiConsumer<String, Player> onSubmit) {
-        player.showDialog(textInput(player, title, body, inputKey, inputLabel, initialValue, maxLength, buttonLabel, onSubmit));
+        DialogInput input = DialogInput.text("text", localize(player, inputLabel)).width(INPUT_WIDTH).maxLength(maxLength)
+                .multiline(TextDialogInput.MultilineOptions.create(null, 60)).build();
+        showInputs(player, title, body, List.of(input), buttonLabel, (submitter, response) -> {
+            String text = response.getText("text");
+            onSubmit.accept(text == null ? "" : text, submitter);
+        });
     }
 
-    public static Dialog notice(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body) {
-        return Dialog.create(builder -> builder.empty()
-                .base(base(localize(player, title), localize(player, body)).build())
-                .type(DialogType.notice(button(localize(player, Component.translatable("factions.dialog.button.close")), null, null))));
+    /** A single-line field for {@link #showInputs}. */
+    public static @NotNull DialogInput field(@NotNull Player player, @NotNull String key, @NotNull Component label,
+                                             @Nullable String initial, int maxLength) {
+        String value = initial == null ? "" : initial;
+        return DialogInput.text(key, localize(player, label)).width(INPUT_WIDTH)
+                .initial(value).maxLength(Math.max(maxLength, value.length())).build();
     }
 
-    public static Dialog notice(@NotNull Component title, @NotNull List<Component> body) {
-        return Dialog.create(builder -> builder.empty()
-                .base(base(title, body).build())
-                .type(DialogType.notice(button(Component.translatable("factions.dialog.button.close"), null, null))));
+    public static void showInputs(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
+                                  @NotNull List<DialogInput> inputs, @NotNull Component buttonLabel,
+                                  @NotNull BiConsumer<Player, DialogResponseView> onSubmit) {
+        prompt().input(player, labels(player), text(player, title), text(player, body), inputs, localize(player, buttonLabel), onSubmit);
     }
 
-    public static Dialog multiAction(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
-                                     @NotNull List<ActionButton> actions) {
-        return multiAction(localize(player, title), localize(player, body), localizeButtons(player, actions));
+    /** A button whose action opens another window. */
+    public static @NotNull Button button(@NotNull Component label, @Nullable Component tooltip, @Nullable Consumer<Player> action) {
+        return new Button(label, tooltip, action, false);
     }
 
-    public static Dialog multiAction(@NotNull Component title, @NotNull List<Component> body, @NotNull List<ActionButton> actions) {
-        return Dialog.create(builder -> builder.empty()
-                .base(base(title, body).build())
-                .type(DialogType.multiAction(actions).columns(1).build()));
+    /** A button that closes the window and then runs its action. */
+    public static @NotNull Button closingButton(@NotNull Component label, @Nullable Component tooltip, @NotNull Consumer<Player> action) {
+        return new Button(label, tooltip, action, true);
     }
 
-    public static Dialog confirmation(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
-                                      @NotNull ActionButton yes, @NotNull ActionButton no) {
-        return confirmation(localize(player, title), localize(player, body), localizeButton(player, yes), localizeButton(player, no));
-    }
-
-    public static Dialog confirmation(@NotNull Component title, @NotNull List<Component> body,
-                                      @NotNull ActionButton yes, @NotNull ActionButton no) {
-        return Dialog.create(builder -> builder.empty()
-                .base(base(title, body).build())
-                .type(DialogType.confirmation(yes, no)));
-    }
-
-    public static Dialog textInput(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
-                                   @NotNull String inputKey, @NotNull Component inputLabel,
-                                   @NotNull Component initialValue, int maxLength,
-                                   @NotNull Component buttonLabel,
-                                   @NotNull BiConsumer<String, Player> onSubmit) {
-        return textInput(localize(player, title), localize(player, body), inputKey, localize(player, inputLabel),
-                localize(player, initialValue), maxLength, localize(player, buttonLabel), onSubmit);
-    }
-
-    public static Dialog textInput(@NotNull Component title, @NotNull List<Component> body,
-                                   @NotNull String inputKey, @NotNull Component inputLabel,
-                                   @NotNull Component initialValue, int maxLength,
-                                   @NotNull Component buttonLabel,
-                                   @NotNull BiConsumer<String, Player> onSubmit) {
-        return Dialog.create(builder -> builder.empty()
-                .base(base(title, body)
-                        .inputs(List.of(DialogInput.text(inputKey, inputLabel)
-                                .width(DEFAULT_DIALOG_WIDTH)
-                                .initial(plainText(initialValue))
-                                .maxLength(maxLength)
-                                .multiline(TextDialogInput.MultilineOptions.create(null, maxLength))
-                                .build()))
-                        .build())
-                .type(DialogType.notice(button(buttonLabel, null, DialogAction.customClick((response, audience) -> {
-                    if (audience instanceof Player player) {
-                        onSubmit.accept(response.getText(inputKey), player);
-                    }
-                }, ClickCallback.Options.builder().build())))));
-    }
-
-    public static ActionButton button(@NotNull Component label, @Nullable Component tooltip,
-                                      @Nullable DialogAction action) {
-        ActionButton.Builder builder = ActionButton.builder(label).width(DEFAULT_DIALOG_WIDTH);
-        if (tooltip != null) {
-            builder.tooltip(tooltip);
+    private static RheaPrompt prompt() {
+        if (prompt == null) {
+            prompt = new RheaPrompt(Factions.get(), new Rhea(Factions.get()), "rhea/templates");
         }
-        if (action != null) {
-            builder.action(action);
-        }
-        return builder.build();
+        return prompt;
     }
 
+    private static RheaPrompt.Labels labels(Player player) {
+        return new RheaPrompt.Labels(localize(player, Component.translatable("factions.dialog.window")),
+                localize(player, Component.translatable("factions.dialog.button.close")),
+                text(player, Component.translatable("factions.dialog.button.more")));
+    }
+
+    private static RheaPrompt.Choice choice(Player player, Button button) {
+        return new RheaPrompt.Choice(text(player, button.label()),
+                button.tooltip() == null ? null : localize(player, button.tooltip()), button.action(), button.closes());
+    }
+
+    private static Component text(Player player, Component component) {
+        return FactionEconomyUi.printable(localize(player, component));
+    }
+
+    private static List<Component> text(Player player, List<Component> components) {
+        return components.stream().map(component -> text(player, component)).toList();
+    }
+
+    /** Translates a text and fills in its arguments, also in the parts appended to it. */
     public static @NotNull Component localize(@NotNull Player player, @NotNull Component component) {
-        Component localized = GlobalTranslator.render(component, player.locale());
-        if (!(component instanceof TranslatableComponent translatable) || translatable.arguments().isEmpty()) {
-            return localized;
+        Component localized = GlobalTranslator.render(component.children(List.of()), player.locale());
+        if (component instanceof TranslatableComponent translatable) {
+            for (int i = 0; i < translatable.arguments().size(); i++) {
+                Object value = translatable.arguments().get(i).value();
+                Component arg = value instanceof Component argument ? localize(player, argument) : Component.text(String.valueOf(value));
+                localized = localized.replaceText(TextReplacementConfig.builder()
+                        .matchLiteral("<arg:" + i + ">")
+                        .replacement(arg)
+                        .build());
+            }
         }
-        for (int i = 0; i < translatable.arguments().size(); i++) {
-            Object value = translatable.arguments().get(i).value();
-            Component arg = value instanceof Component argument ? localize(player, argument) : Component.text(String.valueOf(value));
-            localized = localized.replaceText(TextReplacementConfig.builder()
-                    .matchLiteral("<arg:" + i + ">")
-                    .replacement(arg)
-                    .build());
+        for (Component child : component.children()) {
+            localized = localized.append(localize(player, child));
         }
         return localized;
     }
 
     public static @NotNull List<Component> localize(@NotNull Player player, @NotNull List<Component> components) {
         return components.stream().map(component -> localize(player, component)).toList();
-    }
-
-    public static @NotNull ActionButton localizeButton(@NotNull Player player, @NotNull ActionButton button) {
-        ActionButton.Builder builder = ActionButton.builder(localize(player, button.label()))
-                .width(button.width());
-        if (button.tooltip() != null) {
-            builder.tooltip(localize(player, button.tooltip()));
-        }
-        if (button.action() != null) {
-            builder.action(button.action());
-        }
-        return builder.build();
-    }
-
-    public static @NotNull List<ActionButton> localizeButtons(@NotNull Player player, @NotNull List<ActionButton> buttons) {
-        return buttons.stream().map(button -> localizeButton(player, button)).toList();
-    }
-
-    private static DialogBase.Builder base(@NotNull Component title, @NotNull List<Component> body) {
-        return DialogBase.builder(title)
-                .body(body.stream().map(DialogBody::plainMessage).toList());
-    }
-
-    private static String plainText(@NotNull Component component) {
-        return PlainTextComponentSerializer.plainText().serialize(component);
     }
 }

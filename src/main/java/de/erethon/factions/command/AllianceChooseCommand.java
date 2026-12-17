@@ -1,16 +1,17 @@
 package de.erethon.factions.command;
 
-import de.erethon.aergia.util.DateUtil;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.command.logic.FCommand;
-import de.erethon.factions.data.FMessage;
-import de.erethon.factions.event.FPlayerChangeAllianceEvent;
-import de.erethon.factions.player.FPlayer;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import java.util.List;
 
 /**
+ * Without an argument, opens the alliance chooser for switching later on. With an alliance argument it
+ * joins directly; the tutorial NPCs use this for the first choice. Both apply the same rules
+ * (cooldown, free switch, recruit bonus).
+ *
  * @author Fyreum
  */
 public class AllianceChooseCommand extends FCommand {
@@ -18,27 +19,22 @@ public class AllianceChooseCommand extends FCommand {
     public AllianceChooseCommand() {
         setCommand("choose");
         setAliases("c");
-        setMinMaxArgs(1, 1);
+        setMinMaxArgs(0, 1);
         setPermissionFromName();
-        setFUsage(AllianceCommand.LABEL + " " + getCommand() + " [alliance]");
+        setFUsage(AllianceCommand.LABEL + " " + getCommand() + " (alliance)");
         setDescription("Wählt eine Allianz aus");
     }
 
     @Override
     public void onExecute(CommandSender sender, String[] args) {
-        FPlayer fPlayer = getFPlayerRaw(sender);
-        Alliance alliance = getAlliance(args[1]);
-
-        if (!fPlayer.isBypassRaw()) {
-            long cooldownExpirationDate = fPlayer.getLastAllianceJoinDate() + plugin.getFConfig().getAllianceJoinCooldown();
-            assure(cooldownExpirationDate >= System.currentTimeMillis(), FMessage.CMD_ALLIANCE_CHOOSE_ON_COOLDOWN, DateUtil.formatDateDiff(cooldownExpirationDate));
+        assureSenderIsAPlayer(sender);
+        Player player = (Player) sender;
+        if (args.length < 2) {
+            plugin.getAllianceChoice().showChooser(player);
+            return;
         }
-        Alliance old = fPlayer.getAlliance();
-        assure(fPlayer.setAlliance(alliance), FMessage.ERROR_CANNOT_CHOOSE_ALLIANCE);
-        new FPlayerChangeAllianceEvent(fPlayer, old).callEvent();
-        fPlayer.setLastAllianceJoinDate(System.currentTimeMillis());
-        plugin.ensureTeamForPlayer(fPlayer.getPlayer());
-        sender.sendMessage(FMessage.CMD_ALLIANCE_CHOOSE_SUCCESS.message(alliance.getName()));
+        Alliance alliance = getAlliance(args[1]);
+        plugin.getAllianceChoice().choose(player, alliance);
     }
 
     @Override

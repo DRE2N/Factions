@@ -42,6 +42,8 @@ public class OccupyWarStructure extends TickingWarStructure {
     protected Alliance leadingAlliance;
     protected int currentProgress = 0;
     protected int currentOccupiedProgress = 0;
+    /** Highest progress the current attack reached; beating back a strong attack scores a hold for the owner. */
+    protected int peakAttackProgress = 0;
     protected BossBar bossBar;
     protected boolean occupationDisplayScanned;
 
@@ -97,15 +99,15 @@ public class OccupyWarStructure extends TickingWarStructure {
 
     @Override
     public void onEnter(@NotNull FPlayer fPlayer) {
-        if (fPlayer.getAlliance() == null) {
+        if (fPlayer.getWarAlliance() == null) {
             return;
         }
         super.onEnter(fPlayer);
         // The first and only alliance to enter, when the score is 0 (again).
-        if (leadingAlliance == null && activeAlliances.isEmpty() && fPlayer.getAlliance() != region.getAlliance()) {
-            leadingAlliance = fPlayer.getAlliance();
+        if (leadingAlliance == null && activeAlliances.isEmpty() && fPlayer.getWarAlliance() != region.getAlliance()) {
+            leadingAlliance = fPlayer.getWarAlliance();
         }
-        activeAlliances.add(fPlayer.getAlliance());
+        activeAlliances.add(fPlayer.getWarAlliance());
         showProgressBar(fPlayer);
     }
 
@@ -115,11 +117,11 @@ public class OccupyWarStructure extends TickingWarStructure {
         hideProgressBar(fPlayer);
         // Check for other players of the same alliance.
         for (FPlayer active : activePlayers.keySet()) {
-            if (active.getAlliance() == fPlayer.getAlliance()) {
+            if (active.getWarAlliance() == fPlayer.getWarAlliance()) {
                 return;
             }
         }
-        activeAlliances.remove(fPlayer.getAlliance());
+        activeAlliances.remove(fPlayer.getWarAlliance());
     }
 
     @Override
@@ -173,6 +175,7 @@ public class OccupyWarStructure extends TickingWarStructure {
                 return;
             }
             currentProgress++;
+            peakAttackProgress = Math.max(peakAttackProgress, currentProgress);
             updateOccupationDisplay();
             if (isOccupied()) {
                 captureForLeadingAlliance();
@@ -187,6 +190,7 @@ public class OccupyWarStructure extends TickingWarStructure {
         }
         // A new alliance is leading.
         currentProgress = 0;
+        peakAttackProgress = 0;
         currentOccupiedProgress = 0;
         leadingAlliance = soleAlliance;
         updateOccupationDisplay();
@@ -215,6 +219,7 @@ public class OccupyWarStructure extends TickingWarStructure {
         }
         // No alliance has progress anymore -> completely empty objective.
         currentProgress = 0;
+        awardHold();
         updateOccupationDisplay();
         for (FlagStructure flag : flagStructures) {
             flag.displayColor(region.getWorld(), NamedTextColor.WHITE);
@@ -233,14 +238,32 @@ public class OccupyWarStructure extends TickingWarStructure {
             return;
         }
         for (FPlayer fPlayer : activePlayers.keySet()) {
-            if (fPlayer.getAlliance() == leadingAlliance) {
+            if (fPlayer.getWarAlliance() == leadingAlliance) {
                 region.getRegionalWarTracker().addContribution(fPlayer.getFaction(), "captures_assisted", 1);
+                plugin.getWarCampaign().award(fPlayer, de.erethon.factions.war.campaign.TrackEvent.CAPTURE);
             }
         }
         updateOccupationDisplay(leadingAlliance, 1.0);
         leadingAlliance.temporaryOccupy(region);
         currentProgress = 0;
+        peakAttackProgress = 0;
         currentOccupiedProgress = 0;
+    }
+
+    /** Scores a successful defense when an attack that came close enough has been pushed back to zero. */
+    private void awardHold() {
+        int peak = peakAttackProgress;
+        peakAttackProgress = 0;
+        Alliance owner = region.getAlliance();
+        if (owner == null || owner == leadingAlliance || occupyDuration <= 0 || plugin.getWar() == null
+                || !plugin.getCurrentWarPhase().isInfluencingScoring()) {
+            return;
+        }
+        de.erethon.factions.war.ScoringConfig scoring = plugin.getScoringConfig();
+        if (scoring.getHoldScore() <= 0 || peak < scoring.getHoldMinProgress() * occupyDuration) {
+            return;
+        }
+        plugin.getWar().getScore().add(owner, scoring.getHoldScore(), de.erethon.factions.war.WarScoreType.DEFENSE);
     }
 
     private boolean isCaptureUnlocked() {
@@ -359,7 +382,7 @@ public class OccupyWarStructure extends TickingWarStructure {
     }
 
     private boolean isSpectatorCandidate(@NotNull FPlayer fPlayer) {
-        return fPlayer.getAlliance() == null || fPlayer.getPlayer().getGameMode() == GameMode.SPECTATOR;
+        return fPlayer.getWarAlliance() == null || fPlayer.getPlayer().getGameMode() == GameMode.SPECTATOR;
     }
 
     public void showProgressBar(@NotNull FPlayer fPlayer) {

@@ -1,0 +1,31 @@
+displayName: Wood
+icon: OAK_PLANKS
+resource: wood
+unitsPerStack: 4
+stackSize: 64
+dailyFreeStacks: 8
+heronesPerStack: 15
+requiredBuilding: lumberjack
+blocks:
+  - OAK_PLANKS
+  - SPRUCE_PLANKS
+  - BIRCH_PLANKS
+  - DARK_OAK_PLANKS
+  - OAK_LOG
+  - SPRUCE_LOG
+  - BIRCH_LOG
+  - DARK_OAK_LOG
+  - STRIPPED_OAK_LOG
+  - STRIPPED_SPRUCE_LOG
+  - STRIPPED_DARK_OAK_LOG
+  - OAK_STAIRS
+  - SPRUCE_STAIRS
+  - DARK_OAK_STAIRS
+  - OAK_SLAB
+  - SPRUCE_SLAB
+  - DARK_OAK_SLAB
+  - OAK_FENCE
+  - SPRUCE_FENCE
+  - DARK_OAK_FENCE
+  - OAK_TRAPDOOR
+  - SPRUCE_TRAPDOOR

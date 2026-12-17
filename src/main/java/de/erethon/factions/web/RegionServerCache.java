@@ -100,6 +100,7 @@ public class RegionServerCache {
                     && region.getType() != RegionType.CAPITAL
                     && region.getType() != RegionType.WAR_ZONE
                     && region.getType() != RegionType.ALLIANCE_CITY
+                    && region.getType() != RegionType.DEAD_LANDS
             ) {
                 continue;
             }
@@ -115,6 +116,7 @@ public class RegionServerCache {
                 case WAR_ZONE -> Factions.get().getFConfig().getWebWarZoneColor();
                 // Highlight alliance cities in pink if no alliance
                 case ALLIANCE_CITY -> region.hasAlliance() ? region.getAlliance().getColor().asHexString() : "FFC0CB";
+                case DEAD_LANDS -> "3C5552";
                 default -> region.hasAlliance()
                         ? region.getAlliance().getColor().asHexString()
                         : Factions.get().getFConfig().getWebDefaultColor();

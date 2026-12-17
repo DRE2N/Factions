@@ -1,0 +1,12 @@
+# Gear normalization in scaled PvP regions (war zones).
+# Edited in Hermes -> Factions -> War Gear.
+#
+# Equipped gear has its base stats rescaled from its own item level to the baseline item level,
+# keeping how good the roll was. Crafting tier 4 (titanium) produces item level 30.
+enabled: true
+# Item level all gear is normalized to.
+baselineItemLevel: 30
+# Also raise gear below the baseline. When false, only better gear is lowered.
+liftLowerGear: true
+# Orbs that need a higher item level than the baseline give no stats.
+capOrbs: true

@@ -13,15 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FactionUiTemplateTest {
     @Test
     void sharedBindingsExistOnEveryPage() {
-        for (String id : List.of("overview", "population", "resources", "chains", "buildings",
-                "building-detail", "site", "settings")) {
+        for (String id : List.of("overview", "population", "resources", "buildings",
+                "building-detail", "site", "settings", "logistics", "chest", "effort", "front")) {
             RheaTemplate template = RheaTemplate.read(getClass().getResourceAsStream("/rhea/templates/" + id + ".json"));
             for (String slot : List.of("header", "faction", "view_title", "nav_overview", "nav_population",
-                    "nav_resources", "nav_chains", "nav_buildings", "refresh_label")) {
+                    "nav_resources", "nav_buildings", "nav_war", "refresh_label")) {
                 assertNotNull(template.slot(slot), id + ": " + slot);
             }
-            for (String action : List.of("go:overview", "go:population", "go:resources", "go:chains",
-                    "go:buildings", "refresh")) {
+            for (String action : List.of("go:overview", "go:population", "go:resources",
+                    "go:buildings", "go:war", "refresh")) {
                 assertTrue(template.actions().contains(action), id + ": " + action);
             }
         }
@@ -37,6 +37,8 @@ class FactionUiTemplateTest {
         resources.visual("history");
         RheaTemplate site = RheaTemplate.read(getClass().getResourceAsStream("/rhea/templates/site.json"));
         site.visual("progress");
+        RheaTemplate front = RheaTemplate.read(getClass().getResourceAsStream("/rhea/templates/front.json"));
+        front.visual("depot");
     }
 
     @Test

@@ -6,6 +6,11 @@ import de.erethon.bedrock.config.EConfig;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
+import de.erethon.factions.economy.FEconomy;
+import de.erethon.factions.war.edict.EdictEffect;
+import de.erethon.tyche.EconomyService;
+import de.erethon.tyche.models.OwnerType;
+import org.bukkit.Bukkit;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.Location;
@@ -53,7 +58,26 @@ public class Portal extends EConfig {
                 return;
             }
         }
-        TeleportUtil.teleport(fPlayer, fPlayer.getEPlayer(), location);
+        Factions plugin = Factions.get();
+        long toll = Math.round(plugin.getEdictService().getModifier(EdictEffect.PORTAL_TOLL, alliance));
+        if (toll <= 0 || !plugin.hasEconomyProvider()) {
+            TeleportUtil.teleport(fPlayer, fPlayer.getEPlayer(), location);
+            return;
+        }
+        // Road toll edict: the emperor charges the other alliances for portal travel.
+        EconomyService economy = plugin.getEconomyService();
+        economy.getBalance(fPlayer.getUniqueId(), OwnerType.PLAYER, FEconomy.TAX_CURRENCY).thenAccept(balance -> {
+            if (balance < toll) {
+                Bukkit.getScheduler().runTask(plugin, () -> fPlayer.sendMessage(FMessage.WAR_EDICT_TOLL_TOO_POOR.message(String.valueOf(toll))));
+                return;
+            }
+            economy.withdraw(fPlayer.getUniqueId(), OwnerType.PLAYER, FEconomy.TAX_CURRENCY, toll, "Imperial road toll", fPlayer.getUniqueId())
+                    .thenRun(() -> Bukkit.getScheduler().runTask(plugin, () -> {
+                        plugin.getEdictService().payTreasury(toll, "Road toll from " + fPlayer.getName(), fPlayer.getUniqueId());
+                        fPlayer.sendMessage(FMessage.WAR_EDICT_TOLL_PAID.message(String.valueOf(toll)));
+                        TeleportUtil.teleport(fPlayer, fPlayer.getEPlayer(), location);
+                    }));
+        });
     }
 
     /* Serialization */

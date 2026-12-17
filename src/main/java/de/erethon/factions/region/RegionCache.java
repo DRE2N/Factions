@@ -1,7 +1,9 @@
 package de.erethon.factions.region;
 
+import de.erethon.factions.Factions;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.entity.FEntityCache;
+import de.erethon.factions.region.deadlands.DeadLandsRegion;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -36,23 +38,13 @@ public class RegionCache extends FEntityCache<Region> {
             YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
             String typeName = config.getString("type", RegionType.BARREN.name());
             RegionType type = RegionType.getByName(typeName, RegionType.BARREN);
-            return createRegionForType(type, file);
+            RegionMode mode = RegionMode.getByName(config.getString("mode", type.getDefaultMode().name()), type.getDefaultMode());
+            return createRegionForState(type, mode, config.getBoolean("claimable", true), file);
         } catch (NumberFormatException e) {
             FLogger.ERROR.log("Couldn't load region file '" + file.getName() + "': Invalid ID");
             regionManager.addUnloadedRegionId(file);
             return null;
         }
-    }
-
-    /**
-     * Creates a region instance of the appropriate subclass based on the region type.
-     * Only CAPITAL and WAR_ZONE types get WarRegion instances, all others get ClaimableRegion.
-     */
-    private @NotNull Region createRegionForType(@NotNull RegionType type, @NotNull File file) {
-        YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
-        RegionMode mode = RegionMode.getByName(config.getString("mode", type.getDefaultMode().name()), type.getDefaultMode());
-        boolean claimable = config.getBoolean("claimable", true);
-        return createRegionForState(type, mode, claimable, file);
     }
 
     protected @NotNull Region createRegion(int id, @NotNull LazyChunk chunk) {
@@ -69,6 +61,7 @@ public class RegionCache extends FEntityCache<Region> {
         Region region = switch (type) {
             case CAPITAL -> new CapitalRegion(this, file, id, name, null);
             case WAR_ZONE -> new WarRegion(this, file, id, name, null);
+            case DEAD_LANDS -> new DeadLandsRegion(this, file, id, name, null);
             default -> new ClaimableRegion(this, file, id, name, null);
         };
         region.setType(type);
@@ -96,6 +89,9 @@ public class RegionCache extends FEntityCache<Region> {
         if (type == RegionType.WAR_ZONE) {
             return new WarRegion(this, file);
         }
+        if (type == RegionType.DEAD_LANDS) {
+            return new DeadLandsRegion(this, file);
+        }
         if (claimable) {
             return new ClaimableRegion(this, file);
         }
@@ -108,11 +104,13 @@ public class RegionCache extends FEntityCache<Region> {
     protected void cacheChunkForRegion(@NotNull LazyChunk lazyChunk, @NotNull Region region) {
         FLogger.REGION.log("Caching chunk '" + lazyChunk + "' for region " + region.getId());
         chunkToRegion.put(lazyChunk, region);
+        Factions.get().invalidateTerrainSimulation();
     }
 
     protected void removeChunkForRegion(@NotNull LazyChunk lazyChunk) {
         FLogger.REGION.log("Removing chunk '" + lazyChunk + "' from the cache");
         chunkToRegion.remove(lazyChunk);
+        Factions.get().invalidateTerrainSimulation();
     }
 
     protected void removeRegion(@NotNull Region region) {
@@ -120,6 +118,7 @@ public class RegionCache extends FEntityCache<Region> {
         for (LazyChunk chunk : region.getChunks()) {
             chunkToRegion.remove(chunk);
         }
+        Factions.get().invalidateTerrainSimulation();
     }
 
     /* Getters */

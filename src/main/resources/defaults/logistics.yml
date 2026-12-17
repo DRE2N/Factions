@@ -1,0 +1,43 @@
+# War logistics. Edited in Hermes (Factions > War Logistics).
+#
+# Factions set a muster order in the faction ledger (War > Logistics): a front objective and,
+# per good, the share of their town stock to send. Every dispatch interval a caravan leaves
+# with that share, limited by the free room in the front depot and by maxCargoPerCaravan.
+muster:
+  # Minutes between two automatic caravans of the same faction.
+  dispatchIntervalMinutes: 30
+  # A caravan only departs when it carries at least this many goods.
+  minCargoPerCaravan: 10
+  # Most goods (materiel and supplies together) one caravan carries.
+  maxCargoPerCaravan: 200
+  # Share buttons shown per good, in percent of the town stock. 1 to 4 values.
+  shareOptions: [0, 10, 25, 50]
+
+caravan:
+  # Health of a caravan carrier while it is visible in the world (1 to 1024; Minecraft caps health at 1024).
+  health: 400
+  # Extra health for alliances with the "Stronger caravans" policy. 0.5 = +50%.
+  strongerCaravansHealthBonus: 0.5
+
+raid:
+  # Share of a destroyed caravan's cargo the raiders carry to their own nearest front depot.
+  # 0 = the cargo is destroyed.
+  lootShare: 0.3
+  # War score for the raiding alliance (only while the war phase counts score).
+  warScore: 5
+
+escort:
+  # Players of the caravan's alliance within this many blocks of an arriving caravan count as escorts.
+  radius: 24
+  # War score for the alliance when an escorted caravan arrives (only while the war phase counts score).
+  warScore: 2
+
+warChest:
+  # The alliance war chest collects goods from town donations, PvE (the faction_war_supply action)
+  # and disbanded towns. Faction leaders send it to the front by caravan (ledger: War > War chest).
+  # Most of each good (and of supplies) one alliance's chest holds.
+  capacity: 3000
+  # Goods one player can add per day through PvE rewards. 0 turns PvE war supply off.
+  dailyPlayerCap: 200
+  # Share of a disbanded town's war goods and rations that goes into the chest. 1 = all of it.
+  disbandedTownShare: 1.0

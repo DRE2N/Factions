@@ -8,6 +8,7 @@ import de.erethon.aergia.util.TickUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
+import de.erethon.factions.player.RegionTitle;
 import de.erethon.factions.region.PvERegion;
 import de.erethon.factions.region.Region;
 import net.kyori.adventure.text.Component;
@@ -37,10 +38,18 @@ public class UIFactionsListener implements Listener {
                     FPlayer fPlayer = getFPlayer(p);
                     Region region = fPlayer.getLastRegion();
                     if (region == null) {
+                        if (RegionTitle.painted(p.getPlayer())) {
+                            return RegionTitle.regionBanner(FMessage.GENERAL_WILDERNESS.getMessage(), null, null);
+                        }
                         return Component.text().color(NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(FMessage.GENERAL_WILDERNESS.getMessage()).build();
                     }
                     int minLevel = region instanceof PvERegion pve ? pve.getLowerLevelBound() : -1;
                     int maxLevel = region instanceof PvERegion pve ? pve.getUpperLevelBound() : -1;
+                    if (RegionTitle.painted(p.getPlayer())) {
+                        String range = minLevel != -1 && maxLevel != -1 ? "Lv " + minLevel + "\u2013" + maxLevel : null;
+                        return RegionTitle.regionBanner(fPlayer.getDisplayRegionWithOwner(),
+                                region.hasAlliance() ? region.getAlliance().getColor() : null, range);
+                    }
                     Component level = Component.empty();
                     if (minLevel != -1 && maxLevel != -1) {
                         level = Component.text().color(NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(" [" + minLevel + "-" + maxLevel + "] ").build();

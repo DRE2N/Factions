@@ -63,6 +63,16 @@ public class CaravanCarrier extends Ravager {
         // Caravan carriers do not yield vanilla loot.
     }
 
+    @Override
+    public void die(@NotNull DamageSource damageSource) {
+        super.die(damageSource);
+        if (routing != null && route != null && !level().isClientSide()) {
+            LivingEntity credit = getKillCredit();
+            org.bukkit.entity.Player raider = credit != null && credit.getBukkitEntity() instanceof org.bukkit.entity.Player player ? player : null;
+            routing.onCaravanRaided(route, alliance, raider, getBukkitEntity().getLocation());
+        }
+    }
+
     public CaravanCarrier(World world, double x, double y, double z, Alliance alliance, ActiveCaravanRoute route, CaravanRouting routing) {
         this(net.minecraft.world.entity.EntityTypes.RAVAGER, ((CraftWorld) world).getHandle());
         //syncAttributes = false;
@@ -74,7 +84,13 @@ public class CaravanCarrier extends Ravager {
     }
 
     private void readyUp() {
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(10000);
+        de.erethon.factions.war.LogisticsConfig logistics = Factions.get().getLogisticsConfig();
+        double maxHealth = logistics.getCaravanHealth();
+        if (alliance != null && alliance.hasPolicy(de.erethon.factions.policy.FPolicy.STRONGER_CARAVANS)) {
+            maxHealth *= 1 + logistics.getStrongerCaravansHealthBonus();
+        }
+        // Minecraft caps max health at 1024.
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.min(1024, maxHealth));
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.33);
         setHealth(getMaxHealth());
         setNoAi(false);

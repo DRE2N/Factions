@@ -5,10 +5,7 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.util.FUtil;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -27,7 +24,7 @@ public final class BuildingTicketDialogs {
             return;
         }
         List<Component> body = List.of(Component.translatable("factions.building.ticket.dialog.summary", Component.text(tickets.size())));
-        List<ActionButton> actions = new ArrayList<>();
+        List<FDialogFactory.Button> actions = new ArrayList<>();
         for (int i = 0; i < tickets.size(); i++) {
             BuildSite site = tickets.get(i);
             int index = i;
@@ -37,13 +34,8 @@ public final class BuildingTicketDialogs {
                             Component.translatable("factions.building.buildings." + site.getBuilding().getId() + ".name"),
                             Component.text(site.getRegion().getName())),
                     Component.translatable("factions.building.ticket.dialog.button.ticket_tooltip"),
-                    DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player clickedPlayer) {
-                            showTicket(clickedPlayer, fPlayer, site);
-                        }
-                    }, ClickCallback.Options.builder().build())));
+                    clicked -> showTicket(clicked, fPlayer, site)));
         }
-        actions.add(FDialogFactory.button(Component.translatable("factions.dialog.button.close"), null, null));
         FDialogFactory.showMultiAction(player, Component.translatable("factions.building.ticket.dialog.title"), body, actions);
     }
 
@@ -61,17 +53,16 @@ public final class BuildingTicketDialogs {
                     Component.text(site.getBuilding().getId()),
                     Component.text(FUtil.stringArrayToString(site.getMissingSections().toArray(new String[0])))));
         }
-        List<ActionButton> actions = new ArrayList<>();
-        actions.add(FDialogFactory.button(Component.translatable("factions.building.ticket.dialog.button.teleport"), null,
-                DialogAction.customClick((response, audience) -> {
+        List<FDialogFactory.Button> actions = new ArrayList<>();
+        actions.add(FDialogFactory.closingButton(Component.translatable("factions.building.ticket.dialog.button.teleport"), null,
+                clicked -> {
                     TeleportUtil.teleportDirect(fPlayer, fPlayer.getEPlayer(), site.getInteractive());
                     player.sendMessage(Component.translatable("factions.building.ticket.teleported"));
-                }, ClickCallback.Options.builder().build())));
-        actions.add(FDialogFactory.button(Component.translatable("factions.building.ticket.dialog.button.approve"), null,
-                DialogAction.customClick((response, audience) -> approve(player, site), ClickCallback.Options.builder().build())));
+                }));
+        actions.add(FDialogFactory.closingButton(Component.translatable("factions.building.ticket.dialog.button.approve"), null,
+                clicked -> approve(clicked, site)));
         actions.add(FDialogFactory.button(Component.translatable("factions.building.ticket.dialog.button.deny"), null,
-                DialogAction.customClick((response, audience) -> showDeny(player, site), ClickCallback.Options.builder().build())));
-        actions.add(FDialogFactory.button(Component.translatable("factions.dialog.button.close"), null, null));
+                clicked -> showDeny(clicked, site)));
         FDialogFactory.showMultiAction(player, Component.translatable("factions.building.ticket.dialog.detail_title"), body, actions);
     }
 
@@ -79,9 +70,7 @@ public final class BuildingTicketDialogs {
         FDialogFactory.showTextInput(player,
                 Component.translatable("factions.building.ticket.dialog.deny.title"),
                 List.of(Component.translatable("factions.building.ticket.dialog.deny.body")),
-                "reason",
                 Component.translatable("factions.building.ticket.dialog.deny.input"),
-                Component.empty(),
                 256,
                 Component.translatable("factions.building.ticket.dialog.button.deny"),
                 (reason, clickedPlayer) -> {

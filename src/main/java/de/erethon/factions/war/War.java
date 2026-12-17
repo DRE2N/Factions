@@ -26,6 +26,7 @@ public class War {
     private WarPhaseManager phaseManager;
     private WarScore score;
     private CaravanRouting caravanRouting;
+    private de.erethon.factions.war.logistics.SupplyDispatcher supplyDispatcher;
     private YamlConfiguration storage;
     private final Set<RegionalWarTracker> regionsAtWar = new HashSet<>();
     private final Region theanorRegion;
@@ -45,7 +46,12 @@ public class War {
             return;
         }
         caravanRouting = new CaravanRouting();
+        supplyDispatcher = new de.erethon.factions.war.logistics.SupplyDispatcher(caravanRouting);
         load();
+    }
+
+    public de.erethon.factions.war.logistics.SupplyDispatcher getSupplyDispatcher() {
+        return supplyDispatcher;
     }
 
     public WarPhaseManager getPhaseManager() {
@@ -66,6 +72,10 @@ public class War {
 
     public void registerRegion(RegionalWarTracker tracker) {
         regionsAtWar.add(tracker);
+    }
+
+    public @org.jetbrains.annotations.NotNull java.util.Set<RegionalWarTracker> getRegionsAtWar() {
+        return java.util.Collections.unmodifiableSet(regionsAtWar);
     }
 
     public void unregisterRegion(RegionalWarTracker tracker) {

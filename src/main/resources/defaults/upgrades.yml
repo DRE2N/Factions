@@ -1,0 +1,53 @@
+# War objective upgrades and front depots. Edited in Hermes (Factions > War Upgrades).
+#
+# Each war objective has a front depot. Caravans bring materiel (any faction resource)
+# and repair supplies to it. depotCapacity is the most of EACH resource one depot can hold.
+depotCapacity:
+  CAMP: 250
+  TOWER: 500
+  FORTRESS: 800
+  CAPITAL: 1200
+
+# Town resources that officers can pack into repair supplies ("/f objective supply supplies <amount>").
+# One unit of any of these becomes one supply. The most-stocked resource is used first.
+supplyRations:
+  - bread
+  - meat
+  - cheese
+  - fish
+  - beer
+
+# Upgrade costs per level. Allowed cost keys:
+#   <resource id>  materiel taken from the objective's front depot (stone, wood, weapons, armor, ...)
+#   supplies       repair supplies taken from the front depot
+#   herone         money taken from the operating faction's account
+# The number of levels is the upgrade's maximum level.
+upgrades:
+  POINT_VALUE:
+    levels:
+      1: { herone: 500 }
+      2: { herone: 750 }
+      3: { herone: 1000 }
+  CRYSTAL_CAPACITY:
+    levels:
+      1: { supplies: 60, mithril: 5 }
+      2: { supplies: 90, mithril: 8 }
+      3: { supplies: 120, mithril: 10 }
+  CRYSTAL_RECHARGE:
+    levels:
+      1: { supplies: 60, mithril: 5 }
+      2: { supplies: 90, mithril: 8 }
+      3: { supplies: 120, mithril: 10 }
+  REPAIR_RATE:
+    levels:
+      1: { stone: 200, wood: 100 }
+      2: { stone: 300, wood: 150 }
+      3: { stone: 400, wood: 200 }
+  OBJECTIVE_GUARDS:
+    levels:
+      1: { weapons: 40, armor: 20, herone: 100 }
+      2: { weapons: 60, armor: 30, herone: 150 }
+      3: { weapons: 80, armor: 40, herone: 200 }
+  WAYPOINT:
+    levels:
+      1: { bricks: 150, supplies: 80, herone: 500 }

@@ -13,7 +13,6 @@ import de.erethon.hecate.data.HCharacter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.title.Title;
 import net.minecraft.world.damagesource.CombatEntry;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -60,6 +59,7 @@ public class FPlayerListener implements Listener {
     @EventHandler
     public void onLogout(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        questScaledLevels.remove(player.getUniqueId());
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
         if (fPlayer == null) {
             return;
@@ -134,20 +134,10 @@ public class FPlayerListener implements Listener {
         setScaledLevel(fPlayer.getPlayer(), region);
         if (oldRegion != null && oldRegion.getMode().isSafe()) {
             if (region != null && !region.getMode().isSafe()) {
-                Title title = Title.title(
-                        Component.empty(),
-                        Component.translatable("factions.region.enteredPvP"),
-                        Title.DEFAULT_TIMES
-                );
-                fPlayer.getPlayer().showTitle(title);
+                RegionTitle.enteredPvP(fPlayer.getPlayer());
             }
         } else if (region != null && region.getMode().isSafe()) {
-            Title title = Title.title(
-                    Component.empty(),
-                    Component.translatable("factions.region.enteredSafe"),
-                    Title.DEFAULT_TIMES
-            );
-            fPlayer.getPlayer().showTitle(title);
+            RegionTitle.enteredSafe(fPlayer.getPlayer());
         }
         new FPlayerCrossRegionEvent(fPlayer, oldRegion, region).callEvent();
         return true;
@@ -170,12 +160,7 @@ public class FPlayerListener implements Listener {
                 }
                 CombatEntry combatEntry = nmsPlayer.combatTracker.entries.getFirst();
                 if (combatEntry != null && combatEntry.source().getEntity() instanceof Player) {
-                    Title title = Title.title(
-                            Component.empty(),
-                            Component.translatable("factions.region.cannotLeavePvP"),
-                            Title.DEFAULT_TIMES
-                    );
-                    player.showTitle(title);
+                    RegionTitle.cannotLeave(player);
                     player.playSound(player.getLocation(), Sound.ENTITY_WIND_CHARGE_THROW, SoundCategory.RECORDS, 0.8f, 0.7f);
                     return true;
                 }
@@ -229,12 +214,32 @@ public class FPlayerListener implements Listener {
         return !warRegion.getStructuresAt(fPlayer.getPlayer().getLocation(), de.erethon.factions.war.structure.WarCastleStructure.class).isEmpty();
     }
 
+    private final java.util.Map<java.util.UUID, Integer> questScaledLevels = new java.util.HashMap<>();
+
+    /**
+     * Scales a player to a fixed level outside PvP regions, for scripted fights such as the prologue.
+     * A level of 0 or less removes it again. It ends on logout.
+     */
+    public void setQuestScaledLevel(Player player, int level) {
+        if (level > 0) {
+            questScaledLevels.put(player.getUniqueId(), level);
+        } else if (questScaledLevels.remove(player.getUniqueId()) == null) {
+            return;
+        }
+        FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
+        setScaledLevel(player, fPlayer == null ? null : fPlayer.getLastRegion());
+    }
+
     private int getScaledLevel(Region region, HCharacter character) {
+        if (region != null && region.getMode().isPvPScaling()) {
+            return SCALED_PVP_LEVEL;
+        }
+        Integer questLevel = questScaledLevels.get(character.getPlayer().getUniqueId());
+        if (questLevel != null) {
+            return questLevel;
+        }
         if (region == null) {
             return -1;
-        }
-        if (region.getMode().isPvPScaling()) {
-            return SCALED_PVP_LEVEL;
         }
         if (region instanceof PvERegion pve && pve.getLowerLevelBound() != -1 && pve.getUpperLevelBound() != -1) {
             if (character.getLevel() <= pve.getUpperLevelBound()) {
@@ -251,7 +256,18 @@ public class FPlayerListener implements Listener {
             return;
         }
         int scaledLevel = getScaledLevel(region, character);
-        character.setScaledLevel(scaledLevel != -1, Math.max(1, scaledLevel));
+        boolean pvp = region != null && region.getMode().isPvPScaling();
+        if (pvp) {
+            character.setScaledPvP(true, scaledLevel); // also opens every trait, so fights are equal
+        } else {
+            character.setScaledLevel(scaledLevel != -1, Math.max(1, scaledLevel));
+        }
+        de.erethon.factions.war.gear.GearNormalizer normalizer = plugin.getGearNormalizer();
+        if (normalizer != null) {
+            if (pvp != normalizer.isActive(player)) {
+                normalizer.setActive(player, pvp);
+            }
+        }
     }
 
 

@@ -36,6 +36,7 @@ public enum Resource {
     // Goods - processed
     TOOLS,
     CLOTH,
+    LEATHER,
     // Luxury Goods - base resources
     SILK,
     SPICES,

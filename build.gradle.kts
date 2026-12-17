@@ -136,7 +136,7 @@ val compileRhea by tasks.registering(Exec::class) {
 val verifyRhea by tasks.registering(Exec::class) {
     dependsOn(compileRhea)
     workingDir = rheaCompilerDir
-    commandLine("node", "verify.mjs", rheaOutput.get().asFile.absolutePath, "7")
+    commandLine("node", "verify.mjs", rheaOutput.get().asFile.absolutePath, "21")
 }
 
 tasks.processResources {
@@ -157,7 +157,17 @@ val deployRheaPackFragment by tasks.registering(Copy::class) {
     into("C:/Dev/Erethon/plugins/Hecate/pack-fragments")
 }
 
-tasks.named("deployToSharedServer") { dependsOn(deployRheaPackFragment) }
+val deadLandsPackFragment by tasks.registering(Zip::class) {
+    archiveFileName.set("factions-dead-lands-fragment.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    from("src/main/pack")
+}
+val deployDeadLandsPackFragment by tasks.registering(Copy::class) {
+    dependsOn(deadLandsPackFragment)
+    from(deadLandsPackFragment.flatMap { it.archiveFile })
+    into("C:/Dev/Erethon/plugins/Hecate/pack-fragments")
+}
+tasks.named("deployToSharedServer") { dependsOn(deployRheaPackFragment, deployDeadLandsPackFragment) }
 
 publishing {
     repositories {

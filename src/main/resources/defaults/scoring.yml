@@ -1,0 +1,40 @@
+# War score sources. Edited in Hermes (Factions > War Scoring).
+#
+# War score decides who wins each scoring night (it is turned into victory points when the
+# window closes). Actions should matter more than passive holding: captures, defending,
+# repairing and upgrading objectives earn the bulk of it.
+capture:
+  # One-off score for capturing an objective, by objective tier.
+  camp: 10
+  tower: 20
+  fortress: 40
+  capital: 80
+  # Bonus on captures of objectives held by the alliance leading the season. 0.25 = +25%.
+  leaderBounty: 0.25
+
+defense:
+  # Score for a kill by the owning alliance inside its own objective region.
+  kill: 3
+  # Score for starting a repair of a damaged castle.
+  repair: 2
+  # Score for the owner when an attack is pushed back to zero progress.
+  hold: 10
+  # Share of the capture timer the attack must have reached for a hold to count. 0.25 = 25%.
+  holdMinProgress: 0.25
+
+upgrade:
+  # Score for every objective upgrade level bought during a scoring window.
+  perLevel: 5
+
+holding:
+  # Multiplier for the score every held objective gives every 20 minutes (its point value).
+  # 1 = full value, 0.5 = half. Lower values shift the war towards active play.
+  factor: 0.5
+
+kills:
+  # Score for any other kill of an enemy player.
+  openField: 1
+  # Killing the same player again within this many minutes scores less ...
+  repeatVictimMinutes: 30
+  # ... each repeat is multiplied by this factor (0.5 = half, then a quarter, ...). Scores round down.
+  repeatFactor: 0.5

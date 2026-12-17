@@ -58,14 +58,28 @@ public enum Relation {
 
     /* Statics */
 
+    /** The alliance a player fights for: the hiring alliance while they are under a mercenary contract. */
+    private static Alliance warAlliance(FEntity entity) {
+        if (entity instanceof de.erethon.factions.player.FPlayer fPlayer) {
+            de.erethon.factions.war.landsturm.Mercenaries mercenaries = de.erethon.factions.Factions.get().getMercenaries();
+            if (mercenaries != null) {
+                return mercenaries.getWarAlliance(fPlayer);
+            }
+        }
+        return entity.getAlliance();
+    }
+
     public static @NotNull Relation getRelation(@NotNull FEntity entity, FEntity other) {
-        Alliance alliance = entity.getAlliance();
-        Alliance allianceOther = other.getAlliance();
+        Alliance alliance = warAlliance(entity);
+        Alliance allianceOther = warAlliance(other);
         if (alliance == null || allianceOther == null) {
             return NEUTRAL;
         }
         if (alliance != allianceOther) {
             return ENEMY;
+        }
+        if (alliance != entity.getAlliance() || allianceOther != other.getAlliance()) {
+            return ALLY; // a mercenary and their employer
         }
         Faction faction = entity.getFaction();
         Faction factionOther = other.getFaction();

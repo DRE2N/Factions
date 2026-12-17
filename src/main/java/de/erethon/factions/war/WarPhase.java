@@ -93,11 +93,17 @@ public enum WarPhase {
         }
     }
 
-    // Called after the SCORING phase has ended
+    // Called after the SCORING or CAPITAL phase has ended
     private void onScoringClose() {
-        FLogger.WAR.log("Awarding daily victory points from current score...");
-        if (plugin.getWar() != null && plugin.getWar().getScore() != null) {
-            plugin.getWar().getScore().awardDailyVictoryPoints();
+        if (plugin.getWar() == null || plugin.getWar().getScore() == null) {
+            return;
+        }
+        if (this == CAPITAL) {
+            FLogger.WAR.log("Awarding capital victory points from current score...");
+            plugin.getWar().getScore().awardVictoryPoints(plugin.getFConfig().getWarCapitalVictoryPointPool(), 0);
+        } else {
+            FLogger.WAR.log("Awarding daily victory points from current score...");
+            plugin.getWar().getScore().awardVictoryPoints(plugin.getFConfig().getWarDailyVictoryPointPool(), plugin.getFConfig().getWarDailyWinnerBonus());
         }
     }
 
@@ -132,6 +138,8 @@ public enum WarPhase {
         Map<Integer, Double> scores = new HashMap<>(plugin.getAllianceCache().getSize());
         for (Alliance alliance : plugin.getAllianceCache()) {
             scores.put(alliance.getId(), alliance.getWarScore());
+        }
+        for (Alliance alliance : plugin.getAllianceCache()) {
             alliance.setCurrentEmperor(false);
             alliance.setWarScore(0);
             if (alliance.getTemporaryRegions().size() > plugin.getFConfig().getWarMaximumOccupiedRegions()) {
@@ -139,13 +147,32 @@ public enum WarPhase {
             }
         }
         plugin.getWarHistory().storeEntry(System.currentTimeMillis(), scores);
+        plugin.getWarCampaign().endSeason();
 
         winner.setCurrentEmperor(true);
+        plugin.getEdictService().beginReign(winner);
+        if (plugin.getWinnersQuarter() != null) {
+            plugin.getWinnersQuarter().newWinner(winner);
+        }
         for (Alliance current : ranked) {
-            FBroadcastUtil.broadcastWar(FMessage.WAR_END_RANKING, current.getColoredLongName(), Component.text(current.getWarScore()));
+            FBroadcastUtil.broadcastWar(FMessage.WAR_END_RANKING, current.getColoredLongName(), Component.text(Math.round(scores.getOrDefault(current.getId(), 0.0))));
         }
         FBroadcastUtil.broadcastWar(Component.empty());
         FBroadcastUtil.broadcastWar(FMessage.WAR_END_WINNER, winner.getColoredLongName());
+    }
+
+    /**
+     * Parses a phase name from the war schedule. Accepts the legacy name "regular" as {@link #TRUCE}.
+     */
+    public static @NotNull WarPhase parse(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("War phase name is missing");
+        }
+        if (name.equalsIgnoreCase("regular")) {
+            FLogger.WAR.log("War schedule uses legacy phase 'regular', treating it as 'truce'. Please update schedule.yml.");
+            return TRUCE;
+        }
+        return valueOf(name.toUpperCase());
     }
 
     public void announce() {

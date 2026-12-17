@@ -22,7 +22,7 @@ public class RegionCommand extends FCommand {
         setListedHelpHeader("Regionsbefehle");
         setRegisterSeparately(true);
         addSubCommands(new RegionAddCommand(), new RegionAddNeighbourCommand(), new RegionAllianceCommand(),
-                new RegionAutoCommand(), new RegionCreateCommand(), new RegionBordersCommand(), new RegionBorderDebugCommand(), new RegionDamageReductionCommand(),
+                new RegionAutoCommand(), new RegionCreateCommand(), new RegionBordersCommand(), new RegionBorderDebugCommand(), new RegionDamageReductionCommand(), new RegionDeadLandsCommand(),
                 new RegionClaimableCommand(),
                 new RegionDeleteCommand(), new RegionDescriptionCommand(), new RegionInfoCommand(),
                 new RegionNameCommand(), new RegionRemoveCommand(), new RegionRemoveNeighbourCommand(),

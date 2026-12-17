@@ -1,5 +1,7 @@
 package de.erethon.factions.building;
 
+import de.erethon.hecate.hint.Hint;
+import de.erethon.hecate.hint.Hints;
 import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.data.FMessage;
@@ -16,7 +18,6 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionManager;
 import de.erethon.factions.region.RegionType;
 import de.erethon.factions.util.FLogger;
-import de.erethon.factions.util.FTutorial;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -95,7 +96,7 @@ public class Building {
         pay(faction);
         new BuildSite(this, region, getCorner1(center), getCorner2(center), center);
         MessageUtil.sendMessage(player, FMessage.BUILDING_SITE_CREATED.getMessage());
-        FTutorial.showHint(player, "building.first_build_site");
+        Hints.show(player, Hint.BUILD_SITE);
     }
 
     public Set<RequirementFail> checkRequirements(@NotNull Player player, @Nullable Faction faction, @NotNull Location loc) {
@@ -463,7 +464,7 @@ public class Building {
 
     public void load() {
         ConfigurationSection config = this.config;
-        FLogger.BUILDING.log("Loading building " + id + "...");
+        FLogger.DEBUG.log("Loading building " + id + "...");
         userConfig = new BuildingUserConfig(config.getConfigurationSection("userConfig"), blocksOfInterest);
         isCoreRequired = config.getBoolean("coreRequired", false);
         isWarBuilding = config.getBoolean("warBuilding", false);
@@ -565,7 +566,7 @@ public class Building {
                                 }
                             }
                         }
-                        FLogger.BUILDING.log("Loaded effect data " + effect + " with parentSection " + effectsParentSection.getCurrentPath() + " and key " + effectKey);
+                        FLogger.DEBUG.log("Loaded effect data " + effect + " with parentSection " + effectsParentSection.getCurrentPath() + " and key " + effectKey);
                         effects.add(effect);
                     } catch (Exception e) {
                         FLogger.ERROR.log("Failed to load effect data for '" + effectKey + "' in building " + this.id + ": " + e.getMessage());
@@ -576,9 +577,9 @@ public class Building {
                 FLogger.BUILDING.log("Building " + this.id + " has an 'effects' key, but it's not a valid section or is empty.");
             }
         }
-        FLogger.BUILDING.log("Loaded building with size " + size);
-        FLogger.BUILDING.log("Blocks: " + requiredBlocks.toString());
-        FLogger.BUILDING.log("Effects: " + effects);
+        FLogger.DEBUG.log("Loaded building with size " + size);
+        FLogger.DEBUG.log("Blocks: " + requiredBlocks.toString());
+        FLogger.DEBUG.log("Effects: " + effects);
     }
 
     private void parseBlockRequirement(@NotNull String path, @NotNull String key, @NotNull List<BlockRequirement> target) {

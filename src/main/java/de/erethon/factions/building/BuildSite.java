@@ -1,5 +1,7 @@
 package de.erethon.factions.building;
 
+import de.erethon.hecate.hint.Hint;
+import de.erethon.hecate.hint.Hints;
 import de.erethon.factions.Factions;
 import de.erethon.factions.building.effects.AddHousing;
 import de.erethon.factions.economy.population.PopulationLevel;
@@ -9,7 +11,6 @@ import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.ClaimableRegion;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.util.FLogger;
-import de.erethon.factions.util.FTutorial;
 import de.erethon.factions.util.FUtil;
 import de.erethon.factions.util.IntRange;
 import io.papermc.paper.math.Position;
@@ -558,7 +559,7 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
                     getRegion().getOwner().sendTranslatable("factions.building.status.completed.ticketHint");
                     FLogger.BUILDING.log("A new BuildSite ticket for " + getBuilding().getId() + " in " + getRegion().getName() + " was created.");
                     for (Player player : interactive.getNearbyPlayers(16)) {
-                        FTutorial.showHint(player, "building.first_site_completed");
+                        Hints.show(player, Hint.BUILDING_FINISHED);
                     }
                 }
             }

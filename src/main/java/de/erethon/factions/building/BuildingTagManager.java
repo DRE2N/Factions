@@ -110,7 +110,7 @@ public class BuildingTagManager {
 
             FSetTag tag = new FSetTag(tagName.toUpperCase(), materials);
             tags.put(tagName.toUpperCase(), tag);
-            FLogger.INFO.log("Loaded building tag '" + tagName + "' with " + materials.size() + " materials");
+            FLogger.DEBUG.log("Loaded building tag '" + tagName + "' with " + materials.size() + " materials");
         }
 
         FLogger.INFO.log("Loaded " + tags.size() + " building tags");

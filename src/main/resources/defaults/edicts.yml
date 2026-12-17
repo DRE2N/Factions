@@ -1,0 +1,125 @@
+# Imperial edicts (content configuration, editable in Hermes: Factions > Imperial Edicts).
+#
+# The season winner rules Theanor for the next season. Its members vote on the edicts below in
+# the war ledger (Edicts tab); the edicts with the most votes stay in force until the next season
+# ends. Edicts with "always: true" are enacted every reign without a vote.
+#
+# effect  value meaning                                   allowed range
+#   PRODUCTION     added to town production (0.10 = +10 %)      -0.5 .. 0.5
+#   REGION_TAX     added to region tax (0.10 = +10 %); what non-emperor towns pay on top
+#                  goes to the emperor's treasury                -0.5 .. 0.5
+#   UPGRADE_COST   added to front upgrade costs (-0.10 = 10 % cheaper)   -0.5 .. 0.5
+#   CAPTURE_SCORE  added to capture war score (0.10 = +10 %)     -0.5 .. 0.5
+#   PORTAL_TOLL    herone per portal teleport, paid to the emperor     0 .. 1000
+#   COSMETIC       no mechanical effect                          0
+# target: EMPEROR (the ruling alliance), OTHERS (everyone else) or ALL.
+
+# How many edicts the vote enacts (1-5).
+edictsPerReign: 2
+# How long the vote stays open after the season ends, in hours (1-168).
+pollHours: 24
+revenge:
+  # Front upgrades are this much cheaper for every alliance except the emperor's (0-0.5).
+  upgradeDiscount: 0.15
+
+edicts:
+  imperial_customs:
+    name:
+      en: "Imperial Customs"
+      de: "Kaiserlicher Zoll"
+    description:
+      en: "The other alliances pay 10% more region tax. The surplus flows into the emperor's treasury."
+      de: "Die anderen Allianzen zahlen 10% mehr Regionssteuer. Der Überschuss fließt in die Schatzkammer des Kaisers."
+    icon: GOLD_INGOT
+    effect: REGION_TAX
+    target: OTHERS
+    value: 0.10
+  road_toll:
+    name:
+      en: "Road Toll"
+      de: "Wegzoll"
+    description:
+      en: "The other alliances pay 5 herone for every portal journey. The toll goes to the emperor."
+      de: "Die anderen Allianzen zahlen 5 Herone für jede Portalreise. Der Zoll geht an den Kaiser."
+    icon: END_PORTAL_FRAME
+    effect: PORTAL_TOLL
+    target: OTHERS
+    value: 5
+  open_granaries:
+    name:
+      en: "Open Granaries"
+      de: "Offene Kornkammern"
+    description:
+      en: "A benevolent edict: every alliance's towns produce 10% more."
+      de: "Ein gütiges Edikt: Die Städte aller Allianzen produzieren 10% mehr."
+    icon: HAY_BLOCK
+    effect: PRODUCTION
+    target: ALL
+    value: 0.10
+  tax_relief:
+    name:
+      en: "Tax Relief"
+      de: "Steuererlass"
+    description:
+      en: "A benevolent edict: region tax drops by 15% for every alliance."
+      de: "Ein gütiges Edikt: Die Regionssteuer sinkt für alle Allianzen um 15%."
+    icon: EMERALD
+    effect: REGION_TAX
+    target: ALL
+    value: -0.15
+  royal_engineers:
+    name:
+      en: "Royal Engineers"
+      de: "Königliche Pioniere"
+    description:
+      en: "The emperor's front upgrades cost 10% less."
+      de: "Die Frontausbauten des Kaisers kosten 10% weniger."
+    icon: ANVIL
+    effect: UPGRADE_COST
+    target: EMPEROR
+    value: -0.10
+  war_levy:
+    name:
+      en: "War Levy"
+      de: "Kriegsabgabe"
+    description:
+      en: "The other alliances' front upgrades cost 10% more."
+      de: "Die Frontausbauten der anderen Allianzen kosten 10% mehr."
+    icon: IRON_BARS
+    effect: UPGRADE_COST
+    target: OTHERS
+    value: 0.10
+  martial_law:
+    name:
+      en: "Martial Law"
+      de: "Kriegsrecht"
+    description:
+      en: "Captures by the other alliances earn 10% less war score."
+      de: "Eroberungen der anderen Allianzen bringen 10% weniger Kriegspunkte."
+    icon: SHIELD
+    effect: CAPTURE_SCORE
+    target: OTHERS
+    value: -0.10
+  imperial_workshops:
+    name:
+      en: "Imperial Workshops"
+      de: "Kaiserliche Werkstätten"
+    description:
+      en: "The emperor's towns produce 10% more."
+      de: "Die Städte des Kaisers produzieren 10% mehr."
+    icon: SMITHING_TABLE
+    effect: PRODUCTION
+    target: EMPEROR
+    value: 0.10
+  legacy:
+    name:
+      en: "Legacy"
+      de: "Vermächtnis"
+    description:
+      en: "The emperor's banner flies over Theanor. Cosmetic, always in force."
+      de: "Das Banner des Kaisers weht über Theanor. Kosmetisch, immer in Kraft."
+    icon: WHITE_BANNER
+    effect: COSMETIC
+    target: EMPEROR
+    value: 0
+    always: true

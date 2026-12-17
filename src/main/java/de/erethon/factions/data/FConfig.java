@@ -3,6 +3,7 @@ package de.erethon.factions.data;
 import de.erethon.aergia.util.TickUtil;
 import de.erethon.bedrock.config.EConfig;
 import de.erethon.factions.Factions;
+import de.erethon.factions.util.DataBackups;
 import de.erethon.factions.building.Building;
 import de.erethon.factions.economy.FactionLevel;
 import de.erethon.factions.economy.population.PopulationLevel;
@@ -35,6 +36,7 @@ public class FConfig extends EConfig {
     private long autoSaveInterval = 15; // minutes
     private long backupInterval = 60; // minutes
     private int backupsBeforeDeletion = 12;
+    private DataBackups.Retention backupRetention = new DataBackups.Retention(24, 7, 4, 3);
     private List<String> excludedWorlds = new ArrayList<>();
     private String language = "german";
     private int maximumAutomatedChunkManagerRadius = 5;
@@ -76,6 +78,9 @@ public class FConfig extends EConfig {
     private int warMaximumOccupiedRegions = 2;
     private long warRegionCooldownAfterOccupy = 5; // minutes
     private double warScorePerKill = 5.0;
+    private int warDailyVictoryPointPool = 10;
+    private int warDailyWinnerBonus = 2;
+    private int warCapitalVictoryPointPool = 60;
     private double defaultCrystalCarrierHealth = 2000;
     private double defaultObjectiveGuardHealth = 200;
     private double crystalCarrierSpeedBuff = 0.3;
@@ -100,7 +105,10 @@ public class FConfig extends EConfig {
     public void initialize() {
         initValue("autoSaveInterval", autoSaveInterval);
         initValue("backupInterval", backupInterval);
-        initValue("backupsBeforeDeletion", backupsBeforeDeletion);
+        initValue("backupRetention.hourly", backupRetention.hourly());
+        initValue("backupRetention.daily", backupRetention.daily());
+        initValue("backupRetention.weekly", backupRetention.weekly());
+        initValue("backupRetention.monthly", backupRetention.monthly());
         initValue("excludedWorlds", excludedWorlds);
         initValue("language", language);
         initValue("maximumAutomatedChunkManagerRadius", maximumAutomatedChunkManagerRadius);
@@ -127,6 +135,9 @@ public class FConfig extends EConfig {
         initValue("war.castleRestoreInterval", warCastleRestoreInterval);
         initValue("war.maximumOccupiedRegions", warMaximumOccupiedRegions);
         initValue("war.scorePerKill", warScorePerKill);
+        initValue("war.dailyVictoryPointPool", warDailyVictoryPointPool);
+        initValue("war.dailyWinnerBonus", warDailyWinnerBonus);
+        initValue("war.capitalVictoryPointPool", warCapitalVictoryPointPool);
         initValue("war.defaultCrystalCarrierHealth", defaultCrystalCarrierHealth);
         initValue("war.defaultObjectiveGuardHealth", defaultObjectiveGuardHealth);
         initValue("war.crystalCarrierSpeedBuff", crystalCarrierSpeedBuff);
@@ -157,6 +168,11 @@ public class FConfig extends EConfig {
         autoSaveInterval = config.getLong("autoSaveInterval", autoSaveInterval);
         backupInterval = config.getLong("backupInterval", backupInterval);
         backupsBeforeDeletion = config.getInt("backupsBeforeDeletion", backupsBeforeDeletion);
+        backupRetention = new DataBackups.Retention(
+                Math.max(0, config.getInt("backupRetention.hourly", 24)),
+                Math.max(0, config.getInt("backupRetention.daily", 7)),
+                Math.max(0, config.getInt("backupRetention.weekly", 4)),
+                Math.max(0, config.getInt("backupRetention.monthly", 3)));
         excludedWorlds = getStringList("excludedWorlds", excludedWorlds);
         language = config.getString("language", language);
         maximumAutomatedChunkManagerRadius = Math.max(config.getInt("maximumAutomatedChunkManagerRadius", maximumAutomatedChunkManagerRadius), 1);
@@ -186,6 +202,9 @@ public class FConfig extends EConfig {
         warMaximumOccupiedRegions = config.getInt("war.maximumOccupiedRegions", warMaximumOccupiedRegions);
         warRegionCooldownAfterOccupy = config.getLong("war.regionCooldownAfterOccupy", warRegionCooldownAfterOccupy);
         warScorePerKill = config.getDouble("war.scorePerKill", warScorePerKill);
+        warDailyVictoryPointPool = config.getInt("war.dailyVictoryPointPool", warDailyVictoryPointPool);
+        warDailyWinnerBonus = config.getInt("war.dailyWinnerBonus", warDailyWinnerBonus);
+        warCapitalVictoryPointPool = config.getInt("war.capitalVictoryPointPool", warCapitalVictoryPointPool);
         defaultCrystalCarrierHealth = config.getDouble("war.defaultCrystalCarrierHealth", defaultCrystalCarrierHealth);
         defaultObjectiveGuardHealth = config.getDouble("war.defaultObjectiveGuardHealth", defaultObjectiveGuardHealth);
         crystalCarrierSpeedBuff = config.getDouble("war.crystalCarrierSpeedBuff", crystalCarrierSpeedBuff);
@@ -239,6 +258,10 @@ public class FConfig extends EConfig {
 
     public int getBackupsBeforeDeletion() {
         return backupsBeforeDeletion;
+    }
+
+    public DataBackups.Retention getBackupRetention() {
+        return backupRetention;
     }
 
     public @NotNull List<String> getExcludedWorlds() {
@@ -391,6 +414,18 @@ public class FConfig extends EConfig {
 
     public double getWarScorePerKill() {
         return warScorePerKill;
+    }
+
+    public int getWarDailyVictoryPointPool() {
+        return warDailyVictoryPointPool;
+    }
+
+    public int getWarDailyWinnerBonus() {
+        return warDailyWinnerBonus;
+    }
+
+    public int getWarCapitalVictoryPointPool() {
+        return warCapitalVictoryPointPool;
     }
 
     public double getDefaultCrystalCarrierHealth() {

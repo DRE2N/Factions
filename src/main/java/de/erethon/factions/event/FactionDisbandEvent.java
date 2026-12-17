@@ -47,6 +47,10 @@ public class FactionDisbandEvent extends FactionEvent {
          */
         TOO_MUCH_TAX_DEBT,
         /**
+         * No member was online for a long time and the town could no longer pay its upkeep.
+         */
+        INACTIVE,
+        /**
          * The reason for disbandment is unknown.
          *
          * @deprecated should not be used for clarity reasons

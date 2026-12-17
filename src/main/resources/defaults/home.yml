@@ -1,0 +1,104 @@
+# Resting at a hearth, comfort and residents. Edit this in Hermes under "Hearth & Residents".
+# Inns and the spots where residents stand are set in the game with /hearthadmin.
+enabled: true
+
+# Players rest by standing still near a burning campfire, furnace or fire, in an inn or in their own town.
+hearth:
+  restSeconds: 12
+  radius: 5
+  furnishingRadius: 10
+
+rested:
+  baseMinutes: 30
+  maxMinutes: 60
+  # For every different kind of furnishing around a hearth at home.
+  minutesPerFurnishing: 3
+  # How much faster endurance comes back outside combat.
+  recovery: 1.5
+  # Extra profession experience, 0.1 for 10 %.
+  professionXp: 0.1
+
+# Every kind counts once. * stands for any text.
+furnishings:
+  bed:
+    name: { en: Bed, de: Bett }
+    blocks: ["*_bed"]
+  carpet:
+    name: { en: Carpet, de: Teppich }
+    blocks: ["*_carpet"]
+  lantern:
+    name: { en: Lantern, de: Laterne }
+    blocks: ["*lantern"]
+  candle:
+    name: { en: Candles, de: Kerzen }
+    blocks: ["*candle"]
+  plant:
+    name: { en: Potted plant, de: Topfpflanze }
+    blocks: ["potted_*"]
+  books:
+    name: { en: Bookshelf, de: Bücherregal }
+    blocks: ["bookshelf", "chiseled_bookshelf"]
+  storage:
+    name: { en: Barrel or chest, de: Fass oder Truhe }
+    blocks: ["barrel", "*chest"]
+  cooking:
+    name: { en: Cauldron or smoker, de: Kessel oder Räucherofen }
+    blocks: ["*cauldron", "smoker"]
+  banner:
+    name: { en: Banner, de: Banner }
+    blocks: ["*_banner"]
+  pottery:
+    name: { en: Decorated pot, de: Verzierter Krug }
+    blocks: ["decorated_pot"]
+  music:
+    name: { en: Note block or jukebox, de: Notenblock oder Plattenspieler }
+    blocks: ["note_block", "jukebox"]
+  workbench:
+    name: { en: Workbench, de: Werkbank }
+    blocks: ["crafting_table", "loom", "cartography_table", "smithing_table", "fletching_table"]
+
+# People rescued in quests (action rescue_resident). One of them helps with every rest.
+residents:
+  miner:
+    name: Konrad
+    trade: { en: Miner, de: Bergmann }
+    greeting:
+      en: "You got me out of that mine. Sit down, warm your hands, and I'll show you how to read a piece of ore."
+      de: "Du hast mich aus der Mine geholt. Setz dich, wärm dir die Hände, und ich zeige dir, wie man Erz liest."
+    skin: 63cfe451879ba5b06d4ca8c0607a8a730c8d18d14e68a722040e762655eff077
+    perk:
+      jobs: [weaponsmith, armorsmith, goldsmith]
+      professionXp: 0.15
+      craftingTimeSaved: 0.25
+    gift:
+      item: erethon:steel_ingot
+      amount: 8
+      name: { en: steel ingots, de: Stahlbarren }
+  coachman:
+    name: Veit
+    trade: { en: Coachman, de: Kutscher }
+    greeting:
+      en: "The road is kinder to a horse that has been fed and brushed. Rest a while, I'll look after yours."
+      de: "Ein gefüttertes und gestriegeltes Pferd läuft die Straße leichter. Ruh dich aus, ich kümmere mich um deins."
+    skin: 680c398cebb251aa64f87ec7aadb555bed41251ba6e88c04e67947bf00ad4043
+    perk:
+      gallop: 1.5
+    gift:
+      item: erethon:bound_leather
+      amount: 6
+      name: { en: pieces of bound leather, de: Stücke gebundenes Leder }
+  joiner:
+    name: Alrun
+    trade: { en: Joiner, de: Schreinerin }
+    greeting:
+      en: "A good chair does more for a tired back than any potion. Stay as long as you like."
+      de: "Ein guter Stuhl hilft einem müden Rücken mehr als jeder Trank. Bleib, solange du magst."
+    skin: 3cfb05da6254f4680a748fd2b646efcea16ea115ce954df72171a1c2ba0049b
+    perk:
+      minutes: 20
+      jobs: [craftsman, cook]
+      professionXp: 0.1
+    gift:
+      item: erethon:linen
+      amount: 8
+      name: { en: pieces of linen, de: Stücke Leinen }

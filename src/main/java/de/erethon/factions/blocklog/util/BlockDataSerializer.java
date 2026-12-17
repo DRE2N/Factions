@@ -2,15 +2,12 @@ package de.erethon.factions.blocklog.util;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.RegistryOps;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -33,7 +30,7 @@ import java.util.zip.GZIPOutputStream;
 /**
  * Utility for serializing and deserializing block data using NMS and NBT.
  * Data is compressed using GZIP for efficient storage.
- * Uses Codec-based serialization for proper block state handling.
+ * Stores block states as NBT compounds for compatibility with existing palette entries.
  *
  * @author Malfrador
  */
@@ -63,23 +60,10 @@ public class BlockDataSerializer {
              GZIPOutputStream gzos = new GZIPOutputStream(baos);
              DataOutputStream dos = new DataOutputStream(gzos)) {
 
-            CraftWorld craftWorld = (CraftWorld) blockState.getWorld();
-            ServerLevel level = craftWorld.getHandle();
-            BlockPos pos = new BlockPos(blockState.getX(), blockState.getY(), blockState.getZ());
-
             // Get the NMS block state from the Bukkit BlockState snapshot
             BlockState nmsState = ((org.bukkit.craftbukkit.block.CraftBlockState) blockState).getHandle();
 
-            RegistryOps<Tag> registryOps = MinecraftServer.getServer().registryAccess()
-                    .createSerializationContext(NbtOps.INSTANCE);
-
-            // Serialize block state using Codec
-            CompoundTag stateTag = (CompoundTag) BlockState.CODEC
-                    .encodeStart(registryOps, nmsState)
-                    .resultOrPartial(error -> {})
-                    .orElseGet(CompoundTag::new);
-
-            NbtIo.write(stateTag, dos);
+            NbtIo.write(NbtUtils.writeBlockState(nmsState), dos);
 
             // Check for block entity from the snapshot
             // CraftBlockEntityState holds a snapshot of the tile entity
@@ -116,15 +100,7 @@ public class BlockDataSerializer {
             BlockData bukkitData = Bukkit.createBlockData(blockDataString);
             BlockState nmsState = ((CraftBlockData) bukkitData).getState();
 
-            RegistryOps<Tag> registryOps = MinecraftServer.getServer().registryAccess()
-                    .createSerializationContext(NbtOps.INSTANCE);
-
-            CompoundTag stateTag = (CompoundTag) BlockState.CODEC
-                    .encodeStart(registryOps, nmsState)
-                    .resultOrPartial(error -> {})
-                    .orElseGet(CompoundTag::new);
-
-            NbtIo.write(stateTag, dos);
+            NbtIo.write(NbtUtils.writeBlockState(nmsState), dos);
             dos.writeBoolean(false); // WorldEdit hook does not track block-entity NBT in this path.
 
             gzos.finish();
@@ -178,16 +154,7 @@ public class BlockDataSerializer {
                  GZIPInputStream gzis = new GZIPInputStream(bais);
                  DataInputStream dis = new DataInputStream(gzis)) {
 
-                RegistryOps<Tag> registryOps = MinecraftServer.getServer().registryAccess()
-                        .createSerializationContext(NbtOps.INSTANCE);
-
-                // Read block state
-                CompoundTag stateTag = NbtIo.read(dis);
-
-                BlockState state = BlockState.CODEC
-                        .parse(registryOps, stateTag)
-                        .resultOrPartial(error -> {})
-                        .orElse(Blocks.AIR.defaultBlockState());
+                BlockState state = readBlockState(NbtIo.read(dis));
 
                 // Set block state
                 level.setBlock(pos, state, 3);
@@ -226,15 +193,7 @@ public class BlockDataSerializer {
                  GZIPInputStream gzis = new GZIPInputStream(bais);
                  DataInputStream dis = new DataInputStream(gzis)) {
 
-                RegistryOps<Tag> registryOps = MinecraftServer.getServer().registryAccess()
-                        .createSerializationContext(NbtOps.INSTANCE);
-
-                CompoundTag stateTag = NbtIo.read(dis);
-
-                BlockState state = BlockState.CODEC
-                        .parse(registryOps, stateTag)
-                        .resultOrPartial(error -> {})
-                        .orElse(Blocks.AIR.defaultBlockState());
+                BlockState state = readBlockState(NbtIo.read(dis));
 
                 return state.toString();
             }
@@ -259,11 +218,24 @@ public class BlockDataSerializer {
 
                 CompoundTag stateTag = NbtIo.read(dis);
 
-                // BlockState codec stores as {"Name": "minecraft:stone", "Properties": {...}}
-                return stateTag.getString("Name").orElse("minecraft:air");
+                // Older palette entries use Name instead of id.
+                return stateTag.getString("id").or(() -> stateTag.getString("Name")).orElse("minecraft:air");
             }
         } catch (Exception e) {
             return "minecraft:air";
         }
     }
+
+    private static BlockState readBlockState(CompoundTag tag) {
+        // Palette entries written before the block-state format change used these legacy keys.
+        if (!tag.contains("id") && tag.contains("Name")) {
+            CompoundTag legacy = tag;
+            tag = new CompoundTag();
+            tag.put("id", legacy.get("Name"));
+            CompoundTag normalized = tag;
+            legacy.getCompound("Properties").ifPresent(properties -> normalized.put("properties", properties));
+        }
+        return NbtUtils.readBlockState(BuiltInRegistries.BLOCK, tag);
+    }
+
 }

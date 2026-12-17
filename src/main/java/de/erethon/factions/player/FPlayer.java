@@ -42,6 +42,7 @@ import org.bukkit.permissions.PermissionAttachment;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -69,9 +70,19 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     private String title = "";
     private boolean bypass = false;
     private long lastAllianceJoinDate;
+    private long firstAllianceJoinDate;
+    private long recruitUntil;
+    private boolean recruitGranted;
     private long lastFactionJoinDate;
     private WarStats warStats;
-    private List<String> seenHints = new ArrayList<>();
+    private long warSupplyDay = -1;
+    private int warSupplyGiven;
+    private volatile long restedUntil;
+    private volatile @Nullable String restingWith;
+    private @Nullable String chosenResident;
+    private final Set<String> rescuedResidents = new java.util.LinkedHashSet<>();
+    private int trackSeason;
+    private final java.util.Map<de.erethon.factions.war.campaign.WarTrack, Integer> trackPoints = new java.util.EnumMap<>(de.erethon.factions.war.campaign.WarTrack.class);
     /* Functionality */
     private final Set<WarStructure> activeWarStructures = new HashSet<>();
     private final AutomatedChunkManager automatedChunkManager = new AutomatedChunkManager(this);
@@ -118,12 +129,25 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         title = config.getString("title", title);
         bypass = config.getBoolean("bypass", bypass);
         lastAllianceJoinDate = config.getLong("lastAllianceJoinDate", lastAllianceJoinDate);
+        firstAllianceJoinDate = config.getLong("firstAllianceJoinDate", firstAllianceJoinDate);
+        recruitUntil = config.getLong("recruit.until", recruitUntil);
+        recruitGranted = config.getBoolean("recruit.granted", recruitGranted);
         lastFactionJoinDate = config.getLong("lastFactionJoinDate", lastFactionJoinDate);
         warStats = new WarStats(config.getConfigurationSection("warStats"));
-        if (config.contains("seenHints")) {
-            seenHints = config.getStringList("seenHints");
-        } else {
-            seenHints = new ArrayList<>();
+        warSupplyDay = config.getLong("warSupplyDay", -1);
+        warSupplyGiven = config.getInt("warSupplyGiven", 0);
+        restedUntil = config.getLong("home.restedUntil", 0);
+        restingWith = config.getString("home.restingWith");
+        chosenResident = config.getString("home.chosenResident");
+        rescuedResidents.clear();
+        rescuedResidents.addAll(config.getStringList("home.rescued"));
+        trackSeason = config.getInt("warTracks.season", 0);
+        trackPoints.clear();
+        for (de.erethon.factions.war.campaign.WarTrack track : de.erethon.factions.war.campaign.WarTrack.values()) {
+            int points = config.getInt("warTracks." + track.key(), 0);
+            if (points > 0) {
+                trackPoints.put(track, points);
+            }
         }
         if (!loadedState[0]) {
             saveUser();
@@ -168,9 +192,21 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         config.set("title", title);
         config.set("bypass", bypass);
         config.set("lastAllianceJoinDate", lastAllianceJoinDate);
+        config.set("firstAllianceJoinDate", firstAllianceJoinDate);
+        config.set("recruit.until", recruitUntil);
+        config.set("recruit.granted", recruitGranted);
         config.set("lastFactionJoinDate", lastFactionJoinDate);
         config.set("warStats", warStats.serialize());
-        config.set("seenHints", seenHints);
+        config.set("warSupplyDay", warSupplyDay);
+        config.set("warSupplyGiven", warSupplyGiven);
+        config.set("home.restedUntil", restedUntil == 0 ? null : restedUntil);
+        config.set("home.restingWith", restingWith);
+        config.set("home.chosenResident", chosenResident);
+        config.set("home.rescued", rescuedResidents.isEmpty() ? null : List.copyOf(rescuedResidents));
+        config.set("warTracks.season", trackSeason);
+        for (de.erethon.factions.war.campaign.WarTrack track : de.erethon.factions.war.campaign.WarTrack.values()) {
+            config.set("warTracks." + track.key(), trackPoints.getOrDefault(track, 0));
+        }
         plugin.getDatabaseManager().savePlayer(this, config.saveToString());
     }
 
@@ -294,9 +330,49 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         return player != null;
     }
 
+    /**
+     * Books war supply this player brings to the war chest today against the daily cap.
+     *
+     * @return how much of the amount is still allowed today
+     */
+    public int takeWarSupplyAllowance(int amount, int dailyCap) {
+        long today = LocalDate.now().toEpochDay();
+        if (warSupplyDay != today) {
+            warSupplyDay = today;
+            warSupplyGiven = 0;
+        }
+        int allowed = Math.max(0, Math.min(amount, dailyCap - warSupplyGiven));
+        warSupplyGiven += allowed;
+        return allowed;
+    }
+
+    /** Gives back an allowance that could not be used, for example because the chest was full. */
+    public void refundWarSupplyAllowance(int amount) {
+        warSupplyGiven = Math.max(0, warSupplyGiven - amount);
+    }
+
+    /** @return contribution track points in the given war season, 0 for points from an older season */
+    public int getTrackPoints(@NotNull de.erethon.factions.war.campaign.WarTrack track, int season) {
+        return trackSeason == season ? trackPoints.getOrDefault(track, 0) : 0;
+    }
+
+    public void addTrackPoints(@NotNull de.erethon.factions.war.campaign.WarTrack track, int points, int season) {
+        if (trackSeason != season) {
+            trackSeason = season;
+            trackPoints.clear();
+        }
+        trackPoints.merge(track, points, Integer::sum);
+    }
+
     @Override
     public @Nullable Alliance getAlliance() {
         return alliance;
+    }
+
+    /** The alliance this player fights for in war regions: the hiring alliance while under a mercenary contract. */
+    public @Nullable Alliance getWarAlliance() {
+        de.erethon.factions.war.landsturm.Mercenaries mercenaries = plugin.getMercenaries();
+        return mercenaries != null ? mercenaries.getWarAlliance(this) : alliance;
     }
 
     public boolean setAlliance(@Nullable Alliance alliance) {
@@ -386,6 +462,82 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         saveUser();
     }
 
+    /** When the player joined an alliance for the first time; 0 for players from before join balancing. */
+    public long getFirstAllianceJoinDate() {
+        return firstAllianceJoinDate;
+    }
+
+    public void setFirstAllianceJoinDate(long firstAllianceJoinDate) {
+        this.firstAllianceJoinDate = firstAllianceJoinDate;
+    }
+
+    /** Whether the recruit bonus for joining the smallest alliance is still running. */
+    public boolean isRecruit() {
+        return recruitUntil > System.currentTimeMillis();
+    }
+
+    public long getRecruitUntil() {
+        return recruitUntil;
+    }
+
+    public void setRecruitUntil(long recruitUntil) {
+        this.recruitUntil = recruitUntil;
+    }
+
+    /* Resting and residents */
+
+    public boolean isRested() {
+        return restedUntil > System.currentTimeMillis();
+    }
+
+    public long getRestedUntil() {
+        return restedUntil;
+    }
+
+    /** The resident who helped with the last rest, if any. */
+    public @Nullable String getRestingWith() {
+        return restingWith;
+    }
+
+    public void rest(long until, @Nullable String resident) {
+        restingWith = resident;
+        restedUntil = until;
+    }
+
+    /** The resident the player wants to help with their rests. */
+    public @Nullable String getChosenResident() {
+        return chosenResident;
+    }
+
+    public void setChosenResident(@Nullable String resident) {
+        chosenResident = resident;
+    }
+
+    public @NotNull Set<String> getRescuedResidents() {
+        return java.util.Collections.unmodifiableSet(rescuedResidents);
+    }
+
+    public boolean addRescuedResident(@NotNull String resident) {
+        boolean added = rescuedResidents.add(resident);
+        if (added) saveUser();
+        return added;
+    }
+
+    public boolean removeRescuedResident(@NotNull String resident) {
+        boolean removed = rescuedResidents.remove(resident);
+        if (removed) saveUser();
+        return removed;
+    }
+
+    /** Whether the one-time recruit reward was already handed out. */
+    public boolean isRecruitGranted() {
+        return recruitGranted;
+    }
+
+    public void setRecruitGranted(boolean recruitGranted) {
+        this.recruitGranted = recruitGranted;
+    }
+
     public long getLastFactionJoinDate() {
         return lastFactionJoinDate;
     }
@@ -464,17 +616,6 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         if (permissionAttachment != null) {
             player.removeAttachment(permissionAttachment);
             permissionAttachment = null;
-        }
-    }
-
-    public boolean hasSeenHint(@NotNull String hint) {
-        return seenHints.contains(hint);
-    }
-
-    public void addSeenHint(@NotNull String hint) {
-        if (!seenHints.contains(hint)) {
-            seenHints.add(hint);
-            saveUser();
         }
     }
 

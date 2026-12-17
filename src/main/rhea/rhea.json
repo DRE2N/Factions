@@ -4,10 +4,11 @@
   "html": "economy.html",
   "width": 700,
   "height": 360,
+  "dialogScale": "two-thirds",
   "renderScale": 6,
   "bodyFontSize": 16,
   "bodyFontOversample": 4,
-  "bodyFont": "assets/AlegreyaSans-Regular.ttf",
+  "bodyFont": "assets/AlegreyaSans-Medium.ttf",
   "bodyFontLicense": "assets/OFL-AlegreyaSans.txt",
   "packVersion": [97, 1],
   "pages": [
@@ -17,6 +18,20 @@
     {"id":"buildings","selected":"buildings"},
     {"id":"building-detail","selected":"building-detail"},
     {"id":"site","selected":"site"},
-    {"id":"settings","selected":"settings"}
+    {"id":"settings","selected":"settings"},
+    {"id":"logistics","selected":"logistics"},
+    {"id":"chest","selected":"chest"},
+    {"id":"effort","selected":"effort"},
+    {"id":"edicts","selected":"edicts"},
+    {"id":"front","selected":"front"},
+    {"id":"prompt-message","selected":"prompt-message","html":"prompt.html","width":480,"height":306},
+    {"id":"prompt-confirm","selected":"prompt-confirm","html":"prompt.html","width":480,"height":252},
+    {"id":"prompt-input","selected":"prompt-input","html":"prompt.html","width":480,"height":162},
+    {"id":"prompt-1","selected":"prompt-1","html":"prompt.html","width":620,"height":306},
+    {"id":"prompt-2","selected":"prompt-2","html":"prompt.html","width":620,"height":306},
+    {"id":"prompt-3","selected":"prompt-3","html":"prompt.html","width":620,"height":306},
+    {"id":"prompt-4","selected":"prompt-4","html":"prompt.html","width":620,"height":306},
+    {"id":"prompt-5","selected":"prompt-5","html":"prompt.html","width":620,"height":306},
+    {"id":"prompt-6","selected":"prompt-6","html":"prompt.html","width":620,"height":306}
   ]
 }

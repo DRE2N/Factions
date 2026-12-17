@@ -24,7 +24,7 @@ public class WarPhaseStage {
         this.duration = section.getLong("duration", -1);
         assert duration >= 0 : "Illegal duration found: " + duration;
         this.previousDurations = previousDurations;
-        this.warPhase = WarPhase.valueOf(section.getString("phase").toUpperCase());
+        this.warPhase = WarPhase.parse(section.getString("phase"));
         ConfigurationSection nextSection = section.getConfigurationSection("next");
         if (nextSection != null) {
             nextStage = new WarPhaseStage(nextSection, previousDurations + duration);

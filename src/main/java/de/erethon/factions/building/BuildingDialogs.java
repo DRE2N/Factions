@@ -5,11 +5,8 @@ import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.ClaimableRegion;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -33,26 +30,17 @@ public final class BuildingDialogs {
         appendRequirements(body, faction, region, location, building, fails);
         appendEffects(body, building);
 
-        List<ActionButton> actions = new ArrayList<>();
+        List<FDialogFactory.Button> actions = new ArrayList<>();
         if (fails.isEmpty()) {
-            actions.add(FDialogFactory.button(
+            actions.add(FDialogFactory.closingButton(
                     Component.translatable("factions.building.dialog.button.place"),
                     Component.translatable("factions.building.dialog.button.place_tooltip"),
-                    DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player clickedPlayer) {
-                            new BuildSitePlacer(building, fPlayer, region, faction);
-                        }
-                    }, ClickCallback.Options.builder().build())));
+                    clicked -> new BuildSitePlacer(building, fPlayer, region, faction)));
         }
         actions.add(FDialogFactory.button(
                 Component.translatable("factions.building.dialog.button.requirements"),
                 Component.translatable("factions.building.dialog.button.requirements_tooltip"),
-                DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player clickedPlayer) {
-                            showBuildingRequirements(clickedPlayer, faction, building);
-                        }
-                }, ClickCallback.Options.builder().build())));
-        actions.add(FDialogFactory.button(Component.translatable("factions.dialog.button.close"), null, null));
+                clicked -> showBuildingRequirements(clicked, faction, building)));
 
         FDialogFactory.showMultiAction(player,
                 Component.translatable("factions.building.dialog.title",
@@ -111,24 +99,20 @@ public final class BuildingDialogs {
                 body.addAll(configuredEffectLines);
             }
         }
-        List<ActionButton> actions = new ArrayList<>();
+        List<FDialogFactory.Button> actions = new ArrayList<>();
         if (site.canBeginUpgrade()) {
             actions.add(FDialogFactory.button(
                     Component.translatable("factions.building.dialog.site.button.begin_upgrade"),
                     Component.translatable("factions.building.dialog.site.button.begin_upgrade_tooltip"),
-                    DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player clickedPlayer && site.beginUpgrade(clickedPlayer)) {
-                            showBuildSiteDetails(clickedPlayer, site);
-                        }
-                    }, ClickCallback.Options.builder().build())));
+                    clicked -> {
+                        site.beginUpgrade(clicked);
+                        showBuildSiteDetails(clicked, site);
+                    }));
         }
         if (!site.getBuilding().getUserConfig().settings().isEmpty()) {
             actions.add(FDialogFactory.button(Component.translatable("factions.building.settings.title"), null,
-                    DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player clicker) BuildingSettingsDialog.show(clicker, site);
-                    }, ClickCallback.Options.builder().build())));
+                    clicked -> BuildingSettingsDialog.show(clicked, site)));
         }
-        actions.add(FDialogFactory.button(Component.translatable("factions.dialog.button.close"), null, null));
         FDialogFactory.showMultiAction(player,
                 Component.translatable("factions.building.dialog.site.title",
                         Component.translatable("factions.building.buildings." + site.getBuilding().getId() + ".name")),

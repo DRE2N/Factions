@@ -3,6 +3,6 @@ version: 1.0-SNAPSHOT
 main: de.erethon.factions.Factions
 api-version: 1.21
 depend: [ Aergia ]
-softdepend: [ LWC, Bolt, Tyche, WorldEdit, FastAsyncWorldEdit ]
+softdepend: [ LWC, Bolt, Tyche, WorldEdit, FastAsyncWorldEdit, Hephaestus ]
 authors: [ Fyreum, Malfrador ]
 description: A Factions plugin

@@ -16,6 +16,7 @@ public enum RegionType {
     ALLIANCE_CITY(FMessage.REGION_ALLIANCE_CITY, Material.PLAYER_HEAD, NamedTextColor.LIGHT_PURPLE, false, RegionMode.SAFE_ZONE),
     BARREN(FMessage.REGION_BARREN, Material.DEAD_BUSH, NamedTextColor.GOLD),
     CAPITAL(FMessage.REGION_CAPITAL, Material.BRICK, NamedTextColor.DARK_RED, false, RegionMode.PVP),
+    DEAD_LANDS(FMessage.REGION_DEAD_LANDS, Material.SOUL_CAMPFIRE, NamedTextColor.DARK_AQUA, false, RegionMode.PVE),
     DESERT(FMessage.REGION_DESERT, Material.SAND, NamedTextColor.YELLOW),
     FARMLAND(FMessage.REGION_FARMLAND, Material.SHORT_GRASS, NamedTextColor.GREEN),
     FOREST(FMessage.REGION_FOREST, Material.OAK_LOG, NamedTextColor.DARK_GREEN),

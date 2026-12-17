@@ -4,38 +4,63 @@ configVersion: 1
 # The current week of the schedule.
 currentWeek: 1
 
-# The schedule of each war phase per day/week.
+# The schedule of each war phase per day/week (days: 1 = Monday ... 7 = Sunday).
+# 5-week season:
+#   Weeks 1-4: war nights Wednesday 19-21, Friday 19-21 and Sunday 17-20 (scoring).
+#              All other time is truce, the border layer: PvP on, no capture, no war score.
+#   Week 5:    peace festival Monday-Friday, Theanor siege Saturday 19-22 (capital),
+#              Sunday results and the edict vote (peace).
 schedule:
   1-4:
-    1-7:
-      duration: 61200000 # 17h
-      phase: "truce"
+    1-2:
+      duration: 86400000 # 24h
+      phase: truce
+    '3':
+      duration: 68400000 # 19h
+      phase: truce
       next:
-        duration: 14400000 # 4h
-        phase: "scoring"
+        duration: 7200000 # 2h, 19-21
+        phase: scoring
         next:
           duration: 10800000 # 3h
-          phase: "truce"
-  5:
-    7-5:
-      duration: 61200000 # 17h
-      phase: "truce"
+          phase: truce
+    '4':
+      duration: 86400000 # 24h
+      phase: truce
+    '5':
+      duration: 68400000 # 19h
+      phase: truce
       next:
-        duration: 14400000 # 4h
-        phase: "scoring"
+        duration: 7200000 # 2h, 19-21
+        phase: scoring
         next:
           duration: 10800000 # 3h
-          phase: "truce"
-    6:
-      duration: 72000000 # 20h
-      phase: "truce"
+          phase: truce
+    '6':
+      duration: 86400000 # 24h
+      phase: truce
+    '7':
+      duration: 61200000 # 17h
+      phase: truce
       next:
-        duration: 7200000 # 2h
-        phase: "capital"
+        duration: 10800000 # 3h, 17-20
+        phase: scoring
+        next:
+          duration: 14400000 # 4h
+          phase: truce
+  '5':
+    1-5:
+      duration: 86400000 # 24h
+      phase: peace
+    '6':
+      duration: 68400000 # 19h
+      phase: truce
+      next:
+        duration: 10800000 # 3h, 19-22 Theanor siege
+        phase: capital
         next:
           duration: 7200000 # 2h
-          phase: "truce"
-  6:
-    1-7:
+          phase: truce
+    '7':
       duration: 86400000 # 24h
-      phase: "peace"
+      phase: peace

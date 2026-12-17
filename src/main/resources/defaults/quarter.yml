@@ -1,0 +1,11 @@
+# The winner's quarter: a plot in the capital where the alliance holding the imperial title may build.
+# When another alliance wins a season, the old build is saved to plugins/Factions/quarter/archive/ and the plot is
+# reset from baseSchematic. Off until the build team has picked the plot.
+enabled: false
+world: Erethon
+pos1: {x: 0, y: 60, z: 0}
+pos2: {x: 63, y: 120, z: 63}
+# MEMBERS: every member of the emperor's alliance. LEADERS: only leaders and officers of its towns.
+builders: MEMBERS
+# File in plugins/Factions/quarter/, saved with its origin at the plot's lowest corner. Leave empty to keep the old build.
+baseSchematic: ""

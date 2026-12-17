@@ -1,5 +1,7 @@
 package de.erethon.factions.war;
 
+import de.erethon.hecate.hint.Hint;
+import de.erethon.hecate.hint.Hints;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -20,6 +22,7 @@ import org.bukkit.Location;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -45,6 +48,7 @@ public class WarListener implements Listener {
 
     final Factions plugin = Factions.get();
     private final Map<UUID, PendingWarRespawn> pendingWarRespawns = new HashMap<>();
+    private final KillHistory killHistory = new KillHistory();
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
@@ -84,9 +88,27 @@ public class WarListener implements Listener {
         }
     }
 
+    @EventHandler
+    public void onPhaseChange(de.erethon.factions.event.WarPhaseChangeEvent event) {
+        if (plugin.getWarCampaign() != null) {
+            plugin.getWarCampaign().onPhaseChange(event.getOldPhase().isAllowPvP(), event.getNewPhase().isAllowPvP());
+        }
+        if (event.getNewPhase().isAllowPvP()) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
+                if (fPlayer != null) {
+                    showWarHint(fPlayer, fPlayer.getCurrentRegion());
+                }
+            }
+        }
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onCrossRegion(FPlayerCrossRegionEvent event) {
         FPlayer fPlayer = event.getFPlayer();
+        if (plugin.getCurrentWarPhase().isAllowPvP()) {
+            showWarHint(fPlayer, event.getNewRegion());
+        }
         if (!fPlayer.hasActiveWarObjectives()) {
             return;
         }
@@ -95,6 +117,12 @@ public class WarListener implements Listener {
             objective.onExit(fPlayer);
         }
         fPlayer.getActiveWarObjectives().clear();
+    }
+
+    private void showWarHint(FPlayer fPlayer, Region region) {
+        if (region != null && region.getType().isWarGround()) {
+            Hints.show(fPlayer.getPlayer(), Hint.WAR);
+        }
     }
 
     private boolean isSpectator(FPlayer fPlayer) {
@@ -125,8 +153,20 @@ public class WarListener implements Listener {
         if (++krStats.killStreak > krStats.highestKillStreak) {
             krStats.highestKillStreak = krStats.killStreak;
         }
-        if (plugin.getCurrentWarPhase().isInfluencingScoring() && fKiller.getAlliance() != null) {
-            plugin.getWar().getScore().add(fKiller.getAlliance(), 1, WarScoreType.PLAYER_KILL);
+        if (deathRegion != null && deathRegion.getType().isWarGround()) {
+            plugin.getWarCampaign().award(fKiller, de.erethon.factions.war.campaign.TrackEvent.KILL);
+            plugin.getWarCampaign().recordBattleKill(deathRegion.getName());
+        }
+        // A mercenary scores for the alliance that hired them.
+        Alliance scoringAlliance = plugin.getMercenaries() != null ? plugin.getMercenaries().getWarAlliance(fKiller) : fKiller.getAlliance();
+        if (plugin.getCurrentWarPhase().isInfluencingScoring() && scoringAlliance != null) {
+            ScoringConfig scoring = plugin.getScoringConfig();
+            int earlier = killHistory.record(killer.getUniqueId(), event.getPlayer().getUniqueId(), System.currentTimeMillis(), scoring.getRepeatVictimMinutes() * 60_000L);
+            boolean defense = deathRegion instanceof WarRegion ownRegion && scoringAlliance == ownRegion.getAlliance();
+            int killScore = defense ? scoring.getDefenseKillScore(earlier) : scoring.getKillScore(earlier);
+            if (killScore > 0) {
+                plugin.getWar().getScore().add(scoringAlliance, killScore, defense ? WarScoreType.DEFENSE : WarScoreType.PLAYER_KILL);
+            }
         }
         if (deathRegion instanceof WarRegion warRegion && fKiller.getAlliance() == warRegion.getAlliance()) {
             warRegion.getRegionalWarTracker().addContribution(fKiller.getFaction(), "defense_kills", 1);

@@ -25,6 +25,9 @@ public enum FPolicy implements FPolicyHandler {
     STRONGER_OBJECTIVE_GUARDS(Component.translatable("factions.policy.strongerObjectiveGuards"), POSITIVE, ALLIANCE, SimplePolicy.INSTANCE),
     OBJECTIVE_GUARDS_REGEN(Component.translatable("factions.policy.objectiveGuardsRegen"), POSITIVE, FACTION, SimplePolicy.INSTANCE),
     STRONGER_CARAVANS(Component.translatable("factions.policy.strongerCaravans"), POSITIVE, ALLIANCE, SimplePolicy.INSTANCE),
+    LIGHT_UPKEEP(Component.translatable("factions.policy.lightUpkeep"), POSITIVE, FACTION, new de.erethon.factions.policy.handlers.AttributePolicy("upkeep_rate", -0.25)),
+    CALM_CITIZENS(Component.translatable("factions.policy.calmCitizens"), POSITIVE, FACTION, new de.erethon.factions.policy.handlers.AttributePolicy("unrest_multiplier", -0.25)),
+    BUSTLING_MARKETS(Component.translatable("factions.policy.bustlingMarkets"), POSITIVE, FACTION, new de.erethon.factions.policy.handlers.AttributePolicy("tax_income", 0.15)),
 
     ;
 

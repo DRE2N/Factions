@@ -102,6 +102,8 @@ public class FEconomy {
     private EconomyCycleReport lastReport = new EconomyCycleReport();
     private final EconomyHistory history = new EconomyHistory();
     private EconomyCycleReport currentReport = new EconomyCycleReport();
+    private double lastUpkeepCost = 0;
+    private boolean lastUpkeepPaid = true;
     private final Map<Resource, Double> currentRawProduction = new EnumMap<>(Resource.class);
     private final Map<Resource, Double> currentAcceptedProduction = new EnumMap<>(Resource.class);
     private final Map<Resource, Double> currentLostProduction = new EnumMap<>(Resource.class);
@@ -127,6 +129,20 @@ public class FEconomy {
         this.storage = storage;
     }
 
+    /** Adds the raw goods of the resource nodes the town's alliance holds in war regions. */
+    private void addResourceNodeProduction() {
+        Factions plugin = Factions.get();
+        if (plugin == null || plugin.getWarCampaign() == null) {
+            return;
+        }
+        for (Map.Entry<Resource, Integer> entry : plugin.getWarCampaign().getNodeProduction(faction).entrySet()) {
+            FactionResourceAttribute attribute = faction.getOrCreateAttribute(entry.getKey().name(), FactionResourceAttribute.class,
+                    () -> new FactionResourceAttribute(entry.getKey(), 0.0));
+            attribute.setBaseValue(attribute.getBaseValue() + entry.getValue());
+            FLogger.ECONOMY.log("[" + faction.getName() + "] Resource nodes add " + entry.getValue() + " " + entry.getKey().getId());
+        }
+    }
+
     public void doEconomyCalculations() {
         faction.setUnrestLevel(sanitizeUnrest(faction.getUnrestLevel()));
         resetCycleState();
@@ -146,12 +162,18 @@ public class FEconomy {
         }
 
         doBuildingStuff();
+        addResourceNodeProduction();
+        Factions.get().getTownCharters().sync(faction);
+        double upkeepFactor = payTerritoryUpkeep();
 
         // Produce resources from buildings. We do this via modifiers so that we can have production chains
         for (Map.Entry<String, FactionAttribute> entry : faction.getAttributes().entrySet()) {
             if (entry.getValue() instanceof FactionResourceAttribute attribute) {
                 Resource resource = attribute.getResource();
-                double factor = faction.getAttributeValue("production_rate", 1.0);
+                double factor = faction.getAttributeValue("production_rate", 1.0)
+                        * de.erethon.factions.war.edict.EdictService.factor(de.erethon.factions.war.edict.EdictEffect.PRODUCTION, faction.getAlliance())
+                        * upkeepFactor
+                        * Factions.get().getTownCharters().productionFactor(faction, resource);
                 double amount = attribute.apply().getValue() * factor;
                 int before = storage.getResource(resource);
                 storage.addResource(resource, (int) amount);
@@ -176,6 +198,51 @@ public class FEconomy {
         lastReport = currentReport;
         history.capture(lastReport);
         faction.saveData();
+    }
+
+    /**
+     * Charges herone for land beyond the free regions. Returns the production factor for this cycle:
+     * 1 when paid or free, otherwise reduced by the configured penalty.
+     */
+    private double payTerritoryUpkeep() {
+        EconomyRules.Upkeep upkeep = Factions.get().getEconomyRules().upkeep();
+        EconomyRules.Disbanding disbanding = Factions.get().getEconomyRules().disbanding();
+        double cost = Math.round(upkeep.cost(faction.getRegions().size()) * Math.max(0, faction.getAttributeValue("upkeep_rate", 1.0)));
+        long inactive = disbanding.enabled() ? faction.getInactiveMillis() : 0;
+        boolean abandoned = disbanding.enabled() && inactive >= disbanding.inactiveMillis();
+        if (abandoned) {
+            cost = Math.round(Math.max(cost, disbanding.minimumUpkeep()) * disbanding.escalation(inactive));
+        }
+        lastUpkeepCost = cost;
+        lastUpkeepPaid = true;
+        if (cost <= 0) {
+            return 1.0;
+        }
+        if (faction.getFAccount().canAfford(cost, TAX_CURRENCY)
+                && faction.getFAccount().withdraw(cost, TAX_CURRENCY, "Territory upkeep for " + faction.getName(), null) != null) {
+            FLogger.ECONOMY.log("[" + faction.getName() + "] Paid " + cost + " territory upkeep.");
+            return 1.0;
+        }
+        lastUpkeepPaid = false;
+        if (abandoned) {
+            FLogger.ECONOMY.log("[" + faction.getName() + "] Inactive for " + inactive / 86_400_000L + " days and cannot pay upkeep; disbanding.");
+            org.bukkit.Bukkit.getScheduler().runTask(Factions.get(), () -> {
+                if (Factions.get().getFactionCache().getById(faction.getId()) != null) {
+                    faction.disband(de.erethon.factions.event.FactionDisbandEvent.Reason.INACTIVE);
+                }
+            });
+            return 0;
+        }
+        FLogger.ECONOMY.log("[" + faction.getName() + "] Could not pay " + cost + " territory upkeep; production reduced.");
+        return 1.0 - upkeep.unpaidProductionPenalty();
+    }
+
+    public double getLastUpkeepCost() {
+        return lastUpkeepCost;
+    }
+
+    public boolean isLastUpkeepPaid() {
+        return lastUpkeepPaid;
     }
 
     private void resetCycleState() {
@@ -375,7 +442,7 @@ public class FEconomy {
                 happinessForTax = 0.0;
             }
 
-            double revenue = population * MONEY_PER_CITIZEN * happinessForTax;
+            double revenue = population * MONEY_PER_CITIZEN * happinessForTax * Math.max(0, faction.getAttributeValue("tax_income", 1.0));
             totalTaxRevenue += revenue;
             currentTaxRevenue.put(level, revenue);
             if (Double.isNaN(totalTaxRevenue)) {
@@ -554,7 +621,10 @@ public class FEconomy {
                 int popToLevelDown = 0;
 
                 double levelDownThreshold = 0.15;
-                if (happiness < levelDownThreshold) {
+                if (happiness < levelDownThreshold && Factions.get().getEconomyRules().offlineSafe()) {
+                    // Unmet needs only cost tax and promotions; citizens stay where they are.
+                    addLevelDownRisk(level, "low_happiness");
+                } else if (happiness < levelDownThreshold) {
                     needsToLevelDown = true;
                     addLevelDownRisk(level, "low_happiness");
                     double severity = (levelDownThreshold - happiness) / levelDownThreshold; // Ranges from 0 (basically fine) to 1 (at 0 happiness)
@@ -595,7 +665,10 @@ public class FEconomy {
         currentReport.unrestAfter(totalUnrest);
 
         // Spawn Revolt if unrest is significant
-        if (totalUnrest > REVOLT_THRESHOLD) {
+        boolean anyoneHome = faction.audiences().iterator().hasNext();
+        if (totalUnrest > REVOLT_THRESHOLD && Factions.get().getEconomyRules().offlineSafe() && !anyoneHome) {
+            FLogger.ECONOMY.log(String.format("[%s] Unrest %.2f is above the revolt threshold, but no member is online.", faction.getName(), totalUnrest));
+        } else if (totalUnrest > REVOLT_THRESHOLD) {
             int revoltAttempts = Math.min(100, (int) Math.ceil(Math.min(totalUnrest, MAX_UNREST_LEVEL) * UNREST_SPAWN_MULTIPLIER));
             if (revoltAttempts > 0) {
                 FLogger.ECONOMY.log(String.format("[%s] High unrest (%.2f), attempting to spawn revolt with %d attempts.",

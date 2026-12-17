@@ -1,5 +1,7 @@
 package de.erethon.factions.faction;
 
+import de.erethon.hecate.hint.Hint;
+import de.erethon.hecate.hint.Hints;
 import de.erethon.aergia.util.BroadcastUtil;
 import de.erethon.bedrock.player.PlayerCollection;
 import de.erethon.factions.Factions;
@@ -102,6 +104,9 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     private final Map<PopulationLevel, Double> populationHappiness = new HashMap<>();
     private double unrestLevel = 0;
     private boolean ongoingRevolt = false;
+    private String charter;
+    private long charterChangedAt;
+    private final de.erethon.factions.war.logistics.MusterOrder musterOrder = new de.erethon.factions.war.logistics.MusterOrder();
 
     protected Faction(@NotNull FPlayer admin, @NotNull ClaimableRegion coreRegion, int id, String name, String description) {
         super(new File(Factions.FACTIONS, id + ".yml"), id, name, description);
@@ -113,6 +118,9 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         this.regions.add(coreRegion);
         this.coreRegion = coreRegion;
         this.coreRegion.setOwner(this);
+        if (plugin.getTownRuins() != null) {
+            plugin.getTownRuins().claimed(coreRegion);
+        }
         this.fHome = admin.getPlayer().getLocation();
         this.fAccount = plugin.hasEconomyProvider() ? new FAccountImpl(this) : FAccountDummy.INSTANCE;
         ensureEconomyAccount();
@@ -191,6 +199,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         for (String perm : additionalMemberPermissions) {
             fPlayer.getPermissionAttachment().setPermission(perm, true);
         }
+        Hints.show(fPlayer.getPlayer(), Hint.FACTION);
     }
 
     public void playerLeave(@NotNull FPlayer fPlayer, @NotNull FPlayerFactionLeaveEvent.Reason reason) {
@@ -234,10 +243,42 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         }
     }
 
+    public @Nullable String getCharter() {
+        return charter;
+    }
+
+    public long getCharterChangedAt() {
+        return charterChangedAt;
+    }
+
+    public void setCharter(@Nullable String charter) {
+        this.charter = charter;
+        this.charterChangedAt = System.currentTimeMillis();
+        plugin.getTownCharters().sync(this);
+        saveData();
+    }
+
+    /** Milliseconds since any member was last online; 0 while someone is online. */
+    public long getInactiveMillis() {
+        long latest = 0;
+        for (UUID uuid : members) {
+            org.bukkit.OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
+            if (player.isOnline()) return 0;
+            latest = Math.max(latest, player.getLastSeen());
+        }
+        return latest == 0 ? 0 : System.currentTimeMillis() - latest;
+    }
+
     public void disband(@NotNull FactionDisbandEvent.Reason reason) {
         FLogger.FACTION.log("Disbanding faction " + id + " (" + name + ") reason: " + reason.name() + "...");
         new FactionDisbandEvent(this, reason).callEvent();
+        if (reason == FactionDisbandEvent.Reason.INACTIVE && plugin.getTownRuins() != null) {
+            plugin.getTownRuins().record(this);
+        }
         plugin.getFactionCache().removeFaction(this);
+        if (alliance != null && plugin.getWar() != null) {
+            plugin.getWar().getSupplyDispatcher().collectDisbandedTown(this);
+        }
         if (alliance != null) {
             alliance.removeFaction(this);
         }
@@ -407,7 +448,10 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             }
             this.buildSites.add(buildSite);
         }
+        this.musterOrder.load(config.getConfigurationSection("muster"));
         this.ongoingRevolt = config.getBoolean("ongoingRevolt", false);
+        this.charter = config.getString("charter");
+        this.charterChangedAt = config.getLong("charterChangedAt", 0);
         this.discordTextChannelId = config.getLong("discordChannelId", discordTextChannelId);
         this.discordVoiceChannelId = config.getLong("discordVoiceChannelId", discordVoiceChannelId);
         this.discordRoleId = config.getLong("discordRoleId", discordRoleId);
@@ -445,7 +489,10 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         config.set("unrestLevel", unrestLevel);
         config.set("storage", fStorage.save());
         config.set("economyHistory", fEconomy.getHistory().save());
+        config.set("muster", musterOrder.serialize());
         config.set("ongoingRevolt", ongoingRevolt);
+        config.set("charter", charter);
+        config.set("charterChangedAt", charterChangedAt);
         config.set("level", level.name());
         List<String> buildSiteUUIDs = new ArrayList<>();
         int i = 0;
@@ -632,7 +679,8 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
                 amount += claimable.getLastClaimingPrice();
             }
         }
-        return amount * plugin.getFConfig().getRegionPriceTaxRate() * getAttributeValue("tax_rate", 1.0);
+        return amount * plugin.getFConfig().getRegionPriceTaxRate() * getAttributeValue("tax_rate", 1.0)
+                * de.erethon.factions.war.edict.EdictService.factor(de.erethon.factions.war.edict.EdictEffect.REGION_TAX, getAlliance());
     }
 
     public @Nullable ItemStack getFlag() {
@@ -821,6 +869,10 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     public void setUnrestLevel(double unrestLevel) {
         this.unrestLevel = unrestLevel;
         saveData();
+    }
+
+    public @NotNull de.erethon.factions.war.logistics.MusterOrder getMusterOrder() {
+        return musterOrder;
     }
 
     public @NotNull FStorage getStorage() {

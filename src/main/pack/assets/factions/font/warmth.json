@@ -1,0 +1,34 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "factions:font/warmth_flame.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue310"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/warmth_bar.png",
+      "ascent": 6,
+      "height": 8,
+      "chars": [
+        "\ue320\ue321\ue322\ue323\ue324\ue325\ue326\ue327\ue328\ue329\ue32a\ue32b\ue32c\ue32d\ue32e\ue32f\ue330\ue331\ue332\ue333\ue334",
+        "\ue340\ue341\ue342\ue343\ue344\ue345\ue346\ue347\ue348\ue349\ue34a\ue34b\ue34c\ue34d\ue34e\ue34f\ue350\ue351\ue352\ue353\ue354",
+        "\ue360\ue361\ue362\ue363\ue364\ue365\ue366\ue367\ue368\ue369\ue36a\ue36b\ue36c\ue36d\ue36e\ue36f\ue370\ue371\ue372\ue373\ue374"
+      ]
+    },
+    {
+      "type": "ttf",
+      "file": "factions_ui:body.ttf",
+      "shift": [
+        0,
+        0
+      ],
+      "size": 10,
+      "oversample": 4
+    }
+  ]
+}

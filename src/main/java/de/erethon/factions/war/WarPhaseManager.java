@@ -156,6 +156,34 @@ public class WarPhaseManager extends EConfig {
         new WarPhaseChangeEvent(WarPhase.UNDEFINED, currentStage.getWarPhase()).callEvent();
     }
 
+    /**
+     * The war phase the schedule sets for a time, assuming the week cycle continues as it is now.
+     * Debug overrides are ignored. Used to plan PvE around war nights.
+     */
+    public @NotNull WarPhase getScheduledPhaseAt(@NotNull ZonedDateTime time) {
+        if (schedule.isEmpty()) {
+            return WarPhase.PEACE;
+        }
+        ZonedDateTime target = time.withZoneSameInstant(FUtil.ZONE_ID);
+        java.time.LocalDate from = midnight.toLocalDate();
+        java.time.LocalDate to = target.toLocalDate();
+        int week = currentWeek;
+        long days = java.time.temporal.ChronoUnit.DAYS.between(from, to);
+        if (days > 0) {
+            int untilMonday = (8 - from.getDayOfWeek().getValue()) % 7;
+            int firstMonday = untilMonday == 0 ? 7 : untilMonday;
+            long mondays = days >= firstMonday ? (days - firstMonday) / 7 + 1 : 0;
+            week = (int) ((currentWeek - 1 + mondays) % schedule.size()) + 1;
+        }
+        Map<Integer, WarPhaseStage> weekDays = schedule.getOrDefault(week, schedule.get(1));
+        WarPhaseStage stage = weekDays == null ? null : weekDays.get(to.getDayOfWeek().getValue());
+        long progress = java.time.Duration.between(target.toLocalDate().atStartOfDay(FUtil.ZONE_ID), target).toMillis();
+        while (stage != null && stage.getFullDuration() <= progress) {
+            stage = stage.getNextStage();
+        }
+        return stage == null ? WarPhase.PEACE : stage.getWarPhase();
+    }
+
     private WarPhaseStage getFirstStageOfTheDay() {
         if (schedule.get(currentWeek) == null) {
             currentWeek = 1;

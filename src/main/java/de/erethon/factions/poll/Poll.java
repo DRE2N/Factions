@@ -116,7 +116,8 @@ public abstract class Poll<V> implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
 
         if (duration > 0) {
-            closeTime = System.currentTimeMillis() + duration;
+            // duration is in ticks (the scheduler unit); closeTime is a wall-clock timestamp.
+            closeTime = System.currentTimeMillis() + duration * 50;
             closeTask = Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, this::closePoll, duration);
         }
     }
@@ -130,6 +131,29 @@ public abstract class Poll<V> implements Listener {
         }
         onResult(new TreeSet<>(entries));
         buildInventories();
+    }
+
+    /**
+     * Toggles a player's vote for a subject, for GUIs outside the poll inventory.
+     *
+     * @return true if the player now votes for the subject, false if the vote was removed or not allowed
+     */
+    public boolean toggleVote(@NotNull FPlayer fPlayer, @NotNull V subject) {
+        if (!open || !canParticipate(fPlayer)) {
+            return false;
+        }
+        for (PollEntry entry : entries) {
+            if (!entry.getSubject().equals(subject)) {
+                continue;
+            }
+            if (entry.containsVote(fPlayer.getUniqueId())) {
+                entry.removeVote(fPlayer.getUniqueId());
+                return false;
+            }
+            entry.addVote(fPlayer.getUniqueId(), getVotingWeight(fPlayer));
+            return true;
+        }
+        return false;
     }
 
     public void show(@NotNull HumanEntity player, int page) {
@@ -362,8 +386,8 @@ public abstract class Poll<V> implements Listener {
         }
 
         public void addVote(@NotNull UUID uuid, int weight) {
-            votes.put(uuid, weight);
-            totalWeight += weight;
+            Integer previous = votes.put(uuid, weight);
+            totalWeight += weight - (previous == null ? 0 : previous);
             displayVotes(true);
         }
 
@@ -402,7 +426,9 @@ public abstract class Poll<V> implements Listener {
 
         @Override
         public int compareTo(PollEntry other) {
-            return Integer.compare(totalWeight, other.totalWeight);
+            int weight = Integer.compare(totalWeight, other.totalWeight);
+            // Tie-break by subject id so entries with equal weight are not merged by the TreeSet.
+            return weight != 0 ? weight : String.valueOf(subjectToId(subject)).compareTo(String.valueOf(subjectToId(other.subject)));
         }
     }
 

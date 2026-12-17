@@ -117,6 +117,7 @@ public class ResourceGUI extends EconomyGUI {
             case WOOD -> Material.OAK_LOG;
             case TOOLS -> Material.IRON_AXE;
             case CLOTH -> Material.WHITE_WOOL;
+            case LEATHER -> Material.LEATHER;
             case SILK -> Material.STRING;
             case SPICES -> Material.BROWN_DYE;
             case SALT -> Material.SUGAR;

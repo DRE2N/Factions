@@ -1,5 +1,7 @@
 package de.erethon.factions.region.protection;
 
+import de.erethon.hecate.hint.Hint;
+import de.erethon.hecate.hint.Hints;
 import de.erethon.factions.Factions;
 import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.data.FMessage;
@@ -98,6 +100,16 @@ public class BlockProtectionListener implements Listener {
             doBuildingChecks(player, block, event);
             return;
         }
+        if (plugin.getWinnersQuarter() != null && plugin.getWinnersQuarter().contains(block)) {
+            if (plugin.getWinnersQuarter().mayBuild(fPlayer)) {
+                doBuildingChecks(player, block, event);
+            } else {
+                event.setCancelled(true);
+                fPlayer.sendActionBarMessage(net.kyori.adventure.text.Component.translatable("factions.quarter.protected",
+                        "Only the emperor's alliance may build in this quarter."));
+            }
+            return;
+        }
         Region region = plugin.getRegionManager().getRegionByChunk(block.getChunk());
         if (region == null) {
             return;
@@ -136,6 +148,7 @@ public class BlockProtectionListener implements Listener {
     private void cancel(Cancellable event, FPlayer fPlayer, Region region, FMessage message) {
         event.setCancelled(true);
         fPlayer.sendActionBarMessage(message.message(region.getDisplayOwner()));
+        Hints.show(fPlayer.getPlayer(), Hint.PROTECTED_LAND);
     }
 
     private boolean cancelIfBuildingContainer(Cancellable event, Player player, Block block) {

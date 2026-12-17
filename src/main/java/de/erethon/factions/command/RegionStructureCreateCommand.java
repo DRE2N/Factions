@@ -34,7 +34,7 @@ public class RegionStructureCreateCommand extends FCommand {
     public static final List<String> CRYSTAL_OPTIONS = List.of("damagePerTick:", "maxHealth:", "tickInterval:");
     public static final List<String> OCCUPY_OPTIONS = List.of("occupyDuration:", "occupiedInterval:", "tickInterval:",
             "warProgressDecline:", "warProgressDeclineContested:", "warProgressPerOccupiedInterval:");
-    public static final List<String> RESOURCE_OPTIONS = List.of("resourceType:");
+    public static final List<String> RESOURCE_OPTIONS = List.of("resourceType:", "node:");
 
     public RegionStructureCreateCommand() {
         setCommand("create");

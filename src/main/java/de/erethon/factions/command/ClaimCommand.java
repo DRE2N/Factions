@@ -39,6 +39,13 @@ public class ClaimCommand extends FCommand {
         assureRegionIsUnowned(rawRegion);
         ClaimableRegion region = (ClaimableRegion) rawRegion;
         assureSameAlliance(region, fPlayer);
+        if (plugin.getTownRuins() != null && !plugin.getTownRuins().mayClaim(region, faction)) {
+            long days = Math.max(1, plugin.getTownRuins().protectionLeftMillis(region) / 86_400_000L);
+            sender.sendMessage(net.kyori.adventure.text.Component.translatable("factions.ruins.protected",
+                    "These are the ruins of a town that was abandoned. Its former members can reclaim it for another %s day(s).",
+                    net.kyori.adventure.text.Component.text(days)));
+            return;
+        }
 
         FAccount fAccount = faction.getFAccount();
         double price = region.calculatePriceFor(faction);
@@ -49,6 +56,9 @@ public class ClaimCommand extends FCommand {
         region.setOwner(faction);
         faction.addRegion(region);
         region.setLastClaimingPrice(price);
+        if (plugin.getTownRuins() != null) {
+            plugin.getTownRuins().claimed(region);
+        }
 
         faction.sendMessage(FMessage.FACTION_INFO_REGION_CLAIMED.message(region.getName(), fAccount.getFormatted(price)));
     }

@@ -17,7 +17,7 @@ public class BuildingCommand extends FCommand {
         setPermission("factions.building");
         setPlayerCommand(true);
         setMaxArgs(1);
-        setFUsage("/f building");
+        setFUsage("building");
         setDescription("...");
     }
 

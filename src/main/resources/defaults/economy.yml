@@ -1,0 +1,54 @@
+# Town economy rules.
+# Edit in Hermes (Factions > Economy Rules).
+
+# Unmet needs only cost bonuses (less tax, no promotions). Citizens are never demoted
+# and no unrest comes from it, so a town left alone for weeks stays where it was.
+offlineSafe: true
+
+# Herone a town pays each economy cycle for its land:
+#   heronePerRegion * (regions - freeRegions) ^ growth
+# A town that cannot pay produces less in that cycle (unpaidProductionPenalty); nothing else is lost.
+upkeep:
+  enabled: false
+  freeRegions: 3
+  heronePerRegion: 25
+  growth: 1.3
+  unpaidProductionPenalty: 0.25
+
+# Members who are not leaders or officers see prosperity, war supplies and tax income,
+# plus one task: deliver the good the town lacks most. Leaders and officers keep the full view.
+memberView: true
+# Most items taken from a player per delivery click.
+deliveryBatch: 64
+
+# Items members can hand in for a resource. itemsPerUnit items make one unit in the town storage.
+deliveries:
+  GRAIN: { item: WHEAT, itemsPerUnit: 1 }
+  FRUIT: { item: APPLE, itemsPerUnit: 1 }
+  VEGETABLES: { item: CARROT, itemsPerUnit: 1 }
+  FISH: { item: COD, itemsPerUnit: 1 }
+  BREAD: { item: BREAD, itemsPerUnit: 1 }
+  WOOD: { item: OAK_LOG, itemsPerUnit: 1 }
+  STONE: { item: COBBLESTONE, itemsPerUnit: 4 }
+  COAL: { item: COAL, itemsPerUnit: 1 }
+  IRON: { item: IRON_INGOT, itemsPerUnit: 1 }
+  COPPER: { item: COPPER_INGOT, itemsPerUnit: 1 }
+  GLASS: { item: GLASS, itemsPerUnit: 1 }
+  BRICKS: { item: BRICKS, itemsPerUnit: 1 }
+  PAPER: { item: PAPER, itemsPerUnit: 1 }
+  BOOKS: { item: BOOK, itemsPerUnit: 1 }
+  CANDLES: { item: CANDLE, itemsPerUnit: 1 }
+
+# Towns whose members have all been away for a long time. Off by default.
+disbanding:
+  enabled: false
+  # Days without any member online before the town counts as abandoned.
+  inactiveDays: 21
+  # Abandoned towns pay at least this much upkeep per cycle, growing by this share for every further week.
+  minimumUpkeep: 25
+  escalationPerWeek: 0.5
+  # After disbanding, only former members may claim the land for this many days.
+  protectionDays: 14
+  # Buildings stay as ruins this long. Unclaimed ruins then return to the original terrain if renature is on.
+  ruinDays: 90
+  renature: true

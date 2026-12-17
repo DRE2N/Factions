@@ -76,6 +76,12 @@ public class ClaimableRegion extends Region {
         plugin.getDatabaseManager().saveRegionState(this);
     }
 
+    public void restoreClaim(@Nullable Faction owner, double lastClaimingPrice) {
+        this.owner = owner;
+        plugin.invalidateTerrainSimulation();
+        this.lastClaimingPrice = lastClaimingPrice;
+    }
+
     public @Nullable Faction getOwner() {
         return owner;
     }
@@ -95,11 +101,13 @@ public class ClaimableRegion extends Region {
 
     public void setOwner(@Nullable Faction owner) {
         this.owner = owner;
+        plugin.invalidateTerrainSimulation();
         plugin.getDatabaseManager().saveRegionState(this);
     }
 
     public void setOwnerRaw(@Nullable Faction owner) {
         this.owner = owner;
+        plugin.invalidateTerrainSimulation();
     }
 }
 

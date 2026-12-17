@@ -18,6 +18,8 @@ import java.util.Map;
 public class ResourceStructure extends RegionStructure {
 
     protected ResourceType resourceType;
+    /** Node type ID from war/campaign.yml, or null for a plain resource structure. */
+    protected String nodeId;
 
     public ResourceStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config) {
         super(region, config);
@@ -30,11 +32,30 @@ public class ResourceStructure extends RegionStructure {
     @Override
     protected void load(@NotNull ConfigurationSection config) {
         this.resourceType = ResourceType.getByName(config.getString("resourceType"));
+        String node = config.getString("node", "");
+        this.nodeId = node == null || node.isBlank() ? null : node;
         if (region.getAlliance() == null) {
             return;
         }
     }
 
+
+    @Override
+    public Map<String, Object> serialize() {
+        Map<String, Object> serialized = super.serialize();
+        if (resourceType != null) {
+            serialized.put("resourceType", resourceType.name());
+        }
+        if (nodeId != null) {
+            serialized.put("node", nodeId);
+        }
+        return serialized;
+    }
+
+    /** @return the node type ID from war/campaign.yml, or null */
+    public @Nullable String getNodeId() {
+        return nodeId;
+    }
 
     private void proceedNeighbourProcesses() {
         if (region.getAlliance() == null) {

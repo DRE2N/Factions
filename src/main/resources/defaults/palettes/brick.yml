@@ -1,0 +1,25 @@
+displayName: Brick and Terracotta
+icon: BRICKS
+resource: bricks
+unitsPerStack: 6
+stackSize: 64
+dailyFreeStacks: 6
+heronesPerStack: 25
+requiredBuilding: clay_pit
+blocks:
+  - BRICKS
+  - BRICK_STAIRS
+  - BRICK_SLAB
+  - BRICK_WALL
+  - MUD_BRICKS
+  - MUD_BRICK_STAIRS
+  - MUD_BRICK_SLAB
+  - MUD_BRICK_WALL
+  - PACKED_MUD
+  - TERRACOTTA
+  - WHITE_TERRACOTTA
+  - LIGHT_GRAY_TERRACOTTA
+  - BROWN_TERRACOTTA
+  - RED_TERRACOTTA
+  - ORANGE_TERRACOTTA
+  - YELLOW_TERRACOTTA

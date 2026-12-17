@@ -1,0 +1,215 @@
+{
+  "targets": {
+    "place": {
+      "width": 112,
+      "height": 112
+    },
+    "color": {
+      "width": 112,
+      "height": 112
+    },
+    "mist": {
+      "width": 640,
+      "height": 360
+    },
+    "swap": {},
+    "mood": {
+      "width": 16,
+      "height": 1
+    },
+    "cover": {
+      "width": 112,
+      "height": 112
+    }
+  },
+  "passes": [
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/atmosphere_map",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "place",
+      "uniforms": {
+        "MapConfig": [
+          {
+            "name": "Layer",
+            "type": "float",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/atmosphere_map",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "color",
+      "uniforms": {
+        "MapConfig": [
+          {
+            "name": "Layer",
+            "type": "float",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/atmosphere_map",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "cover",
+      "uniforms": {
+        "MapConfig": [
+          {
+            "name": "Layer",
+            "type": "float",
+            "value": 3
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/atmosphere_map",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "mood",
+      "uniforms": {
+        "MapConfig": [
+          {
+            "name": "Layer",
+            "type": "float",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/atmosphere_mist",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "MainDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Place",
+          "target": "place",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Color",
+          "target": "color",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Noise",
+          "location": "factions:dead_lands_noise",
+          "width": 257,
+          "height": 257,
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Mood",
+          "target": "mood"
+        },
+        {
+          "sampler_name": "Cover",
+          "target": "cover",
+          "bilinear": true
+        }
+      ],
+      "output": "mist"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/atmosphere_composite",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "MainDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Place",
+          "target": "place",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Color",
+          "target": "color",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Noise",
+          "location": "factions:dead_lands_noise",
+          "width": 257,
+          "height": 257,
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Mood",
+          "target": "mood"
+        },
+        {
+          "sampler_name": "Mist",
+          "target": "mist"
+        }
+      ],
+      "output": "swap"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "minecraft:post/blit",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap"
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": {
+        "BlitConfig": [
+          {
+            "name": "ColorModulate",
+            "type": "vec4",
+            "value": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

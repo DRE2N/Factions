@@ -9,10 +9,10 @@ import de.erethon.aergia.util.TickUtil;
 import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.bedrock.compatibility.Internals;
 import de.erethon.bedrock.database.BedrockDBConnection;
-import de.erethon.bedrock.misc.FileUtil;
 import de.erethon.bedrock.misc.Registry;
 import de.erethon.bedrock.plugin.EPlugin;
 import de.erethon.bedrock.plugin.EPluginSettings;
+import de.erethon.factions.atmosphere.AtmosphereService;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.alliance.AllianceCache;
 import de.erethon.factions.blocklog.BaselineManager;
@@ -35,6 +35,8 @@ import de.erethon.factions.faction.Faction;
 import de.erethon.factions.faction.FactionCache;
 import de.erethon.factions.integration.BoltIntegration;
 import de.erethon.factions.integration.DiscordBotListener;
+import de.erethon.factions.integration.qxl.action.FactionResourceAction;
+import de.erethon.factions.integration.qxl.action.FactionWarSupplyAction;
 import de.erethon.factions.integration.qxl.action.PopulationHappinessAction;
 import de.erethon.factions.integration.qxl.condition.AllianceCondition;
 import de.erethon.factions.integration.qxl.condition.FactionBuildingCondition;
@@ -58,16 +60,23 @@ import de.erethon.factions.policy.FPolicyConfig;
 import de.erethon.factions.poll.Poll;
 import de.erethon.factions.poll.polls.CapturedRegionsPoll;
 import de.erethon.factions.portal.PortalManager;
+import de.erethon.factions.home.HomeConfig;
+import de.erethon.factions.home.HomeService;
+import de.erethon.factions.region.deadlands.DeadLandsService;
 import de.erethon.factions.region.AutomatedChunkManager;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionBorderCalculator;
 import de.erethon.factions.region.RegionManager;
+import de.erethon.factions.region.TerrainSimulationPublisher;
 import de.erethon.factions.region.protection.BlockProtectionListener;
 import de.erethon.factions.region.protection.EntityProtectionListener;
 import de.erethon.factions.region.schematic.RegionSchematicManager;
 import de.erethon.factions.integration.UIFactionsListener;
 import de.erethon.factions.statistic.FStatistics;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.buildpalette.BuildPaletteManager;
+import de.erethon.bedrock.misc.FileUtil;
+import de.erethon.factions.util.DataBackups;
 import de.erethon.factions.war.War;
 import de.erethon.factions.war.WarHistory;
 import de.erethon.factions.war.WarListener;
@@ -101,8 +110,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Comparator;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -120,6 +127,7 @@ public final class Factions extends EPlugin {
     public static File ALLIANCES;
     public static File BACKUPS;
     public static File BUILDINGS;
+    public static File PALETTES;
     public static File BUILD_SITES;
     public static File FACTIONS;
     public static File REGIONS;
@@ -161,6 +169,25 @@ public final class Factions extends EPlugin {
 
     /* Instances */
     private BuildingManager buildingManager;
+    private BuildPaletteManager buildPaletteManager;
+    private de.erethon.factions.war.WarUpgradeConfig warUpgradeConfig = de.erethon.factions.war.WarUpgradeConfig.defaults();
+    private de.erethon.factions.war.campaign.WarCampaign warCampaign;
+    private de.erethon.factions.war.LogisticsConfig logisticsConfig = de.erethon.factions.war.LogisticsConfig.defaults();
+    private de.erethon.factions.war.ScoringConfig scoringConfig = de.erethon.factions.war.ScoringConfig.defaults();
+    private de.erethon.factions.war.edict.EdictConfig edictConfig = de.erethon.factions.war.edict.EdictConfig.empty();
+    private de.erethon.factions.war.edict.EdictService edictService;
+    private de.erethon.factions.war.gear.GearNormalizationConfig gearNormalizationConfig = de.erethon.factions.war.gear.GearNormalizationConfig.defaults();
+    private de.erethon.factions.economy.EconomyRules economyRules = de.erethon.factions.economy.EconomyRules.defaults();
+    private de.erethon.factions.faction.TownRuins townRuins;
+    private de.erethon.factions.war.WinnersQuarter winnersQuarter;
+    private de.erethon.factions.economy.charter.TownCharters townCharters = de.erethon.factions.economy.charter.TownCharters.disabled();
+    private de.erethon.factions.war.gear.GearNormalizer gearNormalizer;
+    private de.erethon.factions.meta.MetaScheduler metaScheduler;
+    private de.erethon.factions.war.landsturm.Landsturm landsturm;
+    private de.erethon.factions.war.landsturm.Mercenaries mercenaries;
+    private de.erethon.factions.alliance.PopulationConfig populationConfig = de.erethon.factions.alliance.PopulationConfig.defaults();
+    private de.erethon.factions.alliance.AlliancePopulation alliancePopulation;
+    private de.erethon.factions.alliance.AllianceChoice allianceChoice;
     private TaxManager taxManager;
     private WarHistory warHistory;
     private War war;
@@ -226,6 +253,28 @@ public final class Factions extends EPlugin {
     public void onDisable() {
         HandlerList.unregisterAll(this);
         Bukkit.getScheduler().cancelTasks(this);
+        if (warCampaign != null) {
+            warCampaign.saveState();
+        }
+        if (metaScheduler != null) {
+            metaScheduler.shutdown();
+        }
+        if (atmosphereService != null) {
+            atmosphereService.shutdown();
+        }
+        if (deadLandsService != null) {
+            deadLandsService.shutdown();
+        }
+        if (homeService != null) {
+            homeService.shutdown();
+        }
+        if (landsturm != null) {
+            landsturm.shutdown();
+        }
+        if (this.terrainSimulationPublisher != null) {
+            this.terrainSimulationPublisher.close();
+            this.terrainSimulationPublisher = null;
+        }
         unregisterAergiaPlaceholders();
         stopWebApplication();
         if (blockLogManager != null) {
@@ -241,10 +290,29 @@ public final class Factions extends EPlugin {
                 && databaseManager != null && fPlayerCache != null && war != null) {
             saveData();
         }
+        if (buildPaletteManager != null) {
+            buildPaletteManager.saveUsage();
+        }
         if (databaseManager != null) {
             databaseManager.close();
         }
         FLogger.closeWriter();
+    }
+
+    private DeadLandsService deadLandsService;
+    private HomeService homeService;
+    private AtmosphereService atmosphereService;
+
+    public DeadLandsService getDeadLandsService() {
+        return deadLandsService;
+    }
+
+    private TerrainSimulationPublisher terrainSimulationPublisher;
+
+    public void invalidateTerrainSimulation() {
+        if (this.terrainSimulationPublisher != null) {
+            this.terrainSimulationPublisher.invalidate();
+        }
     }
 
     public void loadCore() {
@@ -255,7 +323,31 @@ public final class Factions extends EPlugin {
         loadFMessages();
         initializeDatabase();
         initializeCaches();
+        // Edicts load before the caches: alliance polls (the emperor's edict vote) resolve edict ids.
+        loadEdicts();
+        edictService = new de.erethon.factions.war.edict.EdictService(this, new File(getDataFolder(), "edict-state.yml"));
+        loadPopulation();
+        alliancePopulation = new de.erethon.factions.alliance.AlliancePopulation(this);
+        allianceChoice = new de.erethon.factions.alliance.AllianceChoice(this);
         loadCaches();
+        if (this.terrainSimulationPublisher == null) {
+            this.terrainSimulationPublisher = new TerrainSimulationPublisher(this);
+        }
+        int editableChunks = this.terrainSimulationPublisher.publish();
+        getLogger().info("Enabled ambient terrain simulation in " + editableChunks + " claimed chunks.");
+        loadBuildPalettes();
+        loadWarUpgrades();
+        loadLogistics();
+        loadScoring();
+        loadGearNormalization();
+        loadEconomyRules();
+        loadTownCharters();
+        loadWinnersQuarter();
+        loadHome();
+        metaScheduler = new de.erethon.factions.meta.MetaScheduler(this);
+        de.erethon.factions.meta.MetaFirstWins.register(this);
+        warCampaign = new de.erethon.factions.war.campaign.WarCampaign(WAR);
+        loadCampaign();
         initializeBlockLogSystem();
         War.initializeAlliances();
         loadTaxManager();
@@ -273,6 +365,12 @@ public final class Factions extends EPlugin {
         if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL")) {
             registerQXLComponents();
         }
+        // After the war exists: the timetable skips starts that fall into war phases.
+        loadMetas();
+        landsturm = new de.erethon.factions.war.landsturm.Landsturm(this, new File(WAR, "landsturm-data.yml"));
+        mercenaries = new de.erethon.factions.war.landsturm.Mercenaries(this, new File(WAR, "mercenaries-data.yml"));
+        loadLandsturm();
+        de.erethon.factions.war.WarMountBlocker.register(this);
         BoltIntegration.setup(this);
     }
 
@@ -281,6 +379,7 @@ public final class Factions extends EPlugin {
         initFolder(ALLIANCES = new File(getDataFolder(), "alliances"));
         initFolder(BACKUPS = new File(getDataFolder(), "backups"));
         initFolder(BUILDINGS = new File(getDataFolder(), "buildings"));
+        initFolder(PALETTES = new File(getDataFolder(), "palettes"));
         initFolder(BUILD_SITES = new File(getDataFolder(), "sites"));
         initFolder(FACTIONS = new File(getDataFolder(), "factions"));
         initFolder(REGIONS = new File(getDataFolder(), "regions"));
@@ -307,6 +406,7 @@ public final class Factions extends EPlugin {
     public void loadRegistries() {
         pollDeserializerRegistry = new Registry<>();
         pollDeserializerRegistry.add(CapturedRegionsPoll.class.getSimpleName(), CapturedRegionsPoll::new);
+        pollDeserializerRegistry.add(de.erethon.factions.war.edict.EdictPoll.class.getSimpleName(), de.erethon.factions.war.edict.EdictPoll::new);
     }
 
     public void loadConfigs() {
@@ -389,6 +489,242 @@ public final class Factions extends EPlugin {
         }
     }
 
+    public void loadBuildPalettes() {
+        File[] existing = PALETTES.listFiles((dir, name) -> name.endsWith(".yml"));
+        if (existing == null || existing.length == 0) {
+            for (String id : List.of("stone", "wood", "brick", "glass")) {
+                FileUtil.initFile(this, new File(PALETTES, id + ".yml"), "defaults/palettes/" + id + ".yml");
+            }
+        }
+        buildPaletteManager = new BuildPaletteManager(PALETTES, new File(getDataFolder(), "palette_usage.yml"));
+        buildPaletteManager.load();
+    }
+
+    public void loadWarUpgrades() {
+        File file = FileUtil.initFile(this, new File(WAR, "upgrades.yml"), "defaults/upgrades.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.WarUpgradeConfig.validate(config)) {
+            FLogger.WAR.log("war/upgrades.yml: " + problem);
+        }
+        warUpgradeConfig = de.erethon.factions.war.WarUpgradeConfig.load(config);
+    }
+
+    public @NotNull de.erethon.factions.war.WarUpgradeConfig getWarUpgradeConfig() {
+        return warUpgradeConfig;
+    }
+
+    public void loadLogistics() {
+        File file = FileUtil.initFile(this, new File(WAR, "logistics.yml"), "defaults/logistics.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.LogisticsConfig.validate(config)) {
+            FLogger.WAR.log("war/logistics.yml: " + problem);
+        }
+        logisticsConfig = de.erethon.factions.war.LogisticsConfig.load(config);
+    }
+
+    /** Loads war/scoring.yml: which actions earn war score and how much. */
+    public void loadScoring() {
+        File file = FileUtil.initFile(this, new File(WAR, "scoring.yml"), "defaults/scoring.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.ScoringConfig.validate(config)) {
+            FLogger.WAR.log("war/scoring.yml: " + problem);
+        }
+        scoringConfig = de.erethon.factions.war.ScoringConfig.load(config);
+    }
+
+    public @NotNull de.erethon.factions.war.ScoringConfig getScoringConfig() {
+        return scoringConfig;
+    }
+
+    /** Loads war/gear.yml: how equipped gear is normalized in scaled PvP regions. */
+    public void loadGearNormalization() {
+        File file = FileUtil.initFile(this, new File(WAR, "gear.yml"), "defaults/gear.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.gear.GearNormalizationConfig.validate(config)) {
+            FLogger.WAR.log("war/gear.yml: " + problem);
+        }
+        gearNormalizationConfig = de.erethon.factions.war.gear.GearNormalizationConfig.load(config);
+        if (gearNormalizer != null) {
+            gearNormalizer.refreshAll();
+        }
+    }
+
+    public @NotNull de.erethon.factions.war.gear.GearNormalizationConfig getGearNormalizationConfig() {
+        return gearNormalizationConfig;
+    }
+
+    public @Nullable de.erethon.factions.war.gear.GearNormalizer getGearNormalizer() {
+        return gearNormalizer;
+    }
+
+    /** Loads war/metas.yml: the world-boss timetable. */
+    public void loadMetas() {
+        File file = FileUtil.initFile(this, new File(WAR, "metas.yml"), "defaults/metas.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.meta.MetaTimetableConfig.validate(config)) {
+            FLogger.WAR.log("war/metas.yml: " + problem);
+        }
+        if (metaScheduler != null) {
+            metaScheduler.apply(de.erethon.factions.meta.MetaTimetableConfig.load(config));
+        }
+    }
+
+    public @NotNull de.erethon.factions.meta.MetaScheduler getMetaScheduler() {
+        return metaScheduler;
+    }
+
+    /** Loads war/economy.yml: offline safety, territory upkeep and the member economy view. */
+    public void loadEconomyRules() {
+        File file = FileUtil.initFile(this, new File(WAR, "economy.yml"), "defaults/economy.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.economy.EconomyRules.validate(config)) {
+            FLogger.ECONOMY.log("war/economy.yml: " + problem);
+        }
+        economyRules = de.erethon.factions.economy.EconomyRules.load(config);
+    }
+
+    /** Loads war/charters.yml: one specialisation per town. */
+    public void loadWinnersQuarter() {
+        if (winnersQuarter == null) {
+            winnersQuarter = new de.erethon.factions.war.WinnersQuarter(this);
+        }
+        File file = FileUtil.initFile(this, new File(WAR, "quarter.yml"), "defaults/quarter.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.WinnersQuarter.Settings.validate(config)) {
+            FLogger.WAR.log("war/quarter.yml: " + problem);
+        }
+        winnersQuarter.setSettings(de.erethon.factions.war.WinnersQuarter.Settings.load(config));
+    }
+
+    public @org.jetbrains.annotations.Nullable de.erethon.factions.war.WinnersQuarter getWinnersQuarter() {
+        return winnersQuarter;
+    }
+
+    /** Resting, comfort and residents. */
+    public void loadHome() {
+        File folder = new File(getDataFolder(), "home");
+        folder.mkdirs();
+        File file = FileUtil.initFile(this, new File(folder, "home.yml"), "defaults/home.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : HomeConfig.validate(config)) {
+            FLogger.ERROR.log("home/home.yml: " + problem);
+        }
+        if (homeService == null) {
+            homeService = new HomeService(this, HomeConfig.load(config));
+        } else {
+            homeService.setConfig(HomeConfig.load(config));
+        }
+    }
+
+    public HomeService getHomeService() {
+        return homeService;
+    }
+
+    public void loadTownCharters() {
+        File file = FileUtil.initFile(this, new File(WAR, "charters.yml"), "defaults/charters.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.economy.charter.TownCharters.validate(config)) {
+            FLogger.ECONOMY.log("war/charters.yml: " + problem);
+        }
+        townCharters = de.erethon.factions.economy.charter.TownCharters.load(config);
+    }
+
+    public @org.jetbrains.annotations.Nullable de.erethon.factions.faction.TownRuins getTownRuins() {
+        return townRuins;
+    }
+
+    public @NotNull de.erethon.factions.economy.charter.TownCharters getTownCharters() {
+        return townCharters;
+    }
+
+    public @NotNull de.erethon.factions.economy.EconomyRules getEconomyRules() {
+        return economyRules;
+    }
+
+    /** Loads war/landsturm.yml: militia for outnumbered defenders and mercenary contracts. */
+    public void loadLandsturm() {
+        File file = FileUtil.initFile(this, new File(WAR, "landsturm.yml"), "defaults/landsturm.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.landsturm.LandsturmConfig.validate(config)) {
+            FLogger.WAR.log("war/landsturm.yml: " + problem);
+        }
+        if (landsturm != null) {
+            landsturm.apply(de.erethon.factions.war.landsturm.LandsturmConfig.load(config));
+        }
+    }
+
+    public @Nullable de.erethon.factions.war.landsturm.Landsturm getLandsturm() {
+        return landsturm;
+    }
+
+    public @Nullable de.erethon.factions.war.landsturm.Mercenaries getMercenaries() {
+        return mercenaries;
+    }
+
+    /** Loads war/edicts.yml: the imperial edict pool the season winner votes from. */
+    public void loadEdicts() {
+        File file = FileUtil.initFile(this, new File(WAR, "edicts.yml"), "defaults/edicts.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.edict.EdictConfig.validate(config)) {
+            FLogger.WAR.log("war/edicts.yml: " + problem);
+        }
+        edictConfig = de.erethon.factions.war.edict.EdictConfig.load(config);
+    }
+
+    public @NotNull de.erethon.factions.war.edict.EdictConfig getEdictConfig() {
+        return edictConfig;
+    }
+
+    public @NotNull de.erethon.factions.war.edict.EdictService getEdictService() {
+        return edictService;
+    }
+
+    public @Nullable de.erethon.factions.war.edict.EdictService getEdictServiceOrNull() {
+        return edictService;
+    }
+
+    /** Loads war/population.yml: alliance join balancing, recruit bonus and free switch. */
+    public void loadPopulation() {
+        File file = FileUtil.initFile(this, new File(WAR, "population.yml"), "defaults/population.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.alliance.PopulationConfig.validate(config)) {
+            FLogger.WAR.log("war/population.yml: " + problem);
+        }
+        populationConfig = de.erethon.factions.alliance.PopulationConfig.load(config);
+    }
+
+    public @NotNull de.erethon.factions.alliance.PopulationConfig getPopulationConfig() {
+        return populationConfig;
+    }
+
+    public @NotNull de.erethon.factions.alliance.AlliancePopulation getAlliancePopulation() {
+        return alliancePopulation;
+    }
+
+    public @NotNull de.erethon.factions.alliance.AllianceChoice getAllianceChoice() {
+        return allianceChoice;
+    }
+
+    /** Loads war/campaign.yml: resource nodes, war effort board, contribution tracks and the chronicle. */
+    public void loadCampaign() {
+        File file = FileUtil.initFile(this, new File(WAR, "campaign.yml"), "defaults/campaign.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.war.campaign.CampaignConfig.validate(config)) {
+            FLogger.WAR.log("war/campaign.yml: " + problem);
+        }
+        if (warCampaign != null) {
+            warCampaign.setConfig(de.erethon.factions.war.campaign.CampaignConfig.load(config));
+        }
+    }
+
+    public @NotNull de.erethon.factions.war.campaign.WarCampaign getWarCampaign() {
+        return warCampaign;
+    }
+
+    public @NotNull de.erethon.factions.war.LogisticsConfig getLogisticsConfig() {
+        return logisticsConfig;
+    }
+
     public void loadTaxManager() {
         taxManager = new TaxManager();
     }
@@ -436,6 +772,9 @@ public final class Factions extends EPlugin {
 
     public void runTasks() {
         factionCache.runKickTask();
+        townRuins = new de.erethon.factions.faction.TownRuins(this);
+        townRuins.startTask();
+        alliancePopulation.start();
         if (taxManager != null) {
             taxManager.runFactionTaxTask();
         }
@@ -475,6 +814,15 @@ public final class Factions extends EPlugin {
         register(fPlayerListener = new FPlayerListener());
         register(uiFactionsListener = new UIFactionsListener());
         register(warListener = new WarListener());
+        register(deadLandsService = new DeadLandsService(this));
+        deadLandsService.start();
+        register(homeService);
+        homeService.start();
+        register(atmosphereService = new AtmosphereService(this, deadLandsService));
+        atmosphereService.start();
+        if (Bukkit.getPluginManager().isPluginEnabled("Hephaestus")) {
+            register(gearNormalizer = new de.erethon.factions.war.gear.GearNormalizer(this));
+        }
     }
 
     private void register(Listener listener) {
@@ -609,6 +957,13 @@ public final class Factions extends EPlugin {
         }
         // Actions
         qxl.registerComponent(QRegistries.ACTIONS, "population_happiness", PopulationHappinessAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "faction_resource", FactionResourceAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "faction_war_supply", FactionWarSupplyAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "faction_war_effort", de.erethon.factions.integration.qxl.action.FactionWarEffortAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "faction_war_council", de.erethon.factions.integration.qxl.action.FactionWarCouncilAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "scaled_level", de.erethon.factions.integration.qxl.action.ScaledLevelAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "rescue_resident", de.erethon.factions.integration.qxl.action.RescueResidentAction::new);
+        qxl.registerComponent(QRegistries.ACTIONS, "alliance_status", de.erethon.factions.integration.qxl.action.AllianceStatusAction::new);
         // Conditions
         qxl.registerComponent(QRegistries.CONDITIONS, "alliance", AllianceCondition::new);
         qxl.registerComponent(QRegistries.CONDITIONS, "faction_building", FactionBuildingCondition::new);
@@ -666,8 +1021,18 @@ public final class Factions extends EPlugin {
     public void runBackupTask() {
         if (backupTask != null) {
             backupTask.cancel();
+            backupTask = null;
         }
-        long interval = fConfig.getBackupInterval() * TickUtil.MINUTE;
+        if (fConfig.getBackupInterval() <= 0 || !fConfig.getBackupRetention().enabled()) {
+            return;
+        }
+        long interval;
+        try {
+            interval = Math.multiplyExact(fConfig.getBackupInterval(), TickUtil.MINUTE);
+        } catch (ArithmeticException invalid) {
+            getLogger().warning("The backup interval is too large. Scheduled backups are disabled.");
+            return;
+        }
         backupTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::createBackup, interval, interval);
     }
 
@@ -689,27 +1054,15 @@ public final class Factions extends EPlugin {
 
     /* Data storing */
 
-    public void createBackup() {
-        FLogger.DEBUG.log("Creating backup...");
-        File backupDir = new File(BACKUPS, String.valueOf(System.currentTimeMillis()));
-        FileUtil.copyDir(getDataFolder(), backupDir, BACKUPS.getName(), "config.yml", "logger.yml");
-
-        List<File> backupList = FileUtil.getSubFolders(BACKUPS);
-        if (backupList.size() <= fConfig.getBackupsBeforeDeletion()) {
-            return;
-        }
-        backupList.sort(Comparator.comparingLong(File::lastModified));
-        Iterator<File> iterator = backupList.iterator();
-
-        while (backupList.size() > fConfig.getBackupsBeforeDeletion() && iterator.hasNext()) {
-            File current = iterator.next();
-            FLogger.DEBUG.log("Deleting old backup: " + current.getName());
-            FileUtil.removeDir(current);
-            iterator.remove();
+    public synchronized void createBackup() {
+        try {
+            DataBackups.create(getDataFolder().toPath(), fConfig.getBackupRetention());
+        } catch (IOException failure) {
+            getLogger().log(java.util.logging.Level.WARNING, "Failed to create the Factions data backup", failure);
         }
     }
 
-    public void saveData() {
+    public synchronized void saveData() {
         FLogger.DEBUG.log("Saving data...");
         allianceCache.saveAll();
         factionCache.saveAll();
@@ -796,6 +1149,10 @@ public final class Factions extends EPlugin {
 
     public @NotNull FCommandCache getFCommandCache() {
         return fCommandCache;
+    }
+
+    public @NotNull BuildPaletteManager getBuildPaletteManager() {
+        return buildPaletteManager;
     }
 
     public @NotNull BuildingManager getBuildingManager() {

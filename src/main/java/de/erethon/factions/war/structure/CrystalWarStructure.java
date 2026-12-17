@@ -162,7 +162,7 @@ public class CrystalWarStructure extends TickingWarStructure implements Listener
         Player player = event.getPlayer();
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         if (!player.getPersistentDataContainer().has(CrystalChargeCarrier.CARRIER_PLAYER_KEY)
-                || fPlayer.getAlliance() != alliance) {
+                || fPlayer.getWarAlliance() != alliance) {
             return;
         }
         handleCarrierDeposit(player);

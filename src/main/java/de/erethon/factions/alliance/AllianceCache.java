@@ -35,7 +35,10 @@ public class AllianceCache extends FEntityCache<Alliance> {
         FLogger.INFO.log("Loaded " + cache.size() + " alliances");
     }
 
+    /**
+     * @return all alliances sorted by war score, highest first
+     */
     public @NotNull List<Alliance> ranked() {
-        return cache.values().stream().sorted(Comparator.comparingDouble(Alliance::getWarScore)).collect(Collectors.toList());
+        return cache.values().stream().sorted(Comparator.comparingDouble(Alliance::getWarScore).reversed()).collect(Collectors.toList());
     }
 }

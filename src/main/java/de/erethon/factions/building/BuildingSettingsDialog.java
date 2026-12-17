@@ -1,10 +1,7 @@
 package de.erethon.factions.building;
 
 import de.erethon.factions.dialog.FDialogFactory;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
@@ -17,15 +14,13 @@ public final class BuildingSettingsDialog {
 
     public static void show(Player player, BuildSite site) {
         List<Component> body = new ArrayList<>();
-        List<ActionButton> actions = new ArrayList<>();
+        List<FDialogFactory.Button> actions = new ArrayList<>();
         for (BuildingUserConfig.Setting setting : site.getBuilding().getUserConfig().settings()) {
             BuildingUserConfig.Option selected = setting.selected(site.getString("userConfig." + setting.id(), setting.defaultOption()));
             body.add(Component.translatable("factions.building.settings.value", setting.displayName(), selected.displayName()));
             if (site.canConfigure(player)) {
                 actions.add(FDialogFactory.button(setting.displayName(), null,
-                        DialogAction.customClick((response, audience) -> {
-                            if (audience instanceof Player clicker) showOptions(clicker, site, setting.id());
-                        }, ClickCallback.Options.builder().build())));
+                        clicker -> showOptions(clicker, site, setting.id())));
             }
         }
         actions.add(back(site));
@@ -38,7 +33,7 @@ public final class BuildingSettingsDialog {
             show(player, site);
             return;
         }
-        List<ActionButton> actions = new ArrayList<>();
+        List<FDialogFactory.Button> actions = new ArrayList<>();
         List<Component> body = new ArrayList<>();
         String current = setting.selected(site.getString("userConfig." + setting.id(), setting.defaultOption())).id();
         for (BuildingUserConfig.Option option : setting.options().values()) {
@@ -53,26 +48,21 @@ public final class BuildingSettingsDialog {
                             Component.text(required.getValue())));
                 }
             }
-            actions.add(FDialogFactory.button(label, null, !available ? null :
-                    DialogAction.customClick((response, audience) -> {
-                        if (audience instanceof Player clicker) {
-                            if (!site.configure(clicker, settingId, option.id())) {
-                                FDialogFactory.showNotice(clicker, Component.translatable("factions.building.settings.title"),
-                                        List.of(Component.translatable("factions.building.settings.failed")));
-                                return;
-                            }
-                            show(clicker, site);
-                        }
-                    }, ClickCallback.Options.builder().build())));
+            actions.add(FDialogFactory.button(label, null, !available ? null : clicker -> {
+                if (!site.configure(clicker, settingId, option.id())) {
+                    FDialogFactory.showNotice(clicker, Component.translatable("factions.building.settings.title"),
+                            List.of(Component.translatable("factions.building.settings.failed")));
+                    return;
+                }
+                show(clicker, site);
+            }));
         }
         actions.add(back(site));
         FDialogFactory.showMultiAction(player, setting.displayName(), body, actions);
     }
 
-    private static ActionButton back(BuildSite site) {
+    private static FDialogFactory.Button back(BuildSite site) {
         return FDialogFactory.button(Component.translatable("factions.gui.back"), null,
-                DialogAction.customClick((response, audience) -> {
-                    if (audience instanceof Player clicker) BuildingDialogs.showBuildSiteDetails(clicker, site);
-                }, ClickCallback.Options.builder().build()));
+                clicker -> BuildingDialogs.showBuildSiteDetails(clicker, site));
     }
 }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="prompt.css"></head><body>
+<div id="rhea-page">
+  <img class="crest" src="assets/erethon-crest.png" alt="">
+  <div class="title" data-rhea-slot="title"></div>
+  <div class="text">
+    <div class="body" data-rhea-slot="body"></div>
+    <div class="turn">
+      <div data-rhea-action="body:previous"><span data-rhea-slot="body_previous"></span></div>
+      <span data-rhea-slot="body_page"></span>
+      <div data-rhea-action="body:next"><span data-rhea-slot="body_next"></span></div>
+    </div>
+  </div>
+  <section class="options">
+    <div class="option" data-rhea-action="option:0" data-rhea-selected="prompt-1 prompt-2 prompt-3 prompt-4 prompt-5 prompt-6"><span data-rhea-slot="option_0"></span></div>
+    <div class="option" data-rhea-action="option:1" data-rhea-selected="prompt-2 prompt-3 prompt-4 prompt-5 prompt-6"><span data-rhea-slot="option_1"></span></div>
+    <div class="option" data-rhea-action="option:2" data-rhea-selected="prompt-3 prompt-4 prompt-5 prompt-6"><span data-rhea-slot="option_2"></span></div>
+    <div class="option" data-rhea-action="option:3" data-rhea-selected="prompt-4 prompt-5 prompt-6"><span data-rhea-slot="option_3"></span></div>
+    <div class="option" data-rhea-action="option:4" data-rhea-selected="prompt-5 prompt-6"><span data-rhea-slot="option_4"></span></div>
+    <div class="option" data-rhea-action="option:5" data-rhea-selected="prompt-6"><span data-rhea-slot="option_5"></span></div>
+  </section>
+  <section class="answers" data-rhea-selected="prompt-confirm">
+    <div class="yes" data-rhea-action="answer:yes"><span data-rhea-slot="yes"></span></div>
+    <div class="no" data-rhea-action="answer:no"><span data-rhea-slot="no"></span></div>
+  </section>
+</div>
+</body></html>

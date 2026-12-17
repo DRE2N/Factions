@@ -1,0 +1,25 @@
+# Landsturm: militia guards appear at the objectives of a war region when the defenders are outnumbered.
+enabled: true
+# How often regions are checked, in seconds.
+checkSeconds: 30
+# Militia appear once the strongest attacking alliance has this many times the defenders in the region.
+ratio: 1.5
+# No militia below this many attackers.
+minAttackers: 4
+# One militia guard per this many players the defenders are short.
+playersPerMilitia: 2
+maxMilitiaPerRegion: 6
+# Militia health relative to a regular objective guard.
+militiaHealthMultiplier: 0.75
+
+# Mercenaries: players who sign on with an outnumbered alliance for one war night.
+mercenaries:
+  enabled: false
+  minLevel: 20
+  maxPerAlliance: 5
+  # Paid by the hiring alliance when the contract is signed, handed to the mercenary when the war night ends.
+  wageHerone: 500
+  # Weapons taken from the hiring alliance's war chest to equip the mercenary.
+  weaponsCost: 10
+  # Only the alliance with the fewest active players may hire.
+  outnumberedOnly: true

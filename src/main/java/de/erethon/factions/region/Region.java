@@ -201,6 +201,10 @@ public class Region extends FLegalEntity {
         plugin.getDatabaseManager().saveRegionState(this);
     }
 
+    public void restoreAlliance(@Nullable Alliance alliance) {
+        this.alliance = alliance;
+    }
+
     public @NotNull Set<LazyChunk> getChunks() {
         return chunks;
     }
@@ -277,6 +281,7 @@ public class Region extends FLegalEntity {
 
     public void setType(@NotNull RegionType type) {
         this.type = type;
+        plugin.invalidateTerrainSimulation();
     }
 
     public @NotNull RegionMode getMode() {

@@ -65,7 +65,9 @@ public class TaxManager {
             }
             if (fAccount.canAfford(amount)) {
                 fAccount.withdraw(amount, FEconomy.TAX_CURRENCY, "Alliance taxes for " + alliance.getName(), alliance.getUniqueId());
-                alliance.getFAccount().deposit(amount * plugin.getFConfig().getTaxConversionRate(), FEconomy.TAX_CURRENCY, "Taxes from " + faction.getName(), faction.getUniqueId());
+                double imperial = plugin.getEdictService().getImperialTaxShare(alliance, amount);
+                alliance.getFAccount().deposit((amount - imperial) * plugin.getFConfig().getTaxConversionRate(), FEconomy.TAX_CURRENCY, "Taxes from " + faction.getName(), faction.getUniqueId());
+                plugin.getEdictService().payTreasury(imperial * plugin.getFConfig().getTaxConversionRate(), "Imperial tax from " + faction.getName(), faction.getUniqueId());
                 FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
                 faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(fAccount.getFormatted(amount)));
                 continue;

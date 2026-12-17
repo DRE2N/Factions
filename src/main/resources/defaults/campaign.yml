@@ -1,0 +1,110 @@
+# War campaign: resource nodes, the alliance war effort board, contribution tracks and the weekly war chronicle.
+# Content setting: edit it in Hermes (Factions > War Campaign).
+
+# Resource node types. Place a node in a war region with
+#   /f region structure create resource <name> resourceType:CAMP node:<id>
+# While an alliance holds the region, every town of that alliance gets the production on payday.
+# palettes: builders' depot palette IDs that only open while the alliance holds a node of this type.
+# A palette that no node lists stays open to everyone.
+nodes:
+  iron_mine:
+    displayName: "Iron mine"
+    icon: IRON_ORE
+    production:
+      iron: 8
+      coal: 4
+    palettes: []
+  quarry:
+    displayName: "Quarry"
+    icon: STONE
+    production:
+      stone: 16
+    palettes: []
+  timber_camp:
+    displayName: "Timber camp"
+    icon: OAK_LOG
+    production:
+      wood: 16
+    palettes: []
+  salt_works:
+    displayName: "Salt works"
+    icon: SUGAR
+    production:
+      salt: 6
+    palettes: []
+
+effort:
+  # Goods the board asks for, with the amount needed for tier 1. Higher tiers need goal x factor.
+  # "supplies" are taken from the town's rations.
+  goals:
+    weapons: 400
+    armor: 300
+    siege_equipment: 100
+    supplies: 600
+  # At most 5 tiers. factor must rise from tier to tier. The bonuses add up.
+  # chestCapacity: extra war chest room per good. nodeProduction: +share of node production (0.1 = +10%).
+  # upgradeDiscount: share taken off front depot upgrades (all tiers together at most 0.9).
+  tiers:
+    - name: "Mustered"
+      factor: 1.0
+      chestCapacity: 250
+      nodeProduction: 0.0
+      upgradeDiscount: 0.05
+    - name: "Armed"
+      factor: 2.0
+      chestCapacity: 250
+      nodeProduction: 0.1
+      upgradeDiscount: 0.05
+    - name: "Marching"
+      factor: 3.5
+      chestCapacity: 500
+      nodeProduction: 0.15
+      upgradeDiscount: 0.1
+  # Goods each town may give per day.
+  dailyTownCap: 500
+  # The alliance with the highest war score needs this much more from tier 2 on.
+  leaderFactor: 1.25
+
+tracks:
+  # Points per event. donation counts per 10 goods.
+  points:
+    kill: 10
+    capture: 25
+    escort: 20
+    raid: 30
+    donation: 1
+    paletteStack: 2
+    repair: 15
+  # Titles per track, by points reached in the current war season.
+  titles:
+    front:
+      100: "Skirmisher"
+      500: "Veteran"
+      2000: "Warlord"
+    logistics:
+      100: "Carter"
+      500: "Quartermaster"
+      2000: "Master of Roads"
+    homefront:
+      100: "Supporter"
+      500: "Patron"
+      2000: "Pillar of the Realm"
+    craft:
+      100: "Builder"
+      500: "Master Builder"
+      2000: "Architect"
+
+chronicle:
+  enabled: true
+  # When the weekly chronicle is published (server time).
+  day: SUNDAY
+  hour: 20
+  # Discord channel for the German chronicle. Leave empty to only broadcast and save it.
+  discordChannelId: ""
+
+# Buffs an alliance earns for its next war night by winning its meta (QXL action faction_war_council).
+council:
+  # Share added to objective guard health, 0.1 = +10%.
+  guardHealth: 0.1
+  # Share of castle blocks repaired without using supplies.
+  repairSaving: 0.25

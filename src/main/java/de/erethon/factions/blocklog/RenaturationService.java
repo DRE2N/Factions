@@ -18,6 +18,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
@@ -27,7 +28,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -60,8 +64,11 @@ public class RenaturationService implements Listener {
     private final BlockLogManager blockLogManager;
     private final Random random;
 
-    /** Tracks chunks currently being restored to avoid duplicate processing. */
-    private final Set<ChunkCoord> processingChunks = ConcurrentHashMap.newKeySet();
+    // Tick-thread owned. A fresh request identifies each chunk load, even at the same coordinates.
+    private final Map<ChunkCoord, CatchUp> processingChunks = new HashMap<>();
+    private final Map<ChunkCoord, CatchUp> pendingLookups = new LinkedHashMap<>();
+    private boolean lookupScheduled;
+    private static final int CHUNKS_PER_LOOKUP = 64;
 
     /** Speed multipliers per region (for testing/debugging). */
     private final ConcurrentHashMap<Integer, Double> speedMultipliers = new ConcurrentHashMap<>();
@@ -104,6 +111,8 @@ public class RenaturationService implements Listener {
      * Stops the sweep task.
      */
     public void stopSweepTask() {
+        processingChunks.clear();
+        pendingLookups.clear();
         if (sweepTask != null) {
             sweepTask.cancel();
             sweepTask = null;
@@ -161,12 +170,14 @@ public class RenaturationService implements Listener {
         );
 
         blockLogManager.getRenaturationProgressDAO().create(progress);
+        invalidateCatchUps(region.getId());
         FLogger.REGION.log("Started renaturation for region " + region.getId()
                 + " (Y " + maxY + " → " + minY + ")");
     }
 
     public void pauseRenaturation(@NotNull Region region) {
         blockLogManager.getRenaturationProgressDAO().delete(region.getId());
+        invalidateCatchUps(region.getId());
         FLogger.REGION.log("Paused renaturation for region " + region.getId());
     }
 
@@ -302,59 +313,104 @@ public class RenaturationService implements Listener {
         Region region = plugin.getRegionManager().getRegionByChunk(chunk);
         if (region == null) return;
 
-        if (!blockLogManager.getRenaturationProgressDAO().hasActiveRenaturation(region.getId())) {
-            return;
+        ChunkCoord coord = new ChunkCoord(chunk.getWorld().getUID(), chunk.getX(), chunk.getZ());
+        CatchUp request = new CatchUp(coord, chunk.getWorld().getName(), region.getId());
+        if (processingChunks.putIfAbsent(coord, request) == null) {
+            pendingLookups.put(coord, request);
+            scheduleLookup();
         }
+    }
 
-        ChunkCoord coord = new ChunkCoord(chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
-        if (!processingChunks.add(coord)) {
-            return;
-        }
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkUnload(ChunkUnloadEvent event) {
+        Chunk chunk = event.getChunk();
+        ChunkCoord coord = new ChunkCoord(chunk.getWorld().getUID(), chunk.getX(), chunk.getZ());
+        processingChunks.remove(coord);
+        pendingLookups.remove(coord);
+    }
 
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+    private void invalidateCatchUps(int regionId) {
+        processingChunks.values().removeIf(request -> request.regionId == regionId);
+        pendingLookups.values().removeIf(request -> request.regionId == regionId);
+    }
+
+    private void scheduleLookup() {
+        if (lookupScheduled || pendingLookups.isEmpty()) return;
+        lookupScheduled = true;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            List<CatchUp> batch = new ArrayList<>(CHUNKS_PER_LOOKUP);
+            Iterator<CatchUp> pending = pendingLookups.values().iterator();
+            while (pending.hasNext() && batch.size() < CHUNKS_PER_LOOKUP) {
+                batch.add(pending.next());
+                pending.remove();
+            }
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> readCatchUps(batch));
+        });
+    }
+
+    private void readCatchUps(List<CatchUp> batch) {
+        Map<Integer, Optional<RenaturationProgress>> progressByRegion = new HashMap<>();
+        Map<ChunkCoord, List<BlockChange>> results = new HashMap<>();
+        Map<Integer, byte[]> palette = new HashMap<>();
+        for (CatchUp request : batch) {
             try {
-                RenaturationProgress progress = blockLogManager.getRenaturationProgressDAO()
-                        .get(region.getId())
-                        .orElse(null);
-                if (progress == null) {
-                    processingChunks.remove(coord);
-                    return;
+                var progress = progressByRegion.computeIfAbsent(request.regionId,
+                        id -> blockLogManager.getRenaturationProgressDAO().get(id));
+                if (progress.isEmpty() || progress.get().getPhase() == RenaturationPhase.COMPLETE) continue;
+
+                int x = request.coord.x << 4;
+                int z = request.coord.z << 4;
+                var changes = blockLogManager.getBlockLogDAO().getPlayerChangesInChunkAboveY(
+                        request.regionId, request.worldName, x, x + 15, z, z + 15, progress.get().getCurrentYLevel());
+                if (!changes.isEmpty()) {
+                    var ordered = deduplicateByPosition(changes);
+                    ordered.sort(Comparator.comparingInt(BlockChange::y).reversed());
+                    for (BlockChange change : ordered) {
+                        palette.computeIfAbsent(change.oldBlockId(), blockLogManager.getPalette()::getData);
+                    }
+                    results.put(request.coord, ordered);
                 }
-
-                int currentY = progress.getCurrentYLevel();
-                int chunkMinX = chunk.getX() << 4;
-                int chunkMinZ = chunk.getZ() << 4;
-
-                // Get all player changes (place + break) in this chunk ABOVE the current Y sweep line
-                List<BlockChange> changes = blockLogManager.getBlockLogDAO()
-                        .getPlayerChangesInChunkAboveY(region.getId(), chunk.getWorld().getName(),
-                                chunkMinX, chunkMinX + 15, chunkMinZ, chunkMinZ + 15, currentY);
-
-                if (changes.isEmpty()) {
-                    processingChunks.remove(coord);
-                    return;
-                }
-
-                // Deduplicate by position to get the original terrain state
-                List<BlockChange> deduplicated = deduplicateByPosition(changes);
-
-                FLogger.REGION.log("Chunk load catch-up for (" + chunk.getX() + ", " + chunk.getZ()
-                        + ") in region " + region.getId() + ": " + deduplicated.size() + " blocks above Y " + currentY);
-
-                deduplicated.sort(Comparator.comparingInt(BlockChange::y).reversed());
-
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    scheduleBatchedRestoration(deduplicated, chunk.getWorld());
-                    // Remove from processing set after all batches are scheduled
-                    int batches = (deduplicated.size() + BLOCKS_PER_TICK - 1) / BLOCKS_PER_TICK;
-                    long totalTicks = (long) batches * BATCH_TICK_INTERVAL + 1;
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> processingChunks.remove(coord), totalTicks);
-                });
-            } catch (Exception e) {
-                FLogger.ERROR.log("Failed chunk catch-up for " + coord + ": " + e.getMessage());
-                processingChunks.remove(coord);
+            } catch (RuntimeException e) {
+                FLogger.ERROR.log("Failed chunk catch-up for " + request.coord + ": " + e.getMessage());
+            }
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            lookupScheduled = false;
+            scheduleLookup();
+            for (CatchUp request : batch) {
+                if (processingChunks.get(request.coord) != request) continue;
+                var changes = results.get(request.coord);
+                if (changes == null) processingChunks.remove(request.coord);
+                else applyCatchUp(request, changes, palette, 0);
             }
         });
+    }
+
+    private void applyCatchUp(CatchUp request, List<BlockChange> changes, Map<Integer, byte[]> palette, int start) {
+        ChunkCoord coord = request.coord;
+        if (processingChunks.get(coord) != request) return;
+        World world = Bukkit.getWorld(coord.world);
+        if (world == null || !world.isChunkLoaded(coord.x, coord.z)) {
+            processingChunks.remove(coord);
+            return;
+        }
+        Region region = plugin.getRegionManager().getRegionByChunk(world.getChunkAt(coord.x, coord.z));
+        if (region == null || region.getId() != request.regionId) {
+            processingChunks.remove(coord);
+            return;
+        }
+        int end = Math.min(start + BLOCKS_PER_TICK, changes.size());
+        try {
+            for (int i = start; i < end; i++) {
+                BlockChange change = changes.get(i);
+                restoreBlock(change, world, palette.get(change.oldBlockId()));
+            }
+        } catch (RuntimeException e) {
+            processingChunks.remove(coord);
+            throw e;
+        }
+        if (end == changes.size()) processingChunks.remove(coord);
+        else Bukkit.getScheduler().runTaskLater(plugin, () -> applyCatchUp(request, changes, palette, end), BATCH_TICK_INTERVAL);
     }
 
     // ---- Batched block restoration ----
@@ -386,6 +442,10 @@ public class RenaturationService implements Listener {
      * Restores a single block: applies decay effects, then reverts to original state.
      */
     private void restoreBlock(@NotNull BlockChange change, @NotNull World world) {
+        restoreBlock(change, world, blockLogManager.getPalette().getData(change.oldBlockId()));
+    }
+
+    private void restoreBlock(BlockChange change, World world, byte[] oldData) {
         Location loc = new Location(world, change.x(), change.y(), change.z());
         Block block = loc.getBlock();
 
@@ -407,7 +467,6 @@ public class RenaturationService implements Listener {
         }
 
         // Restore to original block state
-        byte[] oldData = blockLogManager.getPalette().getData(change.oldBlockId());
         if (oldData != null && oldData.length > 0) {
             BlockDataSerializer.applyBlockData(loc, oldData);
             FLogger.REGION.log("Restored block at " + change.x() + "," + change.y() + "," + change.z()
@@ -463,6 +522,7 @@ public class RenaturationService implements Listener {
         };
     }
 
-    private record ChunkCoord(String world, int x, int z) {}
+    private record ChunkCoord(UUID world, int x, int z) {}
+    private record CatchUp(ChunkCoord coord, String worldName, int regionId) {}
 }
 

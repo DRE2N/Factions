@@ -20,6 +20,7 @@ import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FUtil;
+import de.erethon.factions.war.logistics.WarChest;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -60,6 +61,9 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     private String shortName;
     private String longName;
     private double warScore;
+    private final WarChest warChest = new WarChest();
+    private final de.erethon.factions.war.campaign.WarEffort warEffort = new de.erethon.factions.war.campaign.WarEffort();
+    private final de.erethon.factions.war.campaign.WarCouncil warCouncil = new de.erethon.factions.war.campaign.WarCouncil();
     private long discordCategoryId = -1;
     private long discordArchiveCategoryId = -1;
     private long discordRoleId = -1;
@@ -84,6 +88,14 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         Alliance oldOwner = region.getAlliance();
         if (oldOwner != null) {
             oldOwner.removeTemporaryRegion(region);
+        }
+        if (oldOwner != this && plugin.getWar() != null && plugin.getWar().getScore() != null && plugin.getCurrentWarPhase().isInfluencingScoring()) {
+            boolean bounty = plugin.getWarCampaign() != null && plugin.getWarCampaign().isLeading(oldOwner);
+            int captureScore = (int) Math.round(plugin.getScoringConfig().getCaptureScore(region.getRegionalWarTracker().getTier(), bounty)
+                    * de.erethon.factions.war.edict.EdictService.factor(de.erethon.factions.war.edict.EdictEffect.CAPTURE_SCORE, this));
+            if (captureScore > 0) {
+                plugin.getWar().getScore().add(this, captureScore, de.erethon.factions.war.WarScoreType.CAPTURE);
+            }
         }
         temporaryRegions.add(region);
         region.setAlliance(this);
@@ -122,7 +134,6 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     public @NotNull Component asComponent(@NotNull FEntity viewer) {
         Component component = Component.text(getName(true));
         Component hoverMessage = Component.translatable("factions.alliance.info.header", getColoredName());
-        hoverMessage = hoverMessage.append(Component.translatable("factions.alliance.info.header", getColoredName()));
         hoverMessage = hoverMessage.append(Component.translatable("factions.alliance.info.members", Component.text(factions.size())));
         hoverMessage = hoverMessage.append(Component.translatable("factions.alliance.info.regions", Component.text(coreRegions.size())));
         hoverMessage = hoverMessage.append(Component.translatable("factions.general.clickHints.alliance"));
@@ -139,6 +150,12 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         temporaryRegions.clear();
         factions.clear();
         polls.clear();
+        warChest.load(null);
+        warChest.setCapacityBonus(() -> {
+            de.erethon.factions.war.campaign.WarCampaign campaign = plugin.getWarCampaign();
+            return campaign == null ? 0 : campaign.getChestCapacityBonus(this);
+        });
+        warEffort.load(null);
         this.bossBarColor = EnumUtil.getEnumIgnoreCase(BossBar.Color.class, config.getString("bossBarColor"), BossBar.Color.WHITE);
         String colorString = config.getString("color", NamedTextColor.GRAY.toString());
         this.color = FUtil.getNotNullOr(NamedTextColor.GRAY, () -> NamedTextColor.NAMES.value(colorString), () -> TextColor.fromHexString(colorString));
@@ -156,6 +173,9 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
             this.discordArchiveCategoryId = db.getLong("discordArchiveCategoryId", discordArchiveCategoryId);
             this.discordRoleId = db.getLong("discordRoleId", discordRoleId);
             this.polls.putAll(loadPolls(db.getConfigurationSection("polls")));
+            warChest.load(db.getConfigurationSection("warChest"));
+            warEffort.load(db.getConfigurationSection("warEffort"));
+            warCouncil.load(db.getConfigurationSection("warCouncil"));
         });
         if (!loadedState[0]) {
             saveData();
@@ -186,6 +206,9 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         config.set("shortName", shortName);
         config.set("longName", longName);
         config.set("warScore", warScore);
+        config.set("warChest", warChest.serialize());
+        config.set("warEffort", warEffort.serialize());
+        config.set("warCouncil", warCouncil.serialize());
         config.set("discordCategoryId", discordCategoryId);
         config.set("discordArchiveCategoryId", discordArchiveCategoryId);
         config.set("discordRoleId", discordRoleId);
@@ -329,6 +352,19 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
 
     public double getWarScore() {
         return warScore;
+    }
+
+    /** The alliance war chest (Kriegskasse). Call {@link #saveData()} after changing it. */
+    public @NotNull WarChest getWarChest() {
+        return warChest;
+    }
+
+    public @NotNull de.erethon.factions.war.campaign.WarCouncil getWarCouncil() {
+        return warCouncil;
+    }
+
+    public @NotNull de.erethon.factions.war.campaign.WarEffort getWarEffort() {
+        return warEffort;
     }
 
     public void setWarScore(double warScore) {

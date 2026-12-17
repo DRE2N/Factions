@@ -1,61 +1,50 @@
 package de.erethon.factions.dialog;
 
 import de.erethon.bedrock.chat.MessageUtil;
+import de.erethon.factions.Factions;
+import de.erethon.factions.data.FConfig;
+import de.erethon.factions.data.FMessage;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
-import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.DialogBase;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
-import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.List;
 
 public class EditNameDialog {
+
+    private static final String KEY = "factions.dialog.edit_name.";
 
     public static void show(FPlayer fplayer, Faction faction, Player player) {
         if (faction == null) {
             fplayer.sendMessage("Internal error: faction is null");
             return;
         }
-        Dialog dialog =  Dialog.create(builder -> builder.empty()
-                .base(DialogBase.builder(FDialogFactory.localize(player, Component.translatable("factions.dialog.edit_name.title")))
-                        .body(List.of(
-                                DialogBody.plainMessage(
-                                        FDialogFactory.localize(player, Component.translatable("factions.dialog.edit_name.hint"))
-                                )
-                        ))
-                        .inputs(Arrays.asList(
-                                DialogInput.text("name", FDialogFactory.localize(player, Component.translatable("factions.dialog.edit_name.input.name")))
-                                        .initial(faction.getName())
-                                        .build(),
-                                DialogInput.text("short_name", FDialogFactory.localize(player, Component.translatable("factions.dialog.edit_name.input.short_name")))
-                                        .initial(faction.getShortName() != null ? faction.getShortName() : "")
-                                        .build(),
-                                DialogInput.text("long_name", FDialogFactory.localize(player, Component.translatable("factions.dialog.edit_name.input.long_name")))
-                                        .initial(faction.getLongName() != null ? faction.getLongName() : "")
-                                        .build()
-                        ))
-                        .build()
-                )
-                .type(DialogType.notice(ActionButton.builder(FDialogFactory.localize(player, Component.translatable("factions.dialog.edit_name.button.save")))
-                        .action(DialogAction.customClick((response, audience) -> {
-                                    faction.setName(response.getText("name"));
-                                    faction.setShortName(response.getText("short_name"));
-                                    faction.setLongName(response.getText("long_name"));
-                                    MessageUtil.sendMessage(player, Component.translatable("factions.dialog.edit_name.success"));
-                                },
-                                ClickCallback.Options.builder().build()
-                        ))
-                        .build()
-                ))
-        );
-        player.showDialog(dialog);
+        FConfig config = Factions.get().getFConfig();
+        FDialogFactory.showInputs(player, Component.translatable(KEY + "title"), List.of(Component.translatable(KEY + "hint")),
+                List.of(FDialogFactory.field(player, "name", Component.translatable(KEY + "input.name"), faction.getName(), config.getMaximumNameChars()),
+                        FDialogFactory.field(player, "short_name", Component.translatable(KEY + "input.short_name"), faction.getShortName(), config.getMaximumShortNameChars()),
+                        FDialogFactory.field(player, "long_name", Component.translatable(KEY + "input.long_name"), faction.getLongName(), config.getMaximumLongNameChars())),
+                Component.translatable(KEY + "button.save"), (submitter, response) -> {
+                    String name = text(response.getText("name"));
+                    if (name == null) {
+                        MessageUtil.sendMessage(submitter, Component.translatable(KEY + "empty"));
+                        return;
+                    }
+                    Faction existing = Factions.get().getFactionCache().getByName(name);
+                    if (existing != null && existing != faction) {
+                        submitter.sendMessage(FMessage.ERROR_NAME_IN_USE.message(name));
+                        return;
+                    }
+                    faction.setName(name);
+                    faction.setShortName(text(response.getText("short_name")));
+                    faction.setLongName(text(response.getText("long_name")));
+                    MessageUtil.sendMessage(submitter, Component.translatable(KEY + "success"));
+                });
+    }
+
+    private static @Nullable String text(@Nullable String input) {
+        return input == null || input.isBlank() ? null : input.strip();
     }
 }

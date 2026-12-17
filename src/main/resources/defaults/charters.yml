@@ -1,0 +1,30 @@
+# Town charters: each town picks one specialisation. Leaders and officers choose it in the town economy dialog or with /f economy charter.
+enabled: true
+# Days before a town may change its charter again.
+cooldownDays: 7
+charters:
+  arsenal:
+    name: {en: "Arsenal", de: "Arsenal"}
+    description: {en: "+25% weapons and armor", de: "+25 % Waffen und Rüstungen"}
+    icon: ANVIL
+    production: {WEAPONS: 0.25, ARMOR: 0.25}
+  granary:
+    name: {en: "Granary", de: "Kornkammer"}
+    description: {en: "+25% food supplies", de: "+25 % Nahrungsvorräte"}
+    icon: HAY_BLOCK
+    production: {GRAIN: 0.25, FRUIT: 0.25, VEGETABLES: 0.25, FISH: 0.25, BREAD: 0.25, MEAT: 0.25, CHEESE: 0.25}
+  masonry:
+    name: {en: "Masonry", de: "Bauhütte"}
+    description: {en: "+25% stone, bricks, wood and glass", de: "+25 % Stein, Ziegel, Holz und Glas"}
+    icon: BRICKS
+    production: {STONE: 0.25, BRICKS: 0.25, WOOD: 0.25, GLASS: 0.25}
+  stud_farm:
+    name: {en: "Stud farm", de: "Gestüt"}
+    description: {en: "+25% horses", de: "+25 % Pferde"}
+    icon: SADDLE
+    production: {HORSES: 0.25}
+  trade_town:
+    name: {en: "Trade town", de: "Handelsstadt"}
+    description: {en: "+10% herone from taxes", de: "+10 % Herone aus Steuern"}
+    icon: EMERALD
+    attributes: {tax_income: 0.10}

@@ -1,0 +1,143 @@
+{
+  "targets": {
+    "map": {
+      "width": 128,
+      "height": 128
+    },
+    "fog": {
+      "width": 800,
+      "height": 450
+    },
+    "swap": {}
+  },
+  "passes": [
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/dead_lands_map",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "map"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/dead_lands_fog",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "MainDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Map",
+          "target": "map",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Noise",
+          "location": "factions:dead_lands_noise",
+          "width": 257,
+          "height": 257,
+          "bilinear": true
+        }
+      ],
+      "output": "fog",
+      "uniforms": {
+        "FogConfig": [
+          {
+            "name": "DeepColor",
+            "type": "vec3",
+            "value": [
+              0.05,
+              0.072,
+              0.082
+            ]
+          },
+          {
+            "name": "Density",
+            "type": "float",
+            "value": 0.075
+          },
+          {
+            "name": "CrestColor",
+            "type": "vec3",
+            "value": [
+              0.43,
+              0.5,
+              0.49
+            ]
+          },
+          {
+            "name": "WispStrength",
+            "type": "float",
+            "value": 0.55
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "factions:post/dead_lands_composite",
+      "inputs": [
+        {
+          "sampler_name": "Main",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "MainDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Map",
+          "target": "map",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Noise",
+          "location": "factions:dead_lands_noise",
+          "width": 257,
+          "height": 257,
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Fog",
+          "target": "fog"
+        }
+      ],
+      "output": "swap"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "minecraft:post/blit",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap"
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": {
+        "BlitConfig": [
+          {
+            "name": "ColorModulate",
+            "type": "vec4",
+            "value": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

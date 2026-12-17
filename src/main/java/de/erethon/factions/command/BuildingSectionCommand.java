@@ -19,7 +19,7 @@ public class BuildingSectionCommand extends FCommand {
     public BuildingSectionCommand() {
         setCommand("section");
         setAliases("s");
-        setFUsage("/f buildingadmin section <create|delete|list|rename>");
+        setFUsage("buildingadmin section <create|delete|list|rename>");
         setHelp("Manage building sections");
     }
 

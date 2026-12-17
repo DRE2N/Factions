@@ -20,7 +20,6 @@ import org.bukkit.util.NumberConversions;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -101,7 +100,7 @@ public class WarScore {
             return;
         }
         for (Alliance alliance : totalScore.keySet()) {
-            int potential = potentialPointsNextTick.getOrDefault(alliance, 0);
+            int potential = (int) Math.round(potentialPointsNextTick.getOrDefault(alliance, 0) * plugin.getScoringConfig().getHoldingFactor());
             if (potential <= 0) {
                 continue;
             }
@@ -156,21 +155,70 @@ public class WarScore {
         plugin.getWar().save();
     }
 
-    public void awardDailyVictoryPoints() {
-        List<Alliance> ranked = totalScore.keySet().stream()
-                .sorted(Comparator.comparingInt((Alliance alliance) -> totalScore.getOrDefault(alliance, 0)).reversed())
-                .toList();
-        int[] victoryPoints = {5, 4, 3};
-        for (int i = 0; i < ranked.size() && i < victoryPoints.length; i++) {
-            ranked.get(i).addWarScore(victoryPoints[i]);
+    /**
+     * Converts the score of the phase that just closed into victory points, then resets the phase score.
+     * <p>
+     * The pool is split in proportion to each alliance's share of the total score (largest remainder, so the
+     * pool is always fully distributed). An alliance that scored nothing receives nothing. The alliance with
+     * the highest score additionally receives the winner bonus; on a tie for first place, nobody gets it.
+     *
+     * @param pool        victory points distributed among all alliances
+     * @param winnerBonus extra victory points for the alliance with the highest score
+     */
+    public void awardVictoryPoints(int pool, int winnerBonus) {
+        Map<Alliance, Integer> awarded = calculateVictoryPoints(totalScore, pool, winnerBonus);
+        for (Map.Entry<Alliance, Integer> entry : awarded.entrySet()) {
+            if (entry.getValue() > 0) {
+                entry.getKey().addWarScore(entry.getValue());
+            }
+            FLogger.WAR.log("Awarded " + entry.getValue() + " victory points to " + entry.getKey().getName()
+                    + " (score " + totalScore.getOrDefault(entry.getKey(), 0) + ")");
         }
         for (Alliance alliance : totalScore.keySet()) {
             totalScore.put(alliance, 0);
             objectiveScore.put(alliance, 0);
             playerKillScore.put(alliance, 0);
         }
-        FLogger.WAR.log("Awarded daily victory points from war score.");
         plugin.getWar().save();
+    }
+
+    static <T> Map<T, Integer> calculateVictoryPoints(Map<T, Integer> scores, int pool, int winnerBonus) {
+        Map<T, Integer> result = new HashMap<>();
+        long total = 0;
+        for (Map.Entry<T, Integer> entry : scores.entrySet()) {
+            result.put(entry.getKey(), 0);
+            total += Math.max(0, entry.getValue());
+        }
+        if (total <= 0 || pool < 0) {
+            return result;
+        }
+        // Proportional share, largest remainder method
+        Map<T, Double> remainders = new HashMap<>();
+        int distributed = 0;
+        for (Map.Entry<T, Integer> entry : scores.entrySet()) {
+            double exact = pool * (Math.max(0, entry.getValue()) / (double) total);
+            int floor = (int) Math.floor(exact);
+            result.put(entry.getKey(), floor);
+            remainders.put(entry.getKey(), exact - floor);
+            distributed += floor;
+        }
+        List<T> byRemainder = remainders.entrySet().stream()
+                .filter(entry -> scores.get(entry.getKey()) > 0)
+                .sorted(Map.Entry.<T, Double>comparingByValue().reversed())
+                .map(Map.Entry::getKey)
+                .toList();
+        for (int i = 0; i < pool - distributed && i < byRemainder.size(); i++) {
+            result.merge(byRemainder.get(i), 1, Integer::sum);
+        }
+        // Winner bonus for a sole first place
+        if (winnerBonus > 0) {
+            int best = scores.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+            List<T> leaders = scores.entrySet().stream().filter(entry -> entry.getValue() == best).map(Map.Entry::getKey).toList();
+            if (leaders.size() == 1) {
+                result.merge(leaders.get(0), winnerBonus, Integer::sum);
+            }
+        }
+        return result;
     }
 
     public ConfigurationSection save() {

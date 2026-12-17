@@ -306,7 +306,7 @@ public class WarCastleStructure extends RegionStructure implements Listener, Sch
                 }
                 FAWESchematicUtils.BlockPasteResult result = FAWESchematicUtils.pasteNextBlockInSlice(getSchematicID(), getOrigin(), nextRepairSlice, nextRepairBlockInSlice);
                 nextRepairBlockInSlice = result.nextBlockIndex();
-                if (result.changedBlock()) {
+                if (result.changedBlock() && !freeRepair()) {
                     region.getRegionalWarTracker().consumeRepairSupplies(1);
                 }
                 if (result.completedSlice()) {
@@ -324,6 +324,16 @@ public class WarCastleStructure extends RegionStructure implements Listener, Sch
             }
         };
         repairTask.runTaskTimerAsynchronously(plugin, 0, 1L);
+    }
+
+    private boolean freeRepair() {
+        var campaign = plugin.getWarCampaign();
+        var alliance = region.getAlliance();
+        if (campaign == null || alliance == null
+                || !alliance.getWarCouncil().isActive(de.erethon.factions.war.campaign.WarCouncil.Buff.REPAIRS, plugin.getCurrentWarPhase().isAllowPvP())) {
+            return false;
+        }
+        return java.util.concurrent.ThreadLocalRandom.current().nextDouble() < campaign.getConfig().getCouncilRepairSaving();
     }
 
     public boolean isRepairing() {
@@ -387,7 +397,7 @@ public class WarCastleStructure extends RegionStructure implements Listener, Sch
             return false;
         }
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
-        return fPlayer != null && fPlayer.hasAlliance() && fPlayer.getAlliance() == region.getAlliance();
+        return fPlayer != null && fPlayer.getWarAlliance() != null && fPlayer.getWarAlliance() == region.getAlliance();
     }
 
     private boolean hasFriendlyPlayerInCastle() {
@@ -399,7 +409,7 @@ public class WarCastleStructure extends RegionStructure implements Listener, Sch
                 continue;
             }
             FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
-            if (fPlayer != null && fPlayer.hasAlliance() && fPlayer.getAlliance() == region.getAlliance()) {
+            if (fPlayer != null && fPlayer.getWarAlliance() != null && fPlayer.getWarAlliance() == region.getAlliance()) {
                 return true;
             }
         }

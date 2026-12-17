@@ -26,7 +26,7 @@ public class BuildingEffectData {
         this.className = "de.erethon.factions.building.effects." + this.id;
         this.config = section;
         load();
-        FLogger.BUILDING.log("Loaded building effect " + this.id + " (from key: " + effectKey + ") with keys: " + config.getKeys(false).size());
+        FLogger.DEBUG.log("Loaded building effect " + this.id + " (from key: " + effectKey + ") with keys: " + config.getKeys(false).size());
     }
 
     public BuildingEffect newEffect(BuildSite owner) {

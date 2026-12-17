@@ -32,6 +32,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new CreateWarFlagCommand());
         addCommand(new DebugCommand());
         addCommand(new DeclineCommand());
+        addCommand(new DepotCommand());
         addCommand(new DescriptionCommand());
         addCommand(new DisbandCommand());
         addCommand(new EconomyCommand());
@@ -45,6 +46,9 @@ public class FCommandCache extends ECommandCache {
         addCommand(new LongNameCommand());
         addCommand(new NameCommand());
         addCommand(new MarkerCommand());
+        addCommand(new HearthCommand());
+        addCommand(new HearthAdminCommand());
+        addCommand(new MercenaryCommand());
         addCommand(new OccupyCommand());
         addCommand(new ObjectiveCommand());
         addCommand(new PaydayCommand());
@@ -56,6 +60,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new SetHomeCommand());
         addCommand(new ShortNameCommand());
         addCommand(new ShowCommand());
+        addCommand(new TimetableCommand());
         addCommand(new StatsCommand());
         addCommand(new UnclaimCommand());
         addCommand(new VersionCommand());

@@ -17,6 +17,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.TranslatableComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 
@@ -32,20 +33,22 @@ import java.util.function.Consumer;
 /** Player-facing economy pages. All numbers are read again when a page opens. */
 public final class FactionEconomyUi {
     private static FactionEconomyUi instance;
-    private static final NamedTextColor COPPER = NamedTextColor.GOLD;
-    private static final NamedTextColor SEA = NamedTextColor.AQUA;
+    static final TextColor COPPER = TextColor.color(0xF0C878);
+    static final TextColor SEA = TextColor.color(0x86C4C4);
 
     private final Rhea rhea;
     private final Map<String, RheaTemplate> templates = new HashMap<>();
     private final FactionBuildingUi buildings;
+    private final FactionWarUi war;
 
     private FactionEconomyUi() {
         Factions plugin = Factions.get();
         rhea = new Rhea(plugin);
-        for (String id : List.of("overview", "population", "resources", "buildings", "building-detail", "site", "settings")) {
+        for (String id : List.of("overview", "population", "resources", "buildings", "building-detail", "site", "settings", "logistics", "chest", "effort", "edicts", "front")) {
             templates.put(id, RheaTemplate.read(plugin, "rhea/templates/" + id + ".json"));
         }
         buildings = new FactionBuildingUi(this);
+        war = new FactionWarUi(this);
     }
 
     public static FactionEconomyUi get() {
@@ -55,6 +58,10 @@ public final class FactionEconomyUi {
 
     public FactionBuildingUi buildings() {
         return buildings;
+    }
+
+    public FactionWarUi war() {
+        return war;
     }
 
     Rhea rhea() { return rhea; }
@@ -77,7 +84,7 @@ public final class FactionEconomyUi {
 
     // Faction building packs can define IDs without language entries. Rhea's
     // measured text needs concrete text even when a translation is missing.
-    static Component printable(Component value) {
+    public static Component printable(Component value) {
         if (value instanceof TranslatableComponent translated) {
             String key = translated.key();
             String name = key.startsWith("factions.building.buildings.") && key.endsWith(".name")
@@ -105,11 +112,13 @@ public final class FactionEconomyUi {
         put(page, "nav_population", tr(player, "nav_population"));
         put(page, "nav_resources", tr(player, "nav_resources"));
         put(page, "nav_buildings", tr(player, "nav_buildings"));
+        put(page, "nav_war", tr(player, "nav_war"));
         put(page, "refresh_label", tr(player, "refresh"));
         page.action("go:overview", click -> showOverview(click, faction));
         page.action("go:population", click -> showPopulation(click, faction, PopulationLevel.PEASANT, 0));
         page.action("go:resources", click -> showResources(click, faction, 0, null));
         page.action("go:buildings", click -> buildings.showCatalog(click, faction, 0, null));
+        page.action("go:war", click -> war.showLogistics(click, faction, 0, 0));
         page.action("refresh", refresh);
         return page;
     }

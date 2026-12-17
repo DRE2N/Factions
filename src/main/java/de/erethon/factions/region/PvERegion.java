@@ -64,6 +64,9 @@ public class PvERegion extends Region {
     @Override
     protected void serializeData() {
         super.serializeData();
+        if (allianceInfluence == null) {
+            return; // Called by the super constructor of a new region.
+        }
         config.set("lowerLevelBound", lowerLevelBound);
         config.set("upperLevelBound", upperLevelBound);
         for (Alliance alliance : allianceInfluence.keySet()) {

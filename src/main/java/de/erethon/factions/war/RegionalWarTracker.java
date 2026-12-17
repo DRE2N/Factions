@@ -4,6 +4,7 @@ import de.erethon.bedrock.misc.NumberUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.economy.FEconomy;
+import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionType;
@@ -22,6 +23,8 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -43,6 +46,7 @@ public class RegionalWarTracker {
     private final Map<Alliance, Integer> kills = new HashMap<>();
     private final Map<Alliance, Double> scores = new HashMap<>();
     private final Map<WarObjectiveUpgrade, Integer> upgrades = new HashMap<>();
+    private final Map<Resource, Integer> depot = new EnumMap<>(Resource.class);
     private final Map<Integer, Map<String, Integer>> factionContributions = new HashMap<>();
     private final Set<Player> crystalCarriers = new HashSet<>();
     private Faction operatingFaction;
@@ -92,6 +96,7 @@ public class RegionalWarTracker {
                 }
             }
         }
+        loadDepot(config.getConfigurationSection("depot"));
         ConfigurationSection killsSection = config.getConfigurationSection("kills");
         if (killsSection != null) {
             for (String key : killsSection.getKeys(false)) {
@@ -142,6 +147,7 @@ public class RegionalWarTracker {
             scores.clear();
             upgrades.clear();
             factionContributions.clear();
+            loadDepot(config.getConfigurationSection("depot"));
             ConfigurationSection upgradesSection = config.getConfigurationSection("upgrades");
             if (upgradesSection != null) {
                 for (String key : upgradesSection.getKeys(false)) {
@@ -187,6 +193,24 @@ public class RegionalWarTracker {
         });
     }
 
+    private void loadDepot(@Nullable ConfigurationSection section) {
+        depot.clear();
+        if (section == null) {
+            return;
+        }
+        for (String key : section.getKeys(false)) {
+            Resource resource = Resource.getById(key);
+            int amount = section.getInt(key);
+            if (resource == null) {
+                FLogger.ERROR.log("Unknown resource '" + key + "' in the front depot of region '" + region.getId() + "'.");
+                continue;
+            }
+            if (amount > 0) {
+                depot.put(resource, amount);
+            }
+        }
+    }
+
     public @NotNull Map<String, Object> serialize() {
         Map<String, Object> serialized = new HashMap<>();
         Map<String, Object> serializedKills = new HashMap<>(kills.size());
@@ -210,6 +234,9 @@ public class RegionalWarTracker {
         Map<String, Object> serializedContributions = new HashMap<>(factionContributions.size());
         factionContributions.forEach((factionId, stats) -> serializedContributions.put(String.valueOf(factionId), new HashMap<>(stats)));
         serialized.put("upgrades", serializedUpgrades);
+        Map<String, Object> serializedDepot = new HashMap<>(depot.size());
+        depot.forEach((resource, amount) -> serializedDepot.put(resource.getId(), amount));
+        serialized.put("depot", serializedDepot);
         serialized.put("contributions", serializedContributions);
         serialized.put("kills", serializedKills);
         serialized.put("scores", serializedScores);
@@ -373,34 +400,127 @@ public class RegionalWarTracker {
         return upgrades.getOrDefault(upgrade, 0);
     }
 
-    public boolean buyUpgrade(@NotNull Faction faction, @NotNull WarObjectiveUpgrade upgrade, @NotNull Player initiator) {
-        if (operatingFaction != faction || !canOperate(faction)) {
-            return false;
-        }
-        if (upgrade == WarObjectiveUpgrade.WAYPOINT && !getTier().supportsWaypoint()) {
-            return false;
-        }
-        int nextLevel = getUpgradeLevel(upgrade) + 1;
-        if (nextLevel > upgrade.getMaxLevel()) {
-            return false;
-        }
-        double cost = getModifiedUpgradeCost(faction.getAlliance(), upgrade, nextLevel);
-        if (!faction.getFAccount().canAfford(cost, FEconomy.TAX_CURRENCY)) {
-            return false;
-        }
-        faction.getFAccount().withdraw(cost, FEconomy.TAX_CURRENCY, "War objective upgrade " + upgrade.name() + " for " + region.getName(), initiator.getUniqueId());
-        upgrades.put(upgrade, nextLevel);
-        addContribution(faction, "upgrades_bought", 1);
-        plugin.getDatabaseManager().saveRegionWarTracker(this);
-        return true;
+    public enum UpgradePurchase {
+        SUCCESS,
+        NOT_OPERATOR,
+        NOT_SUPPORTED,
+        MAX_LEVEL,
+        MISSING_DEPOT,
+        MISSING_HERONE
     }
 
-    public double getModifiedUpgradeCost(@Nullable Alliance alliance, @NotNull WarObjectiveUpgrade upgrade, int nextLevel) {
-        double cost = upgrade.getCost(nextLevel);
-        if (isLowestRankedAlliance(alliance)) {
-            cost *= 0.85;
+    public int getMaxUpgradeLevel(@NotNull WarObjectiveUpgrade upgrade) {
+        return plugin.getWarUpgradeConfig().getMaxLevel(upgrade);
+    }
+
+    public @NotNull UpgradePurchase buyUpgrade(@NotNull Faction faction, @NotNull WarObjectiveUpgrade upgrade, @NotNull Player initiator) {
+        if (operatingFaction != faction || !canOperate(faction)) {
+            return UpgradePurchase.NOT_OPERATOR;
+        }
+        if (upgrade == WarObjectiveUpgrade.WAYPOINT && !getTier().supportsWaypoint()) {
+            return UpgradePurchase.NOT_SUPPORTED;
+        }
+        int nextLevel = getUpgradeLevel(upgrade) + 1;
+        WarUpgradeConfig.UpgradeCost cost = getModifiedUpgradeCost(faction.getAlliance(), upgrade, nextLevel);
+        if (cost == null) {
+            return UpgradePurchase.MAX_LEVEL;
+        }
+        if (!getMissingDepotCost(cost).isEmpty()) {
+            return UpgradePurchase.MISSING_DEPOT;
+        }
+        if (cost.herone() > 0 && !faction.getFAccount().canAfford(cost.herone(), FEconomy.TAX_CURRENCY)) {
+            return UpgradePurchase.MISSING_HERONE;
+        }
+        if (cost.herone() > 0) {
+            faction.getFAccount().withdraw(cost.herone(), FEconomy.TAX_CURRENCY, "War objective upgrade " + upgrade.name() + " for " + region.getName(), initiator.getUniqueId());
+        }
+        cost.materiel().forEach((resource, amount) -> depot.merge(resource, -amount, Integer::sum));
+        depot.values().removeIf(amount -> amount <= 0);
+        repairSupplies -= cost.supplies();
+        upgrades.put(upgrade, nextLevel);
+        addContribution(faction, "upgrades_bought", 1);
+        int upgradeScore = plugin.getScoringConfig().getUpgradeScore();
+        if (upgradeScore > 0 && faction.getAlliance() != null && plugin.getCurrentWarPhase().isInfluencingScoring() && plugin.getWar() != null) {
+            plugin.getWar().getScore().add(faction.getAlliance(), upgradeScore, WarScoreType.UPGRADE);
+        }
+        plugin.getDatabaseManager().saveRegionWarTracker(this);
+        return UpgradePurchase.SUCCESS;
+    }
+
+    /**
+     * @return the cost of the given upgrade level for an alliance, or {@code null} if the level does not exist.
+     * The lowest-ranked alliance pays 15% less, and war effort tiers take off their upgrade discount.
+     */
+    public @Nullable WarUpgradeConfig.UpgradeCost getModifiedUpgradeCost(@Nullable Alliance alliance, @NotNull WarObjectiveUpgrade upgrade, int nextLevel) {
+        WarUpgradeConfig.UpgradeCost cost = plugin.getWarUpgradeConfig().getCost(upgrade, nextLevel);
+        if (cost != null && isLowestRankedAlliance(alliance)) {
+            cost = cost.scaled(0.85);
+        }
+        double discount = plugin.getWarCampaign() == null ? 0 : plugin.getWarCampaign().getUpgradeDiscount(alliance);
+        if (cost != null && discount > 0) {
+            cost = cost.scaled(1 - discount);
+        }
+        // Imperial edicts on upgrade costs, and revenge for the alliances that lost last season.
+        double edictFactor = de.erethon.factions.war.edict.EdictService.factor(de.erethon.factions.war.edict.EdictEffect.UPGRADE_COST, alliance)
+                * (1 - de.erethon.factions.war.edict.EdictService.revengeDiscount(alliance));
+        if (cost != null && Math.abs(edictFactor - 1) > 1e-9) {
+            cost = cost.scaled(edictFactor);
         }
         return cost;
+    }
+
+    /**
+     * @return the materiel and supplies this depot still lacks for the cost, as "amount id" entries
+     */
+    public @NotNull java.util.List<String> getMissingDepotCost(@NotNull WarUpgradeConfig.UpgradeCost cost) {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        cost.materiel().forEach((resource, amount) -> {
+            int lacking = amount - getDepotStock(resource);
+            if (lacking > 0) {
+                missing.add(lacking + " " + resource.getId());
+            }
+        });
+        if (cost.supplies() > repairSupplies) {
+            missing.add((cost.supplies() - repairSupplies) + " " + WarUpgradeConfig.SUPPLIES);
+        }
+        return missing;
+    }
+
+    /* Front depot */
+
+    public int getDepotCapacity() {
+        return plugin.getWarUpgradeConfig().getDepotCapacity(getTier());
+    }
+
+    public int getDepotStock(@NotNull Resource resource) {
+        return depot.getOrDefault(resource, 0);
+    }
+
+    public @NotNull Map<Resource, Integer> getDepot() {
+        return Collections.unmodifiableMap(depot);
+    }
+
+    public int getDepotSpace(@NotNull Resource resource) {
+        return Math.max(0, getDepotCapacity() - getDepotStock(resource));
+    }
+
+    /**
+     * Adds materiel to the depot, up to its capacity.
+     *
+     * @return the amount that was stored; the rest does not fit
+     */
+    public int addToDepot(@NotNull Resource resource, int amount) {
+        int accepted = Math.min(Math.max(0, amount), getDepotSpace(resource));
+        if (accepted <= 0) {
+            return 0;
+        }
+        depot.merge(resource, accepted, Integer::sum);
+        plugin.getDatabaseManager().saveRegionWarTracker(this);
+        return accepted;
+    }
+
+    public int getRepairSupplySpace() {
+        return Math.max(0, getDepotCapacity() - repairSupplies);
     }
 
     public boolean isLowestRankedAlliance(@Nullable Alliance alliance) {
@@ -421,9 +541,16 @@ public class RegionalWarTracker {
         return repairSupplies;
     }
 
-    public void addRepairSupplies(int supplies) {
-        repairSupplies += Math.max(0, supplies);
+    /**
+     * Adds repair supplies, up to the depot capacity.
+     *
+     * @return the amount that was stored
+     */
+    public int addRepairSupplies(int supplies) {
+        int accepted = Math.min(Math.max(0, supplies), getRepairSupplySpace());
+        repairSupplies += accepted;
         plugin.getDatabaseManager().saveRegionWarTracker(this);
+        return accepted;
     }
 
     public boolean consumeRepairSupply() {
@@ -449,6 +576,7 @@ public class RegionalWarTracker {
         setOperatingFaction(null);
         waypointSpawn = null;
         repairSupplies = 0;
+        depot.clear();
         upgrades.clear();
         factionContributions.clear();
         reset(false);

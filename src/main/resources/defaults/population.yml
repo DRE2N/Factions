@@ -1,0 +1,18 @@
+# Alliance join balancing.
+# Players count as active if they were online within activeDays.
+activeDays: 14
+# Below this many active players in total, no alliance counts as smallest or crowded.
+minActivePlayers: 10
+# An alliance above this share of active players is shown as crowded and needs a confirmation.
+dominantShare: 0.40
+freeSwitch:
+  # New players may switch without cooldown until they reach this level or the days pass.
+  maxLevel: 10
+  days: 7
+recruit:
+  # Bonus for joining the smallest alliance, granted once per player.
+  days: 14
+  # Extra progress for the chronicle vault while the bonus lasts (0.5 = +50%).
+  vaultBonus: 0.5
+  # Console commands run once when the bonus is granted. %player% is the player's name.
+  commands: []

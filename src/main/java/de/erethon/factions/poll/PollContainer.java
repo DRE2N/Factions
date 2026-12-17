@@ -68,7 +68,7 @@ public interface PollContainer {
                 continue;
             }
             map.put(poll.getName(), poll);
-            poll.openPoll(poll.closeTime - System.currentTimeMillis());
+            poll.openPoll(Math.max(1, (poll.closeTime - System.currentTimeMillis()) / 50));
         }
         return map;
     }

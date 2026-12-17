@@ -1,0 +1,44 @@
+@font-face { font-family: Alegreya; src: url('assets/AlegreyaSans-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: Alegreya; src: url('assets/AlegreyaSans-Bold.ttf'); font-weight: 700; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+/* The canvas size comes from rhea.json; the page always fills it. */
+#rhea-page { position: relative; width: 100vw; height: 100vh; overflow: hidden; color: #f1ece2;
+  font: 15px/18px Alegreya, sans-serif; background: url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
+/* Too flat for the whole backdrop; the input fields continue below the page. */
+#rhea-page[data-rhea-selected="prompt-input"] { background-size: cover; background-position: right top; }
+/* Keeps long titles readable where the painted sky is bright. */
+#rhea-page::before { content: ''; position: absolute; left: 14px; top: 3px; right: 60px; height: 60px;
+  background: linear-gradient(to right, #0b1013 0 55%, #0b1013cc 78%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 9px); }
+.crest { position: absolute; left: 16px; top: 13px; width: 28px; height: 28px; }
+.title { position: absolute; left: 52px; top: 10px; right: 20px; height: 34px; align-content: center;
+  font-size: 21px; line-height: 25px; font-weight: 700; color: #fff; }
+.text { position: absolute; left: 14px; top: 56px; right: 14px; bottom: 14px; background: url('assets/paint-panel-wide.png') 0 0 / 100% 100%; }
+.body { position: absolute; left: 16px; top: 11px; right: 16px; bottom: 33px; }
+/* The page counter has no painted button, so nothing stays behind when the text fits on one page. */
+.turn { position: absolute; left: 50%; bottom: 8px; width: 120px; height: 22px; margin-left: -60px; }
+.turn > div, .turn > span { position: absolute; top: 0; width: 40px; height: 22px; }
+.turn > :nth-child(2) { left: 40px; }
+.turn > :nth-child(3) { left: 80px; }
+.turn span { display: block; width: 40px; height: 22px; text-align: center; align-content: center; color: #f0c878; }
+
+.option { display: none; position: absolute; right: 14px; width: 222px; height: 33px;
+  background: url('assets/paint-row-1.png') center / 100% 100% no-repeat; }
+.option.selected { display: block; }
+.option:nth-child(3n+2) { background-image: url('assets/paint-row-2.png'); }
+.option:nth-child(3n) { background-image: url('assets/paint-row-3.png'); }
+.option:nth-child(1) { top: 56px; } .option:nth-child(2) { top: 96px; } .option:nth-child(3) { top: 136px; }
+.option:nth-child(4) { top: 176px; } .option:nth-child(5) { top: 216px; } .option:nth-child(6) { top: 256px; }
+.option span { position: absolute; left: 12px; top: 0; width: 198px; height: 31px; align-content: center; font-weight: 700; }
+#rhea-page:has(.option.selected) .text { right: 246px; }
+
+.answers { display: none; }
+.answers.selected { display: block; }
+.answers > div { position: absolute; bottom: 14px; width: 178px; height: 31px; }
+.yes { left: 14px; background: url('assets/paint-button.png') 0 0 / 100% 100%; }
+.no { right: 14px; background: url('assets/paint-button-quiet.png') 0 0 / 100% 100%; }
+.answers span { position: absolute; left: 4px; right: 6px; top: 0; height: 29px; text-align: center; align-content: center; font-weight: 700; }
+#rhea-page:has(.answers.selected) .text { bottom: 53px; }
+#rhea-page[data-rhea-selected="prompt-input"] .turn { display: none; }
+#rhea-page[data-rhea-selected="prompt-input"] .body { bottom: 9px; }

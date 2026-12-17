@@ -55,6 +55,13 @@ public class CreateCommand extends FCommand {
 
             ClaimableRegion region = getClaimableRegion(fPlayer);
             assureSameAlliance(region, fPlayer);
+            if (plugin.getTownRuins() != null && !plugin.getTownRuins().mayClaim(region, java.util.Set.of(playerId))) {
+                long days = Math.max(1, plugin.getTownRuins().protectionLeftMillis(region) / 86_400_000L);
+                fPlayer.sendMessage(Component.translatable("factions.ruins.protected",
+                        "These are the ruins of a town that was abandoned. Its former members can reclaim it for another %s day(s).",
+                        Component.text(days)));
+                return;
+            }
             String factionName = pendingCreations.get(playerId);
             if (plugin.getFactionCache().getByName(factionName) != null) {
                 pendingCreations.remove(playerId);
