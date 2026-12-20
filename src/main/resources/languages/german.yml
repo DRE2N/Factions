@@ -634,6 +634,13 @@ economy:
       dissatisfied: "<red>Unzufrieden: <arg:0></red>"
   councillor:
     name: "Ratsherr"
+  faction:
+    level:
+      hamlet: "Weiler"
+      village: "Dorf"
+      town: "Kleinstadt"
+      city: "Stadt"
+      metropolis: "Metropole"
 placeholder:
   allianceDisplay: "<gold>Allianz</gold><dark_gray>:</dark_gray> <gray><arg:0>"
   factionDisplay: "<gold>Fraktion</gold><dark_gray>:</dark_gray> <gray><arg:0>"
