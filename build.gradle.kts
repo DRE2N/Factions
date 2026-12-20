@@ -142,6 +142,9 @@ val verifyRhea by tasks.registering(Exec::class) {
 tasks.processResources {
     dependsOn(verifyRhea)
     from(rheaOutput.map { it.dir("templates") }) { into("rhea/templates") }
+    // The building panel measures its text with the fonts of the resource pack.
+    from(rheaSource.file("assets/AlegreyaSans-Medium.ttf")) { into("building-panel"); rename { "body.ttf" } }
+    from(rheaSource.file("assets/AlegreyaSans-Bold.ttf")) { into("building-panel"); rename { "title.ttf" } }
 }
 
 val rheaPackFragment by tasks.registering(Zip::class) {
@@ -161,6 +164,8 @@ val deadLandsPackFragment by tasks.registering(Zip::class) {
     archiveFileName.set("factions-dead-lands-fragment.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
     from("src/main/pack")
+    from(rheaSource.file("assets/AlegreyaSans-Bold.ttf")) { into("assets/factions/font"); rename { "panel_title.ttf" } }
+    from(rheaSource.file("assets/OFL-AlegreyaSans.txt")) { into("LICENSES"); rename { "OFL-panel-title-font.txt" } }
 }
 val deployDeadLandsPackFragment by tasks.registering(Copy::class) {
     dependsOn(deadLandsPackFragment)

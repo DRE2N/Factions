@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -114,11 +115,16 @@ public final class FDialogFactory {
 
     /** Translates a text and fills in its arguments, also in the parts appended to it. */
     public static @NotNull Component localize(@NotNull Player player, @NotNull Component component) {
-        Component localized = GlobalTranslator.render(component.children(List.of()), player.locale());
+        return localize(player.locale(), component);
+    }
+
+    /** Translates a text for a language and fills in its arguments, also in the parts appended to it. */
+    public static @NotNull Component localize(@NotNull Locale locale, @NotNull Component component) {
+        Component localized = GlobalTranslator.render(component.children(List.of()), locale);
         if (component instanceof TranslatableComponent translatable) {
             for (int i = 0; i < translatable.arguments().size(); i++) {
                 Object value = translatable.arguments().get(i).value();
-                Component arg = value instanceof Component argument ? localize(player, argument) : Component.text(String.valueOf(value));
+                Component arg = value instanceof Component argument ? localize(locale, argument) : Component.text(String.valueOf(value));
                 localized = localized.replaceText(TextReplacementConfig.builder()
                         .matchLiteral("<arg:" + i + ">")
                         .replacement(arg)
@@ -126,7 +132,7 @@ public final class FDialogFactory {
             }
         }
         for (Component child : component.children()) {
-            localized = localized.append(localize(player, child));
+            localized = localized.append(localize(locale, child));
         }
         return localized;
     }

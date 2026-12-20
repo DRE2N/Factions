@@ -1,0 +1,14 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "factions_ui:body.ttf",
+      "shift": [
+        0,
+        1
+      ],
+      "size": 8,
+      "oversample": 4
+    }
+  ]
+}

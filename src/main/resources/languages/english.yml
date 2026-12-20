@@ -66,6 +66,19 @@ building:
     inputBuffer: "<gray>Input buffer: <yellow><arg:0></yellow><dark_gray>/</dark_gray><gray><arg:1>"
     outputBuffer: "<gray>Output buffer: <yellow><arg:0></yellow><dark_gray>/</dark_gray><gray><arg:1>"
     efficiency: "<gray>Efficiency: <yellow><arg:0>%"
+  panel:
+    state:
+      placed: "Under construction"
+      ready_for_review: "Waiting for approval"
+      denied: "Changes requested"
+      active: "Active"
+      damaged: "Damaged"
+    hint: "Right-click: details · Left-click: outline"
+    problem: "Problem reported"
+    upgrade_ready: "Upgrade ready"
+    upgrade: "Upgrade to"
+    input: "Input"
+    output: "Output"
   upgrade:
     ready: "<green>Upgrade ready"
     in_progress: "<gray>Upgrade to <gold><arg:0></gold>: <yellow><arg:1>"

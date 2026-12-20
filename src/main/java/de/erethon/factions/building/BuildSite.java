@@ -16,6 +16,7 @@ import de.erethon.factions.util.IntRange;
 import io.papermc.paper.math.Position;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Color;
@@ -48,8 +49,11 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 import java.io.File;
 import java.io.IOException;
@@ -58,6 +62,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -68,8 +73,6 @@ import java.util.function.Predicate;
  * @author Malfrador
  */
 public class BuildSite extends YamlConfiguration implements InventoryHolder, Listener {
-
-    private static final Component HOLOGRAM_LINE_BREAK = Component.text("\n");
 
     Factions plugin = Factions.get();
     BuildingManager buildingManager = plugin.getBuildingManager();
@@ -115,10 +118,12 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
     private final HashMap<String, String> additionalData = new HashMap<>();
 
     private UUID progressHoloUUID = null;
+    private UUID panelTextUUID = null;
     private UUID hologramInteractionUUID = null;
 
     private int blockChangeCounter = 0;
     private TextDisplay progressHolo;
+    private TextDisplay panelText;
     private Interaction hologramInteraction;
     private Location inputChestLocation;
     private Location outputChestLocation;
@@ -166,104 +171,147 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
     }
 
     public void updateHolo() {
-        if (interactive == null || !isLoaded(interactive)) {
+        // Until the entities of the chunk are loaded, the displays would look missing and be spawned twice.
+        if (interactive == null || !isLoaded(interactive) || !interactive.getChunk().isEntitiesLoaded()) {
             return;
         }
-        if (progressHoloUUID != null) {
-            progressHolo = (TextDisplay) Bukkit.getEntity(progressHoloUUID);
-        } else {
-            progressHolo = interactive.getWorld().spawn(interactive, TextDisplay.class);
-            progressHoloUUID = progressHolo.getUniqueId();
+        // Two displays: the tiles of the panel, and in front of them the text (see BuildSitePanel).
+        TextDisplay panel = findDisplay(progressHoloUUID);
+        if (panel == null) {
+            panel = interactive.getWorld().spawn(interactive, TextDisplay.class);
+            progressHoloUUID = panel.getUniqueId();
         }
-        if (progressHolo == null) {
-            progressHolo = interactive.getWorld().spawn(interactive, TextDisplay.class);
-            progressHoloUUID = progressHolo.getUniqueId();
-            return;
+        TextDisplay text = findDisplay(panelTextUUID);
+        if (text == null) {
+            text = interactive.getWorld().spawn(interactive, TextDisplay.class);
+            panelTextUUID = text.getUniqueId();
         }
-        progressHolo.setBillboard(Display.Billboard.CENTER);
-        progressHolo.setDefaultBackground(false);
-        progressHolo.setBackgroundColor(Color.fromARGB(0,0,0,0));
-        ensureHologramInteraction();
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("factions.building.buildings." + building.getId() + ".name").color(NamedTextColor.GOLD));
-        lines.add(Component.translatable("factions.building.state." + state.name().toLowerCase()).color(getStateColor()));
+        progressHolo = panel;
+        panelText = text;
+        BuildSitePanel.Rendered rendered = BuildSitePanel.render(getPanelContent());
+        stylePanel(panel, 0);
+        panel.text(rendered.panel());
+        stylePanel(text, BuildSitePanel.TEXT_LIFT);
+        text.text(rendered.text());
+        ensureHologramInteraction(rendered);
+    }
+
+    /** Removes the hologram entities of this site, as far as their chunk is loaded. */
+    public void removeHolograms() {
+        for (UUID id : new UUID[]{progressHoloUUID, panelTextUUID, hologramInteractionUUID}) {
+            Entity entity = id == null ? null : Bukkit.getEntity(id);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        progressHolo = null;
+        panelText = null;
+        hologramInteraction = null;
+    }
+
+    private @Nullable TextDisplay findDisplay(@Nullable UUID id) {
+        return id != null && Bukkit.getEntity(id) instanceof TextDisplay display && display.isValid() ? display : null;
+    }
+
+    /** @param lift distance towards the viewer, in blocks */
+    private void stylePanel(@NotNull TextDisplay display, float lift) {
+        display.setBillboard(Display.Billboard.CENTER);
+        display.setAlignment(TextDisplay.TextAlignment.LEFT);
+        display.setDefaultBackground(false);
+        display.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        display.setShadowed(false);
+        display.setSeeThrough(false);
+        display.setLineWidth(1000);
+        display.setBrightness(new Display.Brightness(15, 15));
+        // A billboard display turns its own z axis towards the camera, so +z is in front.
+        display.setTransformation(new Transformation(new Vector3f(0, 0, lift), new AxisAngle4f(),
+                new Vector3f(BuildSitePanel.SCALE), new AxisAngle4f()));
+    }
+
+    /** What the hologram panel shows. */
+    public @NotNull BuildSitePanel.Content getPanelContent() {
+        List<BuildSitePanel.Row> rows = new ArrayList<>();
+        Component detail = null;
         if (upgradeReady) {
-            lines.add(Component.translatable("factions.building.upgrade.ready").color(NamedTextColor.GREEN));
+            rows.add(new BuildSitePanel.Note(BuildSitePanel.Icon.CHECK, BuildSitePanel.SAGE, Component.translatable("factions.building.panel.upgrade_ready")));
         }
         if (upgradeInProgress) {
-            lines.add(Component.translatable("factions.building.upgrade.in_progress",
-                    getUpgradeTargetName(),
-                    Component.text(getUpgradeProgressPercent() + "%", NamedTextColor.YELLOW)));
+            int upgrade = getUpgradeProgressPercent();
+            rows.add(new BuildSitePanel.Note(BuildSitePanel.Icon.BULLET, BuildSitePanel.COPPER, Component.translatable("factions.building.panel.upgrade")
+                    .append(Component.space()).append(getUpgradeTargetName())
+                    .append(Component.text("  " + upgrade + " %", BuildSitePanel.TEXT))));
+            if (finished) {
+                rows.add(new BuildSitePanel.Meter(upgrade / 100.0, BuildSitePanel.COPPER));
+            }
         }
         if (!finished) {
-            lines.add(Component.translatable("factions.building.hologram.progress",
-                    Component.text(getProgressPercent() + "%", NamedTextColor.YELLOW)));
+            int progress = getProgressPercent();
+            detail = Component.text(progress + " %");
+            rows.addFirst(new BuildSitePanel.Meter(progress / 100.0, progress >= 100 ? BuildSitePanel.SAGE : BuildSitePanel.COPPER));
             for (BlockRequirement req : building.getBlockRequirements()) {
-                if (req.isTagRequirement()) {
-                    lines.add(Component.text(req.getTag().getName(), NamedTextColor.GOLD)
-                            .append(Component.text(": ", NamedTextColor.DARK_GRAY))
-                            .append(getProgressComponentForTag(req.getTag(), req.getAmount())));
-                }
-                if (req.isMaterialRequirement() && req.getMaterial() != null) {
-                    int placed = placedBlocks.getOrDefault(req.getMaterial(), 0);
-                    lines.add(Component.text(req.getMaterial().name(), NamedTextColor.GOLD)
-                            .append(Component.text(": ", NamedTextColor.DARK_GRAY))
-                            .append(Component.text(placed, placed >= req.getAmount() ? NamedTextColor.GREEN : NamedTextColor.RED))
-                            .append(Component.text("/" + req.getAmount(), NamedTextColor.DARK_GRAY))
-                            .append(placed >= req.getAmount() ? Component.text(" ✔", NamedTextColor.GREEN) : Component.text(" ✘", NamedTextColor.RED)));
+                if (req.isTagRequirement() || (req.isMaterialRequirement() && req.getMaterial() != null)) {
+                    rows.add(requirementRow(req, false));
                 }
             }
-            lines.addAll(getConfiguredEffectStatusLines());
-
-            progressHolo.text(joinHologramLines(lines));
-            return;
-        }
-        if (problemMessage != null && hasTicket) {
-            lines.add(Component.translatable("factions.building.status.problem").color(NamedTextColor.DARK_RED));
-            lines.add(Component.text(problemMessage, NamedTextColor.RED));
-            progressHolo.text(joinHologramLines(lines));
-            return;
-        }
-        if (requiresInputChest) {
-            lines.add(Component.translatable("factions.building.hologram.inputBuffer",
-                    Component.text(countItems(inputBuffer), NamedTextColor.YELLOW),
-                    Component.text(inputBufferSlots * 64, NamedTextColor.GRAY)));
-        }
-        if (requiresOutputChest) {
-            lines.add(Component.translatable("factions.building.hologram.outputBuffer",
-                    Component.text(countItems(outputBuffer), NamedTextColor.YELLOW),
-                    Component.text(outputBufferSlots * 64, NamedTextColor.GRAY)));
-        }
-        if (upgradeInProgress) {
-            for (BlockRequirement req : getUpgradeRequirements()) {
-                lines.add(getRequirementProgressLine(req, true));
+            addNotes(rows, getConfiguredEffectStatusLines());
+        } else if (problemMessage != null && hasTicket) {
+            rows.add(new BuildSitePanel.Note(BuildSitePanel.Icon.CROSS, BuildSitePanel.CORAL, Component.translatable("factions.building.panel.problem")));
+            // Ticket messages are free text; keep them inside the widest panel.
+            String message = problemMessage.length() > 44 ? problemMessage.substring(0, 43).stripTrailing() + "…" : problemMessage;
+            rows.add(new BuildSitePanel.Note(BuildSitePanel.Icon.BULLET, BuildSitePanel.TEXT, Component.text(message)));
+        } else {
+            if (requiresInputChest) {
+                rows.add(bufferRow("factions.building.panel.input", countItems(inputBuffer), inputBufferSlots * 64));
             }
-        }
-        boolean hasRuntimeStatus = false;
-        for (BuildingEffect effect : buildingEffects) {
-            for (Component line : effect.getStatusLines()) {
-                lines.add(line);
-                hasRuntimeStatus = true;
+            if (requiresOutputChest) {
+                rows.add(bufferRow("factions.building.panel.output", countItems(outputBuffer), outputBufferSlots * 64));
             }
+            if (upgradeInProgress) {
+                for (BlockRequirement req : getUpgradeRequirements()) {
+                    rows.add(requirementRow(req, true));
+                }
+            }
+            List<Component> runtime = new ArrayList<>();
+            for (BuildingEffect effect : buildingEffects) {
+                runtime.addAll(effect.getStatusLines());
+            }
+            addNotes(rows, runtime.isEmpty() ? getConfiguredEffectStatusLines() : runtime);
         }
-        if (!hasRuntimeStatus) {
-            lines.addAll(getConfiguredEffectStatusLines());
-        }
-        progressHolo.text(joinHologramLines(lines));
+        return new BuildSitePanel.Content(
+                Component.translatable("factions.building.buildings." + building.getId() + ".name", BuildSitePanel.label(building.getId())),
+                Component.translatable("factions.building.panel.state." + state.name().toLowerCase(Locale.ROOT)),
+                getPanelStateColor(), detail, rows, Component.translatable("factions.building.panel.hint"));
     }
 
-    private @NotNull Component joinHologramLines(@NotNull List<Component> lines) {
-        Component content = Component.empty();
-        for (int i = 0; i < lines.size(); i++) {
-            if (i > 0) {
-                content = content.append(HOLOGRAM_LINE_BREAK);
-            }
-            content = content.append(lines.get(i));
-        }
-        return content;
+    private @NotNull BuildSitePanel.Requirement requirementRow(@NotNull BlockRequirement req, boolean upgrade) {
+        Component name = req.isMaterialRequirement() && req.getMaterial() != null
+                ? Component.translatable(req.getMaterial().translationKey())
+                : Component.translatable("factions.building.tag." + req.getDisplayName().toLowerCase(Locale.ROOT), BuildSitePanel.label(req.getDisplayName()));
+        return new BuildSitePanel.Requirement(name, getPlacedAmount(req, upgrade), req.getAmount());
     }
 
-    private void ensureHologramInteraction() {
+    private @NotNull BuildSitePanel.Note bufferRow(@NotNull String key, int amount, int capacity) {
+        return new BuildSitePanel.Note(BuildSitePanel.Icon.BULLET, BuildSitePanel.MUTED, Component.translatable(key)
+                .append(Component.text("  " + amount, amount >= capacity ? BuildSitePanel.CORAL : BuildSitePanel.TEXT))
+                .append(Component.text(" / " + capacity)));
+    }
+
+    private void addNotes(@NotNull List<BuildSitePanel.Row> rows, @NotNull List<Component> lines) {
+        for (Component line : lines) {
+            rows.add(new BuildSitePanel.Note(BuildSitePanel.Icon.BULLET, BuildSitePanel.MUTED, line));
+        }
+    }
+
+    private @NotNull TextColor getPanelStateColor() {
+        return switch (state) {
+            case ACTIVE -> BuildSitePanel.SAGE;
+            case READY_FOR_REVIEW -> BuildSitePanel.SEA;
+            case DENIED, DAMAGED -> BuildSitePanel.CORAL;
+            case PLACED -> BuildSitePanel.COPPER;
+        };
+    }
+
+    private void ensureHologramInteraction(@NotNull BuildSitePanel.Rendered panel) {
         Location location = progressHolo.getLocation();
         Entity entity = hologramInteractionUUID == null ? null : Bukkit.getEntity(hologramInteractionUUID);
         if (entity instanceof Interaction interaction && !interaction.isDead()) {
@@ -275,8 +323,10 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
             hologramInteraction = location.getWorld().spawn(location, Interaction.class);
             hologramInteractionUUID = hologramInteraction.getUniqueId();
         }
-        hologramInteraction.setInteractionWidth(2.2f);
-        hologramInteraction.setInteractionHeight(2.4f);
+        // Covers the painted panel, which a text display draws upwards from its position.
+        float pixel = 0.025f * BuildSitePanel.SCALE;
+        hologramInteraction.setInteractionWidth(Math.max(1f, panel.width() * pixel));
+        hologramInteraction.setInteractionHeight(Math.max(1f, panel.height() * pixel));
         hologramInteraction.setResponsive(true);
         hologramInteraction.setPersistent(true);
     }
@@ -1040,7 +1090,7 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
         if (targetId == null || targetId.isBlank()) {
             return Component.text("-");
         }
-        return Component.translatable("factions.building.buildings." + targetId + ".name");
+        return Component.translatable("factions.building.buildings." + targetId + ".name", BuildSitePanel.label(targetId));
     }
 
     public boolean canBeginUpgrade() {
@@ -1228,15 +1278,6 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
 
     public @Nullable String getProblemMessage() {
         return problemMessage;
-    }
-
-    private NamedTextColor getStateColor() {
-        return switch (state) {
-            case ACTIVE -> NamedTextColor.GREEN;
-            case READY_FOR_REVIEW -> NamedTextColor.YELLOW;
-            case DENIED, DAMAGED -> NamedTextColor.RED;
-            case PLACED -> NamedTextColor.GRAY;
-        };
     }
 
     private BuildSiteState parseState(@Nullable String value, boolean finished, boolean hasTicket, @Nullable String problemMessage) {
@@ -1659,6 +1700,7 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
             uuid = UUID.fromString(file.getName().replace(".yml", ""));
         }
         progressHoloUUID = UUID.fromString(getString("progressHoloUUID", "00000000-0000-0000-0000-000000000000"));
+        panelTextUUID = UUID.fromString(getString("panelTextUUID", "00000000-0000-0000-0000-000000000000"));
         hologramInteractionUUID = UUID.fromString(getString("hologramInteractionUUID", "00000000-0000-0000-0000-000000000000"));
         building = buildingManager.getById(getString("building"));
         finished = getBoolean("finished");
@@ -1805,6 +1847,7 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
 
     public void save() throws IOException {
         set("progressHoloUUID", progressHoloUUID == null ? null : progressHoloUUID.toString());
+        set("panelTextUUID", panelTextUUID == null ? null : panelTextUUID.toString());
         set("hologramInteractionUUID", hologramInteractionUUID == null ? null : hologramInteractionUUID.toString());
         set("building", building.getId());
         set("region", region.getId());

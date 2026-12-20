@@ -133,6 +133,7 @@ public class BuildingManager implements Listener {
             return;
         }
         buildSite.getRegion().getBuildSites().remove(buildSite);
+        buildSite.removeHolograms();
         Faction owner = buildSite.getRegion().getOwner();
         if (owner != null) {
             owner.getFactionBuildings().remove(buildSite);
