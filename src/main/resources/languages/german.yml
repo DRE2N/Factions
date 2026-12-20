@@ -263,6 +263,12 @@ cmd:
     success: "<green>Eine Kriegsflagge wurde dem Kriegsobjekt <dark_green><arg:0></dark_green> hinzugefügt."
   decline:
     success: "<green>Du hast die Einladung von <dark_green><arg:0></dark_green> abgelehnt."
+  deposit:
+    failed: "<red>Die Einzahlung ist fehlgeschlagen: <gray><arg:0>"
+    invalidAmount: "<red>Der Betrag <gold><arg:0></gold> ist ungültig. Gib eine positive ganze Zahl an."
+    notEnoughMoney: "<red>Du hast nicht genug Geld, um <gold><arg:0></gold> einzuzahlen."
+    success: "<green><arg:0></green><gray> hat <gold><arg:1></gold> in die Fraktionskasse eingezahlt."
+    unavailable: "<red>Die Wirtschaft ist gerade nicht verfügbar."
   disband:
     confirmationRequired: "<red>Wenn du die Fraktion auflöst, gehen alle Regionalansprüche und jeglicher Fortschritt verloren. <gold><arg:0></gold>"
   invite:

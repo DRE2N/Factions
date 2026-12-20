@@ -32,6 +32,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new CreateWarFlagCommand());
         addCommand(new DebugCommand());
         addCommand(new DeclineCommand());
+        addCommand(new DepositCommand());
         addCommand(new DepotCommand());
         addCommand(new DescriptionCommand());
         addCommand(new DisbandCommand());

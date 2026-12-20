@@ -479,6 +479,12 @@ cmd:
     success: "<green>A war flag has been added to war object <dark_green><arg:0></dark_green>."
   decline:
     success: "<green>You have declined the invitation from <dark_green><arg:0></dark_green>."
+  deposit:
+    failed: "<red>The deposit failed: <gray><arg:0>"
+    invalidAmount: "<red>The amount <gold><arg:0></gold> is invalid. Enter a positive whole number."
+    notEnoughMoney: "<red>You do not have enough money to deposit <gold><arg:0></gold>."
+    success: "<green><arg:0></green><gray> deposited <gold><arg:1></gold> into the faction treasury."
+    unavailable: "<red>The economy is currently unavailable."
   disband:
     confirmationRequired: "<red>If you disband the faction, all regional claims and any progress will be lost. <gold><arg:0></gold>"
   invite:
