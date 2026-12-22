@@ -29,9 +29,9 @@ public class AuthoriseCommand extends FCommand {
         assureSenderHasAdminPerms(sender, other);
 
         if (faction.toggleAuthorisedBuilder(other)) {
-            sender.sendMessage(FMessage.CMD_AUTHORISE_ADDED.message(faction.getDisplayShortName(), other.getDisplayShortName()));
+            sender.sendMessage(FMessage.CMD_AUTHORISE_ADDED.message(other.getDisplayShortName(), faction.getDisplayShortName()));
         } else {
-            sender.sendMessage(FMessage.CMD_AUTHORISE_REMOVED.message(faction.getDisplayShortName(), other.getDisplayShortName()));
+            sender.sendMessage(FMessage.CMD_AUTHORISE_REMOVED.message(other.getDisplayShortName(), faction.getDisplayShortName()));
         }
     }
 

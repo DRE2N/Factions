@@ -84,6 +84,232 @@ building:
     in_progress: "<gray>Upgrade zu <gold><arg:0></gold>: <yellow><arg:1>"
     started: "<green>Upgrade gestartet: <gold><arg:0>"
     completed: "<green><arg:0> wurde zu <gold><arg:1></gold> verbessert."
+  buildings:
+    apple_orchard:
+      name: "Apfelplantage"
+      description: ""
+    bank:
+      name: "Bank"
+      description: ""
+    barracks:
+      name: "Kaserne"
+      description: ""
+    bathhouse:
+      name: "Badehaus"
+      description: ""
+    beekeeper:
+      name: "Imker"
+      description: ""
+    blacksmith:
+      name: "Schmied"
+      description: ""
+    bowyer:
+      name: "Bogenmacher"
+      description: ""
+    brewery:
+      name: "Brauerei"
+      description: ""
+    caravansary:
+      name: "Karawanserei"
+      description: ""
+    castle:
+      name: "Burg"
+      description: ""
+    chandler:
+      name: "Kerzenzieher"
+      description: ""
+    chapel:
+      name: "Kapelle"
+      description: ""
+    charcoal_kiln:
+      name: "Köhlerei"
+      description: ""
+    church:
+      name: "Kirche"
+      description: ""
+    citizen_house:
+      name: "Bürgerhaus"
+      description: ""
+    clay_pit:
+      name: "Lehmgrube"
+      description: ""
+    cooperage:
+      name: "Böttcherei"
+      description: ""
+    craft_guild:
+      name: "Handwerkergilde"
+      description: ""
+    demolitions_expert:
+      name: "Sprengmeister"
+      description: ""
+    dungeon:
+      name: "Kerker"
+      description: ""
+    embassy:
+      name: "Botschaft"
+      description: ""
+    fairground:
+      name: "Jahrmarkt"
+      description: ""
+    farm:
+      name: "Bauernhof"
+      description: ""
+    farmland:
+      name: "Ackerfläche"
+      description: ""
+    farrier:
+      name: "Hufschmied"
+      description: ""
+    fountain:
+      name: "Springbrunnen"
+      description: ""
+    fishery:
+      name: "Fischerei"
+      description: ""
+    foresters_hut:
+      name: "Försterhütte"
+      description: ""
+    geologist:
+      name: "Geologe"
+      description: ""
+    gravel_pit:
+      name: "Kiesgrube"
+      description: ""
+    guardhouse:
+      name: "Wachhaus"
+      description: ""
+    harbor:
+      name: "Hafen"
+      description: ""
+    herbalist:
+      name: "Kräuterkundler"
+      description: ""
+    horse_farm:
+      name: "Gestüt"
+      description: ""
+    hunting_lodge:
+      name: "Jagdhütte"
+      description: ""
+    inn:
+      name: "Gasthaus"
+      description: ""
+    library:
+      name: "Bücherei"
+      description: ""
+    lumberjack:
+      name: "Holzfäller"
+      description: ""
+    mage_guild:
+      name: "Magiergilde"
+      description: ""
+    market:
+      name: "Markt"
+      description: ""
+    master_builder:
+      name: "Baumeister"
+      description: ""
+    mine:
+      name: "Mine"
+      description: ""
+    moat:
+      name: "Wassergraben"
+      description: ""
+    noble_house:
+      name: "Adligenhaus"
+      description: ""
+    outpost:
+      name: "Außenposten"
+      description: ""
+    park:
+      name: "Park"
+      description: ""
+    pasture:
+      name: "Weide"
+      description: ""
+    patrician_house:
+      name: "Patrizierhaus"
+      description: ""
+    peasant_house:
+      name: "Bauernhaus"
+      description: ""
+    quarry:
+      name: "Steinbruch"
+      description: ""
+    quartz_quarry:
+      name: "Quarzbruch"
+      description: ""
+    runesmith:
+      name: "Runenschmied"
+      description: ""
+    sand_digger:
+      name: "Sandgräber"
+      description: ""
+    scholar:
+      name: "Gelehrter"
+      description: ""
+    serf_hut:
+      name: "Leibeigenenhütte"
+      description: ""
+    siege_workshop:
+      name: "Belagerungswerkstatt"
+      description: ""
+    silo:
+      name: "Kornspeicher"
+      description: ""
+    slaughterhouse:
+      name: "Schlachthaus"
+      description: ""
+    spearsmith:
+      name: "Speermacher"
+      description: ""
+    stables:
+      name: "Stallungen"
+      description: ""
+    statue:
+      name: "Statue"
+      description: ""
+    shrine:
+      name: "Schrein"
+      description: ""
+    tannery:
+      name: "Gerberei"
+      description: ""
+    tailor:
+      name: "Schneider"
+      description: ""
+    theater:
+      name: "Theater"
+      description: ""
+    town_hall:
+      name: "Rathaus"
+      description: ""
+    trade_guild:
+      name: "Handelsgilde"
+      description: ""
+    tournament_ground:
+      name: "Turnierplatz"
+      description: ""
+    village_center:
+      name: "Dorfplatz"
+      description: ""
+    vineyard:
+      name: "Weinberg"
+      description: ""
+    watermill:
+      name: "Wassermühle"
+      description: ""
+    watchtower:
+      name: "Wachturm"
+      description: ""
+    weaponsmith:
+      name: "Waffenschmied"
+      description: ""
+    well:
+      name: "Brunnen"
+      description: ""
+    windmill:
+      name: "Windmühle"
+      description: ""
   place:
     cancelled: "<red>Gebäudeplatzierung wurde abgebrochen."
     title: "<gray>Linksklick zum Platzieren, Rechtsklick zum Abbrechen."
@@ -313,6 +539,7 @@ cmd:
       success: "<green>Die Beschreibung von <dark_green><arg:0></dark_green> wurde zu <dark_green>\"<arg:1>\"</dark_green> geändert."
     info:
       adjacentRegions: "<green>Benachbarte Regionen<dark_gray>:<gray> <arg:0>"
+      buildings: "<green>Gebäude<dark_gray>:<gray> <arg:0>"
       chunks: "<green>Chunks<dark_gray>:<gray> <arg:0>"
       description: "<green>Beschreibung<dark_gray>:<gray> <arg:0>"
       header: "<dark_green><b>[</b><green> <arg:0> </green><b>]</b>"
@@ -347,6 +574,7 @@ cmd:
       success: "<green>Die Region wurde in zwei geteilt. Erstellte Region: <dark_green><arg:0></dark_green>."
     status:
       allianceHeader: "<arg:0><dark_gray>:"
+      captureCap: "<red>Eroberungsschwelle<dark_gray>:</dark_gray> <gray><arg:0> Punkte"
       header: "<dark_red><b>[</b><red> <arg:0> </red><b>]</b>"
       kills: "  » <red>Kills<dark_gray>:</dark_gray> <gray><arg:0> <dark_gray>-></dark_gray> <arg:1> Punkte"
       leader: "<red>Führende Allianz<dark_gray>:</dark_gray> <arg:0>"
@@ -446,6 +674,7 @@ error:
   regionNotFound: "<red>Die Region <gold><arg:0></gold> konnte nicht gefunden werden."
   regionSchematicStateNotFound: "<red>Der Schematic-Zustand <gold><arg:0></gold> konnte nicht gefunden werden."
   regionStructureTypeNotFound: "<red>Der Reginsstrukturentyp <gold><arg:0></gold> konnte nicht gefunden werden."
+  regionStructureWrongArgFormat: "<red>Falsches Argumentformat. Prüfe die Verwendung des Befehls."
   regionTypeNotFound: "<red>Der Gebietstyp <gold><arg:0></gold> konnte nicht gefunden werden."
   regionsAlreadyNeighbours: "<red>Die Regionen <gold><arg:0></gold> und <gold><arg:1></gold> sind bereits benachbart."
   regionsAreNotNeighbours: "<red>Die Regionen <gold><arg:0></gold> und <gold><arg:1></gold> sind nicht benachbart."
@@ -466,7 +695,6 @@ error:
   warObjectiveUnknownCargo: "<red><gold><arg:0></gold> kann nicht verschickt werden. Nutze eine Ressourcen-ID oder <gold>supplies</gold>."
   warObjectiveNotEnoughStock: "<red>Deine Stadt hat nur <gold><arg:0></gold> <arg:1>."
   warObjectiveTypeNotFound: "<red>Der Kriegsobjekttyp <gold><arg:0></gold> konnte nicht gefunden werden."
-  warObjectiveWrongArgFormat: "<red>Zusätzliche Einstellungen müssen wie folgt angegeben werden: <gold>NAME</gold><gold>:</gold><gold>WERT</gold>."
   warPhaseNotFound: "<red>Die Kriegsphase <gold><arg:0></gold> konnte nicht gefunden werden."
   warRequiresPeace: "<red>Diese Kriegsaktion kann nur während der Friedensphase verwendet werden."
   worldIsRegionless: "<red>Die Welt <gold><arg:0></gold> beinhaltet keine Regionen."
@@ -510,6 +738,7 @@ faction:
     header: "<dark_gray>[<dark_green><arg:0></dark_green>]</dark_gray><br>"
     alliance: "<gray>Allianz<dark_gray>:</dark_gray> <gold><arg:0><br>"
     admin: "<gray>Admin<dark_gray>:</dark_gray> <gold><arg:0><br>"
+    description: "<gray>Beschreibung<dark_gray>:</dark_gray> <gold><arg:0><br>"
     coreRegion: "<gray>Kernregion<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
     level: "<gray>Level<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
     members: "<gray>Mitglieder<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
@@ -575,10 +804,47 @@ gui:
     votesDisplay: "<gray><gold><arg:0></gold> Stimmen"
 economy:
   resource:
+    grain: "Getreide"
     basic_food: "Grundnahrung"
     copper: "Kupfer"
     wax: "Wachs"
     barrels: "Fässer"
+    fruit: "Obst"
+    vegetables: "Gemüse"
+    fish: "Fisch"
+    cows: "Kühe"
+    pigs: "Schweine"
+    sheep: "Schafe"
+    chickens: "Hühner"
+    bread: "Brot"
+    meat: "Fleisch"
+    cheese: "Käse"
+    beer: "Bier"
+    wine: "Wein"
+    iron: "Eisen"
+    gold: "Gold"
+    coal: "Kohle"
+    stone: "Stein"
+    wood: "Holz"
+    tools: "Werkzeuge"
+    cloth: "Stoff"
+    leather: "Leder"
+    silk: "Seide"
+    spices: "Gewürze"
+    salt: "Salz"
+    jewelry: "Schmuck"
+    furniture: "Möbel"
+    bricks: "Ziegel"
+    glass: "Glas"
+    books: "Bücher"
+    paper: "Papier"
+    ink: "Tinte"
+    candles: "Kerzen"
+    mithril: "Mithril"
+    horses: "Pferde"
+    siege_equipment: "Belagerungsgerät"
+    weapons: "Waffen"
+    armor: "Rüstungen"
   dialog:
     resource:
       title: "<gold><arg:0>"
@@ -629,6 +895,12 @@ economy:
     veryHappy: "<gray>Diese Fraktion ist wirklich großartig."
     extremelyHappy: "<gray>Das Leben könnte nicht besser sein!"
   population:
+    level:
+      beggar: "Bettler"
+      peasant: "Bauer"
+      citizen: "Bürger"
+      patrician: "Patrizier"
+      noblemen: "Adliger"
     resources:
       satisfied: "<green>Zufrieden: <arg:0></green>"
       dissatisfied: "<red>Unzufrieden: <arg:0></red>"
@@ -641,6 +913,14 @@ economy:
       town: "Kleinstadt"
       city: "Stadt"
       metropolis: "Metropole"
+  revolutionary:
+    message:
+      0: "<red><i>Die Zeit ist gekommen, die Ketten der Leibeigenschaft abzuwerfen und unser Land zurückzufordern!"
+      1: "<red><i>Wir kämpfen nicht für Gold oder Ruhm, sondern für Gerechtigkeit und die Freiheit unserer Kinder!"
+      2: "<red><i>Die Herren werden fett, während wir auf den Feldern schuften. Erheben wir uns und holen uns zurück, was rechtmäßig uns gehört!"
+      3: "<red><i>Nie wieder beugen wir uns ungerechten Steuern und der Grausamkeit unserer Herrscher!"
+      4: "<red><i>Die Zeit ist gekommen, uns zu erheben und zurückzuholen, was rechtmäßig uns gehört!"
+      5: "<red><i>In der Einheit liegt unsere Stärke. Gemeinsam stürzen wir die Tyrannei der Krone!"
 placeholder:
   allianceDisplay: "<gold>Allianz</gold><dark_gray>:</dark_gray> <gray><arg:0>"
   factionDisplay: "<gold>Fraktion</gold><dark_gray>:</dark_gray> <gray><arg:0>"
@@ -892,6 +1172,9 @@ war:
       announcement: "<gray>Die aktuelle Phase wurde noch nicht definiert."
       displayName: "Unbekannt"
   prefix: "<dark_gray><b>[ <dark_red>KRIEG</dark_red> ]</b></dark_gray><gray> <arg:0>"
+  score:
+    heading: ""
+    potentialHeading: "<gold>Potenzielle Punktzahl<dark_gray>:</dark_gray></gold>"
   commandDisabled: "<red>Dieser Befehl ist in Kriegsgebieten deaktiviert."
 rhea:
   native_title: "Fraktionsbuch"
