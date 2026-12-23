@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
+import java.util.Locale;
 
 public class AddHappiness extends BuildingEffect {
 
@@ -18,7 +19,7 @@ public class AddHappiness extends BuildingEffect {
         super(data, site);
         HashMap<PopulationLevel, Double> levels = new HashMap<>();
         for (String level : data.getConfig().getConfigurationSection("levels").getKeys(false)) {
-            levels.put(PopulationLevel.valueOf(level), data.getConfig().getDouble("levels." + level));
+            levels.put(PopulationLevel.valueOf(level.toUpperCase(Locale.ROOT)), data.getConfig().getDouble("levels." + level));
         }
         modifier = new HappinessModifier(data.getConfig().getString("name") + site.getBuilding().getId(), Component.translatable("factions.buildings.building." + site.getBuilding().getId() + ".name"), levels);
     }

@@ -54,7 +54,7 @@ public final class MemberEconomyDialog {
         body.add(Component.text(de ? "  Wie gut die Bedürfnisse der Bürger gedeckt sind. Höher heißt mehr Steuern und Aufstiege."
                 : "  How well your citizens' needs are met. Higher means more tax and promotions.", NamedTextColor.GRAY));
         body.add(line(de ? "Kriegsvorräte der Allianz" : "Alliance war supplies", String.valueOf(supplies), NamedTextColor.AQUA));
-        body.add(line(de ? "Vorteile" : "Perks", (de ? "Stufe " : "Level ") + pretty(faction.getLevel().name()) + ", "
+        body.add(line(de ? "Vorteile" : "Perks", Factions.get().getFactionTitles().faction(faction, player.locale()) + ", "
                 + buildings + (de ? " Gebäude in Betrieb" : " working buildings"), NamedTextColor.YELLOW));
         if (faction.getEconomy().getLastUpkeepCost() > 0) {
             body.add(Component.text((de ? "  Landunterhalt: " : "  Land upkeep: ") + Math.round(faction.getEconomy().getLastUpkeepCost())

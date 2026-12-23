@@ -166,7 +166,7 @@ final class DeadLandsBiomes {
                             break;
                         }
                     }
-                    biomes.set(cx, cy, cz, biome);
+                    fillCell(biomes, cx, cy, cz, biome);
                 }
             }
             containers.add(biomes);
@@ -180,6 +180,13 @@ final class DeadLandsBiomes {
             containers.get(i).write(out, null, i);
         }
         return new ChunkBiomeData(chunk.getPos(), bytes);
+    }
+
+    /** Sections store a biome for every block; the Dead Lands are painted in cells of 4x4x4 blocks. */
+    static <T> void fillCell(PalettedContainer<T> biomes, int cellX, int cellY, int cellZ, T biome) {
+        for (int block = 0; block < 64; block++) {
+            biomes.set(cellX * 4 + (block & 3), cellY * 4 + (block >> 4), cellZ * 4 + (block >> 2 & 3), biome);
+        }
     }
 
     private static Palette findBiomes(ServerLevel level) {

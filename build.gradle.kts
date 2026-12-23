@@ -10,7 +10,7 @@ group = "de.erethon.factions"
 version = "1.0-SNAPSHOT"
 description = "A Factions plugin"
 
-val papyrusVersion = "26.3-SNAPSHOT"
+val papyrusVersion = "26.4.1-SNAPSHOT"
 
 repositories {
     mavenCentral()
@@ -26,7 +26,7 @@ dependencies {
     // Erethon dependencies
     paperweight.devBundle("de.erethon.papyrus", papyrusVersion) { isChanging = true }
     compileOnly("de.erethon.aergia:Aergia:1.0.1")
-    compileOnly("de.erethon.hephaestus:Hephaestus:26.3-SNAPSHOT")
+    compileOnly("de.erethon.hephaestus:Hephaestus:26.4.1-SNAPSHOT")
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
     compileOnly("de.erethon.tyche:Tyche:1.0-SNAPSHOT")
     implementation("de.erethon.rhea:Rhea:0.1.0-SNAPSHOT")
@@ -91,7 +91,7 @@ tasks {
         }
         val f = File(project.buildDir, "server.jar");
         // \/ Comment this out in case you are offline, will fail to start otherwise \/
-        uri("https://github.com/DRE2N/Papyrus/releases/download/latest/papyrus-paperclip-26.3.jar").toURL().openStream().use { it.copyTo(f.outputStream()) }
+        uri("https://github.com/DRE2N/Papyrus/releases/download/latest/papyrus-paperclip-26.4.1.jar").toURL().openStream().use { it.copyTo(f.outputStream()) }
         serverJar(f)
         runDirectory.set(file("C:\\Dev\\Erethon"))
     }

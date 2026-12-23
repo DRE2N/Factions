@@ -226,6 +226,8 @@ public enum FMessage implements Message {
     FACTION_INFO_DESCRIPTION_CHANGED("faction.info.descriptionChanged"),
     FACTION_INFO_DISBANDED("faction.info.disbanded"),
     FACTION_INFO_INACTIVE_PLAYER_KICKED("faction.info.inactivePlayerKicked"),
+    FACTION_INFO_LEVEL_DOWN("faction.info.levelDown"),
+    FACTION_INFO_LEVEL_UP("faction.info.levelUp"),
     FACTION_INFO_LONG_NAME_CHANGED("faction.info.longNameChanged"),
     FACTION_INFO_NAME_CHANGED("faction.info.nameChanged"),
     FACTION_INFO_NEW_ADMIN("faction.info.newAdmin"),
@@ -268,6 +270,7 @@ public enum FMessage implements Message {
 
     PLACEHOLDER_ALLIANCE_DISPLAY("placeholder.allianceDisplay"),
     PLACEHOLDER_FACTION_DISPLAY("placeholder.factionDisplay"),
+    PLACEHOLDER_RANK_DISPLAY("placeholder.rankDisplay"),
 
     PROTECTION_CANNOT_ATTACK_CAPITAL("protection.cannotAttack.capital"),
     PROTECTION_CANNOT_ATTACK_FACTION("protection.cannotAttack.faction"),

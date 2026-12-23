@@ -63,6 +63,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -357,14 +358,18 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         if (admin.getName() != null) {
             adminName = admin.getName();
         }
-        hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.faction.hover.admin", "factions.faction.hover.admin", Component.text(adminName)));
+        hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.faction.hover.admin", "factions.faction.hover.admin", Component.text(plugin.getFactionTitles().rank(this, this.admin, viewerLocale(viewer)) + " " + adminName)));
         hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.faction.hover.coreRegion", "factions.faction.hover.coreRegion", coreRegion.asComponent(viewer)));
-        hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.faction.hover.level", "factions.faction.hover.level", level.displayName()));
+        hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.faction.hover.level", "factions.faction.hover.level", Component.text(plugin.getFactionTitles().faction(this, viewerLocale(viewer)))));
         hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.faction.hover.members", "factions.faction.hover.members", Component.text(String.valueOf(members.size()))));
         hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.general.clickHints.faction", "factions.clickHints.faction"));
         component = component.hoverEvent(HoverEvent.showText(hoverMessage));
         component = component.clickEvent(ClickEvent.runCommand("/f show " + id));
         return component;
+    }
+
+    private static Locale viewerLocale(@NotNull FEntity viewer) {
+        return viewer instanceof FPlayer fPlayer && fPlayer.getPlayer() != null ? fPlayer.getPlayer().locale() : Locale.US;
     }
 
     /* Serialization */
@@ -899,6 +904,17 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     public void setLevel(@NotNull FactionLevel level) {
         this.level = level;
         saveData();
+    }
+
+    /** Tells everyone online the new titles that come with the faction's level, each in their own language. */
+    public void announceLevel(boolean up) {
+        FMessage message = up ? FMessage.FACTION_INFO_LEVEL_UP : FMessage.FACTION_INFO_LEVEL_DOWN;
+        String adminName = Bukkit.getOfflinePlayer(admin).getName();
+        for (Player online : members.getOnlinePlayers()) {
+            online.sendMessage(FMessage.FACTION_INFO_PREFIX.message(name).append(message.message(name,
+                    plugin.getFactionTitles().faction(this, online.locale()),
+                    plugin.getFactionTitles().rank(this, admin, online.locale()) + (adminName == null ? "" : " " + adminName))));
+        }
     }
 
     public @NotNull Set<BuildingEffect> getBuildingEffects() {

@@ -50,6 +50,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -228,7 +229,12 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     public @NotNull Component asComponent(@NotNull FEntity viewer) {
         Component component = Component.text(getDisplayName());
         Component hoverMessage = getAllianceTag();
-        hoverMessage = hoverMessage.appendNewline().append(Component.text(getDisplayMembership(), getRelation(viewer).getColor()));
+        String membership = getDisplayMembership();
+        if (hasFaction()) {
+            Locale locale = viewer instanceof FPlayer other && other.getPlayer() != null ? other.getPlayer().locale() : Locale.US;
+            membership = plugin.getFactionTitles().rank(faction, uuid, locale) + ", " + membership;
+        }
+        hoverMessage = hoverMessage.appendNewline().append(Component.text(membership, getRelation(viewer).getColor()));
         // TODO: Aergia RP char name
         hoverMessage = hoverMessage.appendNewline().append(Component.translatable("factions.general.clickHints.player"));
         component = component.hoverEvent(HoverEvent.showText(hoverMessage));
@@ -243,7 +249,7 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     /* Aergia */
 
     public void sendActionBarMessage(@NotNull Component msg) {
-        if (isOnline()) {
+        if (isOnline() && getUIUpdater() != null) { // Aergia forgets players before their last damage ticks
             UIComponent infoComponent = getUIActionBar().getCenter().getById(UIFactionsListener.FACTIONS_INFO_ID);
             if (infoComponent == null) {
                 return;

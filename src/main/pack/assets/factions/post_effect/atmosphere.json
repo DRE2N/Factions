@@ -24,7 +24,7 @@
   },
   "passes": [
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/atmosphere_map",
       "inputs": [
         {
@@ -44,7 +44,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/atmosphere_map",
       "inputs": [
         {
@@ -64,7 +64,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/atmosphere_map",
       "inputs": [
         {
@@ -84,7 +84,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/atmosphere_map",
       "inputs": [
         {
@@ -104,7 +104,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/atmosphere_mist",
       "inputs": [
         {
@@ -146,7 +146,7 @@
       "output": "mist"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/atmosphere_composite",
       "inputs": [
         {
@@ -187,7 +187,7 @@
       "output": "swap"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "minecraft:post/blit",
       "inputs": [
         {

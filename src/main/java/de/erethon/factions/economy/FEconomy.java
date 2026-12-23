@@ -749,12 +749,19 @@ public class FEconomy {
      * for higher levels.
      */
     private void calculateFactionLevel() {
+        FactionLevel previous = faction.getLevel();
+        FactionLevel reached = previous;
         for (FactionLevel level : FactionLevel.values()) {
             if (level.hasRequiredPopulationToLevelUpToThis(faction) && level.hasRequiredBuildingsToLevelUpToThis(faction)) {
-                faction.setLevel(level);
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Leveled up to " + level.name());
+                reached = level;
             }
         }
+        if (reached == previous) {
+            return;
+        }
+        faction.setLevel(reached);
+        FLogger.ECONOMY.log("[" + faction.getName() + "] Changed level from " + previous.name() + " to " + reached.name());
+        faction.announceLevel(reached.ordinal() > previous.ordinal());
     }
 
     private void evaluateHousingUpgradeReadiness() {

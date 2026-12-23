@@ -186,6 +186,8 @@ public final class Factions extends EPlugin {
     private de.erethon.factions.war.landsturm.Landsturm landsturm;
     private de.erethon.factions.war.landsturm.Mercenaries mercenaries;
     private de.erethon.factions.alliance.PopulationConfig populationConfig = de.erethon.factions.alliance.PopulationConfig.defaults();
+    private de.erethon.factions.faction.FactionTitles factionTitles = de.erethon.factions.faction.FactionTitles.defaults();
+    private de.erethon.factions.player.Hunger hunger;
     private de.erethon.factions.alliance.AlliancePopulation alliancePopulation;
     private de.erethon.factions.alliance.AllianceChoice allianceChoice;
     private TaxManager taxManager;
@@ -344,6 +346,8 @@ public final class Factions extends EPlugin {
         loadTownCharters();
         loadWinnersQuarter();
         loadHome();
+        loadTitles();
+        loadHunger();
         metaScheduler = new de.erethon.factions.meta.MetaScheduler(this);
         de.erethon.factions.meta.MetaFirstWins.register(this);
         warCampaign = new de.erethon.factions.war.campaign.WarCampaign(WAR);
@@ -601,6 +605,35 @@ public final class Factions extends EPlugin {
     }
 
     /** Resting, comfort and residents. */
+    /** Loads titles.yml: the titles of factions and their members in each alliance. */
+    public void loadTitles() {
+        File file = FileUtil.initFile(this, new File(getDataFolder(), "titles.yml"), "defaults/titles.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.faction.FactionTitles.validate(config)) {
+            FLogger.ERROR.log("titles.yml: " + problem);
+        }
+        factionTitles = de.erethon.factions.faction.FactionTitles.load(config);
+    }
+
+    public @NotNull de.erethon.factions.faction.FactionTitles getFactionTitles() {
+        return factionTitles;
+    }
+
+    /** Loads hunger.yml: how fast players get hungry. */
+    public void loadHunger() {
+        File file = FileUtil.initFile(this, new File(getDataFolder(), "hunger.yml"), "defaults/hunger.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : de.erethon.factions.player.Hunger.Settings.validate(config)) {
+            FLogger.ERROR.log("hunger.yml: " + problem);
+        }
+        de.erethon.factions.player.Hunger.Settings settings = de.erethon.factions.player.Hunger.Settings.load(config);
+        if (hunger == null) {
+            hunger = new de.erethon.factions.player.Hunger(this, settings);
+        } else {
+            hunger.setSettings(settings);
+        }
+    }
+
     public void loadHome() {
         File folder = new File(getDataFolder(), "home");
         folder.mkdirs();
@@ -817,6 +850,7 @@ public final class Factions extends EPlugin {
         register(deadLandsService = new DeadLandsService(this));
         deadLandsService.start();
         register(homeService);
+        register(hunger);
         homeService.start();
         register(atmosphereService = new AtmosphereService(this, deadLandsService));
         atmosphereService.start();
@@ -880,6 +914,8 @@ public final class Factions extends EPlugin {
             return FMessage.PLACEHOLDER_ALLIANCE_DISPLAY.message(fSender.getAllianceTag())
                     .appendNewline()
                     .append(FMessage.PLACEHOLDER_FACTION_DISPLAY.message(fSender.getFactionTag()))
+                    .append(!fSender.hasFaction() ? Component.empty() : Component.newline().append(FMessage.PLACEHOLDER_RANK_DISPLAY.message(
+                            factionTitles.rank(fSender.getFaction(), fSender.getUniqueId(), recipient.getPlayer().locale()))))
                     .appendNewline()
                     .appendNewline();
         };

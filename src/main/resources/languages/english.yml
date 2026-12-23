@@ -586,7 +586,7 @@ cmd:
   sethome:
     success: "<green>The faction home has been set to your current location."
   show:
-    admin: "<dark_green>Admin</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
+    admin: "<dark_green>Leader</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
     alliance: "<dark_green>Alliance</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
     coreRegion: "<dark_green>Core Region</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
     description: "<dark_green>Description</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
@@ -834,6 +834,8 @@ faction:
     descriptionChanged: "<gray>Faction <green><arg:0></green> has changed its description to <green><arg:1></green>."
     disbanded: "<gray>Faction <green><arg:0></green> has been disbanded."
     inactivePlayerKicked: "<green><arg:0></green> has been kicked due to inactivity."
+    levelDown: "<gray>Your faction has fallen. <arg:0> now holds the title <white><arg:1></white> and is led by <white><arg:2></white>."
+    levelUp: "<gold>Your faction has risen! <yellow><arg:0></yellow> now holds the title <yellow><arg:1></yellow> and is led by <yellow><arg:2></yellow>."
     longNameChanged: "<gray>Faction <green><arg:0></green> has changed its full name to <green><arg:1></green>."
     nameChanged: "<gray>Faction <green><arg:0></green> has changed its name to <green><arg:1></green>."
     newAdmin: "<gray>Player <green><arg:0></green> has been appointed as the new leader of faction <green><arg:1></green>."
@@ -855,7 +857,7 @@ faction:
     message: "<green>Faction <dark_green><arg:0></dark_green> has invited you."
   hover:
     header: "<dark_gray>[<dark_green><arg:0></dark_green>]</dark_gray><br>"
-    admin: "<gray>Admin<dark_gray>:</dark_gray> <gold><arg:0><br>"
+    admin: "<gray>Leader<dark_gray>:</dark_gray> <gold><arg:0><br>"
     alliance: "<gray>Alliance<dark_gray>:</dark_gray> <gold><arg:0><br>"
     description: "<gray>Description<dark_gray>:</dark_gray> <gold><arg:0><br>"
     level: "<gray>Level<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
@@ -924,6 +926,7 @@ gui:
 placeholder:
   allianceDisplay: "<gold>Alliance</gold><dark_gray>:</dark_gray> <gray><arg:0></gray>"
   factionDisplay: "<gold>Faction</gold><dark_gray>:</dark_gray> <gray><arg:0></gray>"
+  rankDisplay: "<gold>Rank</gold><dark_gray>:</dark_gray> <gray><arg:0>"
 policy:
   reduceTaxes: "Tax Reduction"
   increaseResourceProduction: "Increased Production"

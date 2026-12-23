@@ -1,0 +1,83 @@
+# Titles for factions and their members. A faction and its leader get new ones with every faction level.
+# The keys are alliance IDs. "default" is used for alliances without an entry of their own.
+alliances:
+  # Holy Covenant: houses and offices of the Templar Order
+  "0":
+    officer: {en: "Seneschal", de: "Seneschall"}
+    member: {en: "Templar", de: "Templer"}
+    levels:
+      hamlet:
+        faction: {en: "Chapter House", de: "Ordenshaus"}
+        leader: {en: "Preceptor", de: "Präzeptor"}
+      village:
+        faction: {en: "Commandery", de: "Komturei"}
+        leader: {en: "Commander", de: "Komtur"}
+      town:
+        faction: {en: "Priory", de: "Priorat"}
+        leader: {en: "Prior", de: "Prior"}
+      city:
+        faction: {en: "Bailiwick", de: "Ballei"}
+        leader: {en: "Land Commander", de: "Landkomtur"}
+      metropolis:
+        faction: {en: "Grand Priory", de: "Großpriorat"}
+        leader: {en: "Grand Master", de: "Großmeister"}
+  # Confederation of the Exalted: from merchant houses to scholar rulers
+  "1":
+    officer: {en: "Syndic", de: "Syndikus"}
+    member: {en: "Adept", de: "Adept"}
+    levels:
+      hamlet:
+        faction: {en: "Trading Post", de: "Kontor"}
+        leader: {en: "Factor", de: "Faktor"}
+      village:
+        faction: {en: "Merchant House", de: "Handelshaus"}
+        leader: {en: "Patrician", de: "Patrizier"}
+      town:
+        faction: {en: "Magisterium", de: "Magisterium"}
+        leader: {en: "Magister", de: "Magister"}
+      city:
+        faction: {en: "Archonate", de: "Archontat"}
+        leader: {en: "Archon", de: "Archon"}
+      metropolis:
+        faction: {en: "Exarchate", de: "Exarchat"}
+        leader: {en: "Exarch", de: "Exarch"}
+  # League of the Free Peoples: medieval nobility
+  "2":
+    officer: {en: "Bailiff", de: "Vogt"}
+    member: {en: "Yeoman", de: "Freisasse"}
+    levels:
+      hamlet:
+        faction: {en: "Manor", de: "Rittergut"}
+        leader: {en: "Knight", de: "Ritter"}
+      village:
+        faction: {en: "Barony", de: "Freiherrschaft"}
+        leader: {en: "Baron", de: "Freiherr"}
+      town:
+        faction: {en: "County", de: "Grafschaft"}
+        leader: {en: "Count", de: "Graf"}
+      city:
+        faction: {en: "March", de: "Markgrafschaft"}
+        leader: {en: "Margrave", de: "Markgraf"}
+      metropolis:
+        faction: {en: "Duchy", de: "Herzogtum"}
+        leader: {en: "Duke", de: "Herzog"}
+  # Everyone else
+  default:
+    officer: {en: "Officer", de: "Offizier"}
+    member: {en: "Member", de: "Mitglied"}
+    levels:
+      hamlet:
+        faction: {en: "Hamlet", de: "Weiler"}
+        leader: {en: "Leader", de: "Anführer"}
+      village:
+        faction: {en: "Village", de: "Dorf"}
+        leader: {en: "Leader", de: "Anführer"}
+      town:
+        faction: {en: "Town", de: "Kleinstadt"}
+        leader: {en: "Leader", de: "Anführer"}
+      city:
+        faction: {en: "City", de: "Stadt"}
+        leader: {en: "Leader", de: "Anführer"}
+      metropolis:
+        faction: {en: "Metropolis", de: "Metropole"}
+        leader: {en: "Leader", de: "Anführer"}

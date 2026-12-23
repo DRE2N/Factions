@@ -41,9 +41,6 @@ public enum FactionLevel {
     }
 
     public boolean hasRequiredPopulationToLevelUpToThis(@NotNull Faction faction) {
-        if (this == METROPOLIS) {
-            return false; // Max level
-        }
         if (requiredPopulation == null) {
             return false;
         }
@@ -56,9 +53,6 @@ public enum FactionLevel {
     }
 
     public boolean hasRequiredBuildingsToLevelUpToThis(@NotNull Faction faction) {
-        if (this == METROPOLIS) {
-            return false; // Max level
-        }
         for (Building building : requiredBuildings) {
             if (!faction.hasBuilding(building)) {
                 return false;
@@ -69,9 +63,9 @@ public enum FactionLevel {
 
     public @Nullable FactionLevel next() {
         return switch (this) {
-            case HAMLET -> TOWN;
-            case TOWN -> VILLAGE;
-            case VILLAGE -> CITY;
+            case HAMLET -> VILLAGE;
+            case VILLAGE -> TOWN;
+            case TOWN -> CITY;
             case CITY -> METROPOLIS;
             default -> null;
         };

@@ -594,7 +594,7 @@ cmd:
     configs: "<dark_green>Die Konfigurationen wurden neu geladen."
     messages: "<dark_green>Die Nachrichten wurden neu geladen."
   show:
-    admin: "<dark_green>Admin</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
+    admin: "<dark_green>Anführer</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
     alliance: "<dark_green>Allianz</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
     coreRegion: "<dark_green>Kerngebiet</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
     description: "<dark_green>Beschreibung</dark_green><dark_gray>:</dark_gray><gray> <arg:0>"
@@ -715,6 +715,8 @@ faction:
     descriptionChanged: "<gray>Die Fraktion <green><arg:0></green> hat ihre Beschreibung zu <green><arg:1></green> geändert."
     disbanded: "<gray>Die Fraktion <green><arg:0></green> wurde aufgelöst."
     inactivePlayerKicked: "<green><arg:0></green> wurde wegen Inaktivität gekickt."
+    levelDown: "<gray>Eure Fraktion ist abgestiegen. <arg:0> trägt nun den Titel <white><arg:1></white> und wird geführt von <white><arg:2></white>."
+    levelUp: "<gold>Eure Fraktion ist aufgestiegen! <yellow><arg:0></yellow> trägt nun den Titel <yellow><arg:1></yellow> und wird geführt von <yellow><arg:2></yellow>."
     longNameChanged: "<gray>Die Fraktion <green><arg:0></green> hat ihren ausführlichen Namen zu <green><arg:1></green> geändert."
     nameChanged: "<gray>Die Fraktion <green><arg:0></green> hat ihren Namen zu <green><arg:1></green> geändert."
     newAdmin: "<gray>Der Spieler <green><arg:0></green> wurde zum neuen Anführer der Fraktion <green><arg:1></green> ernannt."
@@ -737,7 +739,7 @@ faction:
   hover:
     header: "<dark_gray>[<dark_green><arg:0></dark_green>]</dark_gray><br>"
     alliance: "<gray>Allianz<dark_gray>:</dark_gray> <gold><arg:0><br>"
-    admin: "<gray>Admin<dark_gray>:</dark_gray> <gold><arg:0><br>"
+    admin: "<gray>Anführer<dark_gray>:</dark_gray> <gold><arg:0><br>"
     description: "<gray>Beschreibung<dark_gray>:</dark_gray> <gold><arg:0><br>"
     coreRegion: "<gray>Kernregion<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
     level: "<gray>Level<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
@@ -924,6 +926,7 @@ economy:
 placeholder:
   allianceDisplay: "<gold>Allianz</gold><dark_gray>:</dark_gray> <gray><arg:0>"
   factionDisplay: "<gold>Fraktion</gold><dark_gray>:</dark_gray> <gray><arg:0>"
+  rankDisplay: "<gold>Rang</gold><dark_gray>:</dark_gray> <gray><arg:0>"
 policy:
   reduceTaxes: "Steuerreduzierung"
   increaseResourceProduction: "Gesteigerte Produktion"

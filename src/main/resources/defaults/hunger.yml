@@ -1,0 +1,5 @@
+# How fast players get hungry.
+# Share of the normal hunger from sprinting, fighting, healing and so on. 1 = normal, 0.25 = a quarter, 0 = none.
+rate: 0.25
+# No hunger and no starving in war zones and the capital.
+offInWarZones: true

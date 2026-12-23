@@ -12,7 +12,7 @@
   },
   "passes": [
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/dead_lands_map",
       "inputs": [
         {
@@ -23,7 +23,7 @@
       "output": "map"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/dead_lands_fog",
       "inputs": [
         {
@@ -83,7 +83,7 @@
       }
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "factions:post/dead_lands_composite",
       "inputs": [
         {
@@ -115,7 +115,7 @@
       "output": "swap"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
+      "vertex_shader": "minecraft:core/screentriangle",
       "fragment_shader": "minecraft:post/blit",
       "inputs": [
         {

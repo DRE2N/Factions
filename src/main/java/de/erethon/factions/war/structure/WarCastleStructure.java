@@ -25,7 +25,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
-import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -152,13 +151,6 @@ public class WarCastleStructure extends RegionStructure implements Listener, Sch
                 Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> FAWESchematicUtils.saveWarStructureToSchematic(this));
                 crystalObjective.activate();
             }
-        }
-    }
-
-    @EventHandler
-    public void onChunkLoad(ChunkLoadEvent event) {
-        if (!plugin.getCurrentWarPhase().isAllowPvP()) {
-            return;
         }
     }
 
