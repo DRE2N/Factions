@@ -4,7 +4,7 @@ alliance:
     factionCannotAffordDailyTaxes: "<yellow>The faction <gold><arg:0></gold> could not afford its daily taxes."
     newPoll: "<green>A new poll has been created. Vote with <dark_green>/f vote <arg:0></dark_green>!"
     regionLost: "<red>The alliance has lost the region <gold><arg:0></gold>."
-    prefix: "<dark_gray>[<dark_purple><arg:0></dark_purple>]<gray>"
+    prefix: "<dark_gray>[<dark_purple><arg:0></dark_purple>]</dark_gray><gray> "
     header: "<dark_gray>[<arg:0><dark_gray>]</dark_gray><br>"
     members: "<gray>Factions<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
     regions: "<gray>Core regions<dark_gray>:</dark_gray> <gold><arg:0></gold><br>"
@@ -518,7 +518,7 @@ cmd:
     alliance:
       success: "<green>Region <dark_green><arg:0></dark_green> now belongs to alliance <dark_green><arg:1></dark_green>."
     create:
-      success: "<green>Region <dark_green><arg:0></green> has been successfully created."
+      success: "<green>Region <dark_green><arg:0></dark_green> has been successfully created."
     damageReduction:
       success: "<green>The damage reduction of region <gold><arg:0></gold> has been set to <gold><arg:1></gold>."
     delete:
@@ -544,7 +544,7 @@ cmd:
     removeChunk:
       success: "<green>Chunk has been removed from region <gold><arg:0></gold>."
     removeNeighbour:
-      success: "<green>The regions <gold><arg:0></gold> and <gold><arg:1> are no longer neighbors."
+      success: "<green>The regions <gold><arg:0></gold> and <gold><arg:1></gold> are no longer neighbors."
     schematic:
       delete:
         success: "<green>The schematic state <dark_green><arg:1></dark_green> of region <dark_green><arg:0></dark_green> has been deleted."
@@ -770,8 +770,8 @@ error:
   noSelection: "<red>You must make a selection to perform this action."
   noTarget: "<red>You must look at a block to perform this action."
   notEnoughMoney: "<red>You need <gold><arg:0></gold> to perform this action."
-  notParsableDouble: "&cThe specified numerical value &6<arg:0> &cis invalid."
-  notParsableInteger: "&cThe specified numerical value &6<arg:0> &cis invalid."
+  notParsableDouble: "<red>The specified numerical value <gold><arg:0></gold> is invalid."
+  notParsableInteger: "<red>The specified numerical value <gold><arg:0></gold> is invalid."
   permitlessAlliance: "<red>Your alliance does not have permission to do this."
   playerAlreadyInAFaction: "<red>You are already in a faction."
   playerIsNotInAFaction: "<red>You are currently not in any faction."
@@ -823,7 +823,7 @@ error:
   warPhaseNotFound: "<red>The war phase <gold><arg:0></gold> could not be found."
   warRequiresPeace: "<red>This war action can only be used during the peace phase."
   worldIsRegionless: "<red>The world <gold><arg:0></gold> does not contain any regions."
-  wrongDoubleValue: "<red>The specified numerical value must be between <gold><arg:0></gold> and </gold>."
+  wrongDoubleValue: "<red>The specified numerical value must be between <gold><arg:0></gold> and <gold><arg:1></gold>."
   max_players: "<red>Your faction is full (<gold><arg:0></gold>/<gold><arg:1></gold> members). Raise the member limit before inviting more players."
 faction:
   info:
@@ -833,17 +833,17 @@ faction:
     created: "<gray>Player <green><arg:0></green> has created faction <green><arg:1></green>."
     descriptionChanged: "<gray>Faction <green><arg:0></green> has changed its description to <green><arg:1></green>."
     disbanded: "<gray>Faction <green><arg:0></green> has been disbanded."
-    inactivePlayerKicked: "<green><arg:0></green> has been kicked due to inactivity."
+    inactivePlayerKicked: "<gray><green><arg:0></green> has been kicked due to inactivity."
     levelDown: "<gray>Your faction has fallen. <arg:0> now holds the title <white><arg:1></white> and is led by <white><arg:2></white>."
     levelUp: "<gold>Your faction has risen! <yellow><arg:0></yellow> now holds the title <yellow><arg:1></yellow> and is led by <yellow><arg:2></yellow>."
     longNameChanged: "<gray>Faction <green><arg:0></green> has changed its full name to <green><arg:1></green>."
     nameChanged: "<gray>Faction <green><arg:0></green> has changed its name to <green><arg:1></green>."
     newAdmin: "<gray>Player <green><arg:0></green> has been appointed as the new leader of faction <green><arg:1></green>."
     newPoll: "<green>A new poll has been created. Vote with <dark_green>/f vote <arg:0></dark_green>!"
-    payedDailyTaxes: "The daily taxes of <green><arg:0></green> have been deposited into the alliance treasury."
-    playerGotKicked: "<green><arg:0></green> has been kicked out of the faction."
-    playerJoined: "<green><arg:0></green> <gray>has joined the faction.</gray>"
-    playerLeft: "<red><arg:0></red> has left the faction."
+    payedDailyTaxes: "<gray>The daily taxes of <green><arg:0></green> have been deposited into the alliance treasury."
+    playerGotKicked: "<gray><green><arg:0></green> has been kicked out of the faction."
+    playerJoined: "<gray><green><arg:0></green> has joined the faction."
+    playerLeft: "<gray><red><arg:0></red> has left the faction."
     prefix: "<dark_gray>[<dark_green><arg:0></dark_green>]</dark_gray> "
     regionClaimed: "<gray>The region <green><arg:0></green> has been claimed for <green><arg:1></green>."
     removedBuilderAuthority: "<gray>Your faction no longer has permission to build in the territory of <dark_green><arg:0></dark_green>."

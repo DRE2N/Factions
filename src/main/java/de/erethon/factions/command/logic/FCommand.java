@@ -337,7 +337,7 @@ public abstract class FCommand extends ECommand {
         try {
             return Double.parseDouble(arg);
         } catch (NumberFormatException e) {
-            throw new CommandFailedException(FMessage.ERROR_NOT_PARSABLE_DOUBLE);
+            throw new CommandFailedException(FMessage.ERROR_NOT_PARSABLE_DOUBLE, arg);
         }
     }
 
@@ -345,7 +345,7 @@ public abstract class FCommand extends ECommand {
         try {
             return Integer.parseInt(arg);
         } catch (NumberFormatException e) {
-            throw new CommandFailedException(FMessage.ERROR_NOT_PARSABLE_INTEGER);
+            throw new CommandFailedException(FMessage.ERROR_NOT_PARSABLE_INTEGER, arg);
         }
     }
 

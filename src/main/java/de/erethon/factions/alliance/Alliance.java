@@ -121,12 +121,12 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     }
 
     public void sendMessage(@NotNull Component msg, boolean prefix) {
-        Component message = prefix ? FMessage.ALLIANCE_INFO_PREFIX.message().append(msg) : msg;
+        Component message = prefix ? FMessage.ALLIANCE_INFO_PREFIX.message(name).append(msg) : msg;
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (plugin.getFPlayerCache().getByPlayer(player).getAlliance() != this) {
                 continue;
             }
-            player.sendMessage(String.valueOf(message));
+            player.sendMessage(message);
         }
     }
 
