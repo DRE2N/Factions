@@ -40,13 +40,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.inventory.InventoryAction;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Transformation;
@@ -72,7 +68,7 @@ import java.util.function.Predicate;
 /**
  * @author Malfrador
  */
-public class BuildSite extends YamlConfiguration implements InventoryHolder, Listener {
+public class BuildSite extends YamlConfiguration implements Listener {
 
     Factions plugin = Factions.get();
     BuildingManager buildingManager = plugin.getBuildingManager();
@@ -102,9 +98,7 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
     private boolean upgradeInProgress = false;
     private String upgradeTargetBuilding;
     private int upgradeSatisfiedPaydays = 0;
-    private Inventory inventory;
     private final Set<BuildingEffect> buildingEffects = new HashSet<>();
-    private final Set<ItemStack> buildingStorage = new HashSet<>();
 
     private final Set<ItemStack> inputItems = new HashSet<>();
     private final Set<ItemStack> outputItems = new HashSet<>();
@@ -772,15 +766,6 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
         return result;
     }
 
-    public @Nullable Inventory createInventoryFromStorage() {
-        inventory = Bukkit.createInventory(this, 54, Component.translatable("factions.building.storage.title"));
-        for (ItemStack item : outputBuffer) {
-            inventory.addItem(item);
-        }
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-        return inventory;
-    }
-
     public boolean addItemToStorage(@NotNull ItemStack item) {
         return addOutputItem(item);
     }
@@ -1324,48 +1309,13 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
     }
 
     @EventHandler
-    private void onInventoryClick(InventoryClickEvent event) {
-        if (event.getInventory().getHolder(false) != this) {
-            return;
-        }
-        // Do we need this if we reload the storage after closing the inventory? I don't trust the bukkit inventory api lol.
-        if (event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY || event.getAction() == InventoryAction.COLLECT_TO_CURSOR || event.getAction() == InventoryAction.PICKUP_ALL || event.getAction() == InventoryAction.PICKUP_HALF || event.getAction() == InventoryAction.PICKUP_ONE || event.getAction() == InventoryAction.PICKUP_SOME) {
-            buildingStorage.remove(event.getCurrentItem());
-            return;
-        }
-        if (event.getClickedInventory() == inventory) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    private void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder(false) != this) {
-            return;
-        }
-        event.setCancelled(true);
-    }
-
-    @EventHandler
     private void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder(false) != this) {
-            if (event.getInventory().getHolder(false) instanceof Chest chest && isContainerBlock(chest.getBlock())) {
-                if (isSameBlock(chest.getLocation(), inputChestLocation)) {
-                    syncInputChestToBuffer();
-                }
-                HandlerList.unregisterAll(this);
+        if (event.getInventory().getHolder(false) instanceof Chest chest && isContainerBlock(chest.getBlock())) {
+            if (isSameBlock(chest.getLocation(), inputChestLocation)) {
+                syncInputChestToBuffer();
             }
-            return;
+            HandlerList.unregisterAll(this);
         }
-        buildingStorage.clear();
-        outputBuffer.clear();
-        for (ItemStack item : inventory.getContents()) {
-            if (item == null) {
-                continue;
-            }
-            outputBuffer.add(item);
-        }
-        HandlerList.unregisterAll(this);
     }
 
     //
@@ -1473,11 +1423,6 @@ public class BuildSite extends YamlConfiguration implements InventoryHolder, Lis
 
     public Set<ItemStack> getBuildingStorage() {
         return new HashSet<>(outputBuffer);
-    }
-
-    @Override
-    public @NotNull Inventory getInventory() {
-        return inventory;
     }
 
     public Set<ItemStack> getInputItems() {

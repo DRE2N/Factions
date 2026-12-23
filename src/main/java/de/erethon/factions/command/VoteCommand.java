@@ -26,7 +26,7 @@ public class VoteCommand extends FCommand {
         FPlayer fPlayer = getFPlayer(sender);
         Poll<?> poll = fPlayer.getParticipativePolls().get(args[1]);
         assure(poll != null, FMessage.ERROR_POLL_NOT_FOUND, args[1]);
-        poll.show(fPlayer.getPlayer(), 0);
+        poll.show(fPlayer.getPlayer());
     }
 
     @Override

@@ -30,7 +30,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -440,7 +439,6 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
             poll.closePoll();
         }
         saveData();
-        HandlerList.unregisterAll(poll);
     }
 
     /* Object methods */

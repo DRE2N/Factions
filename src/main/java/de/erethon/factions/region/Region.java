@@ -60,7 +60,6 @@ public class Region extends FLegalEntity {
     protected Region(@NotNull RegionCache regionCache, @NotNull File file, int id, @NotNull String name, @Nullable String description) {
         super(file, id, name, description);
         this.regionCache = regionCache;
-        saveData();
     }
 
     protected Region(@NotNull RegionCache regionCache, @NotNull File file) throws NumberFormatException {

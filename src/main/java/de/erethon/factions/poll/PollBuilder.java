@@ -1,13 +1,14 @@
 package de.erethon.factions.poll;
 
+import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 import de.erethon.factions.player.FPlayer;
-import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.TreeSet;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -20,11 +21,11 @@ public class PollBuilder<V> {
     private String name;
     private PollScope scope;
     private Collection<V> subjects;
-    private Function<V, ItemStack> subjectConverter;
+    private Function<V, Component> displayName;
     private Comparator<V> comparator;
     private Function<FPlayer, Integer> votingWeight;
     private Predicate<FPlayer> canParticipate;
-    private Consumer<TreeSet<Poll<V>.PollEntry>> onResult;
+    private Consumer<List<Poll<V>.PollEntry>> onResult;
     private Function<V, Object> subjectToId;
     private Function<Object, V> idToSubject;
 
@@ -43,8 +44,8 @@ public class PollBuilder<V> {
         return this;
     }
 
-    public @NotNull PollBuilder<V> subjectConverter(@NotNull Function<V, ItemStack> subjectConverter) {
-        this.subjectConverter = subjectConverter;
+    public @NotNull PollBuilder<V> displayName(@NotNull Function<V, Component> displayName) {
+        this.displayName = displayName;
         return this;
     }
 
@@ -63,7 +64,7 @@ public class PollBuilder<V> {
         return this;
     }
 
-    public @NotNull PollBuilder<V> onResult(@NotNull Consumer<TreeSet<Poll<V>.PollEntry>> onResult) {
+    public @NotNull PollBuilder<V> onResult(@NotNull Consumer<List<Poll<V>.PollEntry>> onResult) {
         this.onResult = onResult;
         return this;
     }
@@ -79,7 +80,7 @@ public class PollBuilder<V> {
     }
 
     public @NotNull Poll<V> build() {
-        return new Poll<>(name, scope, subjects, subjectConverter, comparator) {
+        return new Poll<>(name, scope, subjects, comparator) {
             @Override
             public int getVotingWeight(@NotNull FPlayer fPlayer) {
                 return votingWeight.apply(fPlayer);
@@ -88,6 +89,11 @@ public class PollBuilder<V> {
             @Override
             public boolean canParticipate(@NotNull FPlayer fPlayer) {
                 return canParticipate == null || canParticipate.test(fPlayer);
+            }
+
+            @Override
+            protected @NotNull Component displayName(@NotNull V subject, @NotNull Player player) {
+                return displayName.apply(subject);
             }
 
             @Override
@@ -101,7 +107,7 @@ public class PollBuilder<V> {
             }
 
             @Override
-            protected void onResult(@NotNull TreeSet<Poll<V>.PollEntry> results) {
+            protected void onResult(@NotNull List<Poll<V>.PollEntry> results) {
                 if (onResult != null) onResult.accept(results);
             }
         };

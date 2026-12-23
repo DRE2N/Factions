@@ -259,14 +259,6 @@ public enum FMessage implements Message {
     GENERAL_WILDERNESS("general.wilderness"),
     GENERAL_YES("general.yes"),
 
-    GUI_POLL_NEXT_PAGE_INFO("gui.poll.nextPage.info"),
-    GUI_POLL_NEXT_PAGE_NAME("gui.poll.nextPage.name"),
-    GUI_POLL_PREVIOUS_PAGE_INFO("gui.poll.previousPage.info"),
-    GUI_POLL_PREVIOUS_PAGE_NAME("gui.poll.previousPage.name"),
-    GUI_POLL_TITLE("gui.poll.title"),
-    GUI_POLL_TITLE_CLOSED("gui.poll.titleClosed"),
-    GUI_POLL_REGION_TYPE_DISPLAY("gui.poll.regionTypeDisplay"),
-    GUI_POLL_VOTES_DISPLAY("gui.poll.votesDisplay"),
 
     PLACEHOLDER_ALLIANCE_DISPLAY("placeholder.allianceDisplay"),
     PLACEHOLDER_FACTION_DISPLAY("placeholder.factionDisplay"),

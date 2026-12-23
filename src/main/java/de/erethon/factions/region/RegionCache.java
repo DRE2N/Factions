@@ -67,6 +67,7 @@ public class RegionCache extends FEntityCache<Region> {
         region.setType(type);
         region.addChunk(chunk);
         cache.put(id, region);
+        region.saveData();
         return region;
     }
 

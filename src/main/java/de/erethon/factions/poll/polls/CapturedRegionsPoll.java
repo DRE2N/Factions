@@ -1,50 +1,48 @@
 package de.erethon.factions.poll.polls;
 
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.poll.AlliancePoll;
-import de.erethon.factions.poll.Poll;
 import de.erethon.factions.poll.PollScope;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.util.FLogger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.NumberConversions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.TreeSet;
-import java.util.function.Function;
 
 /**
  * @author Fyreum
  */
 public class CapturedRegionsPoll extends AlliancePoll<Region> {
 
-    public static final Function<Region, ItemStack> REGION_CONVERTER = region -> {
-        ItemStack itemStack = new ItemStack(region.getType().getIcon());
-        ItemMeta meta = itemStack.getItemMeta();
-        meta.displayName(Component.text().color(region.getType().getColor()).append(region.name()).build());
-        meta.lore(List.of(FMessage.GUI_POLL_REGION_TYPE_DISPLAY.itemMessage(region.getType().getName())));
-        itemStack.setItemMeta(meta);
-        return itemStack;
-    };
-
     public CapturedRegionsPoll(@NotNull Alliance alliance) {
-        super(FMessage.GENERAL_WAR_ZONES.getMessage(), alliance, PollScope.ADMIN, alliance.getTemporaryRegions(), REGION_CONVERTER);
+        super(FMessage.GENERAL_WAR_ZONES.getMessage(), alliance, PollScope.ADMIN, alliance.getTemporaryRegions());
     }
 
     public CapturedRegionsPoll(@NotNull ConfigurationSection config) throws IllegalArgumentException {
-        super(config, REGION_CONVERTER);
+        super(config);
     }
 
     @Override
     public int getVotingWeight(@NotNull FPlayer fPlayer) {
         return fPlayer.getFaction().getMembers().size();
+    }
+
+    @Override
+    protected @NotNull Component displayName(@NotNull Region subject, @NotNull Player player) {
+        return subject.name();
+    }
+
+    @Override
+    protected @NotNull Component description(@NotNull Region subject, @NotNull Player player) {
+        return Component.text(subject.getType().getName(), subject.getType().getColor());
     }
 
     @Override
@@ -58,13 +56,14 @@ public class CapturedRegionsPoll extends AlliancePoll<Region> {
     }
 
     @Override
-    protected void onResult(@NotNull TreeSet<PollEntry> results) {
-        int i = 0;
+    protected void onResult(@NotNull List<PollEntry> results) {
+        // Polls close on an async timer; giving up a region changes the world and saves.
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> onResult(results));
+            return;
+        }
         int max = plugin.getFConfig().getWarMaximumOccupiedRegions();
-        for (Poll<Region>.PollEntry entry : results) {
-            if (i++ < max) {
-                continue;
-            }
+        for (PollEntry entry : results.subList(Math.min(max, results.size()), results.size())) {
             FLogger.WAR.log("Alliance '" + alliance.getId() + "' loses occupied region '" + entry.getSubject().getId() + "' due to poll results.");
             alliance.removeTemporaryRegion(entry.getSubject());
         }

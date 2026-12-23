@@ -11,6 +11,7 @@ import de.erethon.factions.economy.report.ProductionChainReport;
 import de.erethon.factions.economy.report.ResourceFlowReport;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
+import de.erethon.factions.player.FPlayer;
 import de.erethon.rhea.Rhea;
 import de.erethon.rhea.RheaTemplate;
 import net.kyori.adventure.text.Component;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** Player-facing economy pages. All numbers are read again when a page opens. */
@@ -37,6 +39,8 @@ public final class FactionEconomyUi {
     static final TextColor SEA = TextColor.color(0x86C4C4);
 
     private final Rhea rhea;
+    /** Pages about one thing. The others are tabs of the ledger and share one step on the way back. */
+    private static final Set<String> SUB_PAGES = Set.of("building-detail", "site", "settings");
     private final Map<String, RheaTemplate> templates = new HashMap<>();
     private final FactionBuildingUi buildings;
     private final FactionWarUi war;
@@ -120,7 +124,28 @@ public final class FactionEconomyUi {
         page.action("go:buildings", click -> buildings.showCatalog(click, faction, 0, null));
         page.action("go:war", click -> war.showLogistics(click, faction, 0, 0));
         page.action("refresh", refresh);
+        page.route(SUB_PAGES.contains(id) ? id : "ledger", refresh);
         return page;
+    }
+
+    /** Opens the ledger the way the player may see it: leaders get the full one, members the short view. */
+    public void open(Player player, Faction faction) {
+        if (!mayRead(player, faction)) return;
+        FPlayer fPlayer = Factions.get().getFPlayerCache().getByPlayer(player);
+        if (Factions.get().getEconomyRules().memberView() && !faction.isPrivileged(fPlayer)) MemberEconomyDialog.show(player, faction);
+        else showOverview(player, faction);
+    }
+
+    /** Opens the ledger at a group of citizens. */
+    public void openPopulation(Player player, Faction faction, PopulationLevel level) {
+        if (mayRead(player, faction)) showPopulation(player, faction, level == null ? PopulationLevel.PEASANT : level, 0);
+    }
+
+    private boolean mayRead(Player player, Faction faction) {
+        FPlayer fPlayer = Factions.get().getFPlayerCache().getByPlayer(player);
+        if (fPlayer != null && (fPlayer.isBypass() || faction.isMember(fPlayer))) return true;
+        player.sendMessage(tr(player, "members_only", Component.text(faction.getName())));
+        return false;
     }
 
     public void showOverview(Player player, Faction faction) {
@@ -225,10 +250,10 @@ public final class FactionEconomyUi {
         if (report != null && (!report.levelUpBlockers().isEmpty() || !report.levelDownRisks().isEmpty())) {
             Component reasons = Component.empty();
             for (String reason : report.levelUpBlockers())
-                reasons = reasons.append(local(player, Component.translatable("factions.reason." + reason.replace(':', '.'))))
+                reasons = reasons.append(local(player, Component.translatable("factions.economy.reason." + reason.replace(':', '.'))))
                         .append(Component.newline());
             for (String reason : report.levelDownRisks())
-                reasons = reasons.append(local(player, Component.translatable("factions.reason." + reason.replace(':', '.'))))
+                reasons = reasons.append(local(player, Component.translatable("factions.economy.reason." + reason.replace(':', '.'))))
                         .append(Component.newline());
             page.hover("needs:next", reasons);
         }

@@ -23,8 +23,8 @@ public final class BuildingSettingsDialog {
                         clicker -> showOptions(clicker, site, setting.id())));
             }
         }
-        actions.add(back(site));
-        FDialogFactory.showMultiAction(player, Component.translatable("factions.building.settings.title"), body, actions);
+        FDialogFactory.showMultiAction(player, Component.translatable("factions.building.settings.title"), body, actions,
+                clicked -> show(clicked, site));
     }
 
     private static void showOptions(Player player, BuildSite site, String settingId) {
@@ -57,12 +57,6 @@ public final class BuildingSettingsDialog {
                 show(clicker, site);
             }));
         }
-        actions.add(back(site));
         FDialogFactory.showMultiAction(player, setting.displayName(), body, actions);
-    }
-
-    private static FDialogFactory.Button back(BuildSite site) {
-        return FDialogFactory.button(Component.translatable("factions.gui.back"), null,
-                clicker -> BuildingDialogs.showBuildSiteDetails(clicker, site));
     }
 }

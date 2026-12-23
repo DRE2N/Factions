@@ -50,7 +50,6 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.HandlerList;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BannerMeta;
 import org.jetbrains.annotations.NotNull;
@@ -1025,7 +1024,6 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             poll.closePoll();
         }
         saveData();
-        HandlerList.unregisterAll(poll);
     }
 
     @Override

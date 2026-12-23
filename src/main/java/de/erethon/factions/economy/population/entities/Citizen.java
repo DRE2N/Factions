@@ -2,7 +2,7 @@ package de.erethon.factions.economy.population.entities;
 
 import com.google.common.base.Predicates;
 import de.erethon.factions.Factions;
-import de.erethon.factions.economy.gui.PopulationGUI;
+import de.erethon.factions.economy.gui.FactionEconomyUi;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.util.FLogger;
@@ -98,8 +98,9 @@ public class Citizen extends Villager {
 
     @Override
     public @NotNull InteractionResult mobInteract(Player player, @NotNull InteractionHand hand) {
-        PopulationGUI gui = new PopulationGUI((org.bukkit.entity.Player) player.getBukkitEntity(), faction);
-        gui.open();
+        if (faction != null) {
+            FactionEconomyUi.get().openPopulation((org.bukkit.entity.Player) player.getBukkitEntity(), faction, populationLevel);
+        }
         return InteractionResult.SUCCESS;
     }
 

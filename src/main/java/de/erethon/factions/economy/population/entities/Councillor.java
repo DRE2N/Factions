@@ -2,7 +2,7 @@ package de.erethon.factions.economy.population.entities;
 
 import com.google.common.base.Predicates;
 import de.erethon.factions.Factions;
-import de.erethon.factions.economy.gui.EconomyGUI;
+import de.erethon.factions.economy.gui.FactionEconomyUi;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.util.FLogger;
 import net.minecraft.network.chat.Component;
@@ -52,8 +52,9 @@ public class Councillor extends Villager {
 
     @Override
     public @NotNull InteractionResult mobInteract(Player player, @NotNull InteractionHand hand) {
-        EconomyGUI gui = new EconomyGUI((org.bukkit.entity.Player) player.getBukkitEntity(), faction);
-        gui.open();
+        if (faction != null) {
+            FactionEconomyUi.get().open((org.bukkit.entity.Player) player.getBukkitEntity(), faction);
+        }
         return InteractionResult.CONSUME;
     }
 

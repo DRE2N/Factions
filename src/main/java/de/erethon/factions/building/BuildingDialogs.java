@@ -117,7 +117,8 @@ public final class BuildingDialogs {
                 Component.translatable("factions.building.dialog.site.title",
                         Component.translatable("factions.building.buildings." + site.getBuilding().getId() + ".name")),
                 body,
-                actions);
+                actions,
+                clicked -> showBuildSiteDetails(clicked, site));
     }
 
     private static void appendUpgradeStatus(@NotNull Player player, @NotNull List<Component> body, @NotNull BuildSite site) {

@@ -46,6 +46,13 @@ public final class FDialogFactory {
                 buttons.stream().map(button -> choice(player, button)).toList());
     }
 
+    /** Like the other one, for a window that changes while the player looks at others. {@code reopen} shows it again with current data. */
+    public static void showMultiAction(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
+                                       @NotNull List<Button> buttons, @NotNull Consumer<Player> reopen) {
+        prompt().show(player, labels(player), text(player, title), text(player, body),
+                buttons.stream().map(button -> choice(player, button)).toList(), reopen);
+    }
+
     public static void showConfirmation(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
                                         @NotNull Button yes, @NotNull Button no) {
         prompt().confirm(player, labels(player), text(player, title), text(player, body), choice(player, yes), choice(player, no));

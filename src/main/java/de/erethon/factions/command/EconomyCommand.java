@@ -34,10 +34,8 @@ public class EconomyCommand extends FCommand {
             de.erethon.factions.economy.gui.CharterDialog.show(player, faction);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("full")) {
             FactionEconomyUi.get().showOverview(player, faction);
-        } else if (plugin.getEconomyRules().memberView() && !faction.isPrivileged(fPlayer)) {
-            de.erethon.factions.economy.gui.MemberEconomyDialog.show(player, faction);
         } else {
-            FactionEconomyUi.get().showOverview(player, faction);
+            FactionEconomyUi.get().open(player, faction);
         }
     }
 }

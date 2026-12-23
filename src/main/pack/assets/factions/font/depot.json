@@ -1,0 +1,88 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\uf901": -1,
+        "\ufa01": 1,
+        "\uf902": -2,
+        "\ufa02": 2,
+        "\uf904": -4,
+        "\ufa04": 4,
+        "\uf908": -8,
+        "\ufa08": 8,
+        "\uf910": -16,
+        "\ufa10": 16,
+        "\uf920": -32,
+        "\ufa20": 32,
+        "\uf940": -64,
+        "\ufa40": 64,
+        "\uf980": -128,
+        "\ufa80": 128
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_0.png",
+      "height": 37,
+      "ascent": 13,
+      "chars": [
+        "\ue000\ue001\ue002\ue003"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_1.png",
+      "height": 37,
+      "ascent": -24,
+      "chars": [
+        "\ue004\ue005\ue006\ue007"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_2.png",
+      "height": 37,
+      "ascent": -61,
+      "chars": [
+        "\ue008\ue009\ue00a\ue00b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_3.png",
+      "height": 37,
+      "ascent": -98,
+      "chars": [
+        "\ue00c\ue00d\ue00e\ue00f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_4.png",
+      "height": 37,
+      "ascent": -135,
+      "chars": [
+        "\ue010\ue011\ue012\ue013"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_5.png",
+      "height": 37,
+      "ascent": -172,
+      "chars": [
+        "\ue014\ue015\ue016\ue017"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/depot_selected.png",
+      "height": 22,
+      "ascent": -2,
+      "chars": [
+        "\ue100"
+      ]
+    }
+  ]
+}

@@ -318,12 +318,6 @@ building:
       allowed: "<green>Gültiger Standort.</green> <gray>Linksklick zum Platzieren, Rechtsklick zum Abbrechen."
       blocked: "<red>Blockierter Standort.</red> <gray>Verschiebe die Vorschau, bis der Rahmen grün wird."
     requirements: "<red>Folgende Anforderungen sind nicht erfüllt:"
-  catalog:
-    population: "<gray>Bevölkerung: <gold><arg:0>"
-    cost: "<gray>Kosten: <gold><arg:0>"
-    previous_page: "<gold>Vorherige Seite"
-    next_page: "<gold>Nächste Seite"
-    page: "<gray>Seite <gold><arg:0></gold><dark_gray>/</dark_gray><gold><arg:1>"
   dialog:
     title: "<gold><arg:0>"
     requirements:
@@ -394,9 +388,7 @@ building:
     unique_building: "Dieses Gebäude existiert bereits"
     not_in_faction: "Du bist in keiner Fraktion"
     not_in_region: "Du bist in keiner Region deiner Fraktion"
-  selection: "Gebäudeauswahl"
   storage:
-    title: "<gold>Gebäudelager"
     input_empty: "<gray>Wartet auf Eingangswaren."
     output_full: "<red>Das Ausgangslager ist voll."
     resource_input_missing: "<red>Eingangsressourcen fehlen. Produktion pausiert."
@@ -761,50 +753,22 @@ general:
     faction: "<dark_gray><i>Klicke, um Informationen zur Fraktion anzuzeigen."
     player: "<dark_gray><i>Klicke, um Informationen zum Spieler anzuzeigen."
     region: "<dark_gray><i>Klicke, um Informationen zur Region anzuzeigen."
-gui:
-  economy:
-    title: "<dark_green><bold>Wirtschaft"
-    population:
-      title: "<!i><dark_green>Bevölkerung"
-      description: "<!i><gray>Bevölkerung deiner Fraktion ansehen."
-      total: "<!i><gray>Gesamtbevölkerung: <gold><arg:0>"
-      unrest: "<!i><gray>Unruhe: <gold><arg:0>"
-    resources:
-      title: "<!i><b><yellow>Ressourcen"
-      description: "<!i><gray>Ressourcen deiner Fraktion ansehen."
-      full: "<!i><gray>Volle Lager: <gold><arg:0>"
-    unlocks:
-      title: "<!i><gold>Freischaltungen"
-      description: "<!i><gray>Zeigt, welche Bevölkerung Gebäude freischaltet."
-    warnings:
-      title: "<!i><yellow>Warnungen"
-      none: "<!i><green>Keine wichtigen Wirtschaftswarnungen."
-      storage_full: "<!i><red><arg:0> Ressourcenlager sind voll."
-    resource:
-      title: "<!i><b><yellow>Ressourcen"
-      category:
-        description: "<!i><gray>Klicken, um Ressourcen dieser Kategorie zu sehen."
-      amount: "<!i><gray>Menge: <gold><arg:0> <dark_gray>/ <gold><arg:1>"
-      production: "<!i><gray>Produktion: <green>+<arg:0>"
-      totalConsumption: "<!i><gray>Gesamtverbrauch: <red>-<arg:0>"
-  population:
-    title: "<dark_green>Bevölkerung"
-    count: "<!i><gray>Bevölkerung: <gold><arg:0>"
-    happiness: "<!i><gray>Zufriedenheit: <gold><arg:0>"
-    housing: "<!i><gray>Wohnraum: <gold><arg:0>"
-  back: "<!i><gray>Zurück"
-  poll:
-    nextPage:
-      name: "<gold>Nächste Seite"
-      info: "<gray>Zur nächsten Seite gehen."
-    previousPage:
-      name: "<gold>Vorherige Seite"
-      info: "<gray>Zur vorherigen Seite gehen."
-    title: "<green>Abstimmung<dark_gray>:</dark_gray></green> <arg:0>"
-    titleClosed: "<st><green>Abstimmung<dark_gray>:</dark_gray></green> <arg:0>"
-    regionTypeDisplay: "<gold>Regionstyp<dark_gray>:</dark_gray></gold><gray> <arg:0>"
-    votesDisplay: "<gray><gold><arg:0></gold> Stimmen"
 economy:
+  reason:
+    housing: "Nicht genug Wohnraum für die nächste Stufe."
+    prerequisites: "Benötigte Gebäude oder Mindestlager fehlen."
+    sustain_resources: "Die Mindestmenge ist vorhanden, reicht aber nicht für zusätzliche Bevölkerung."
+    low_happiness: "Die Zufriedenheit liegt unter der Abstiegsgrenze."
+    resource:
+      grain: "Nicht genug Getreide."
+      fish: "Nicht genug Fisch."
+      vegetables: "Nicht genug Gemüse."
+      coal: "Nicht genug Kohle."
+      meat: "Nicht genug Fleisch."
+      bread: "Nicht genug Brot."
+      beer: "Nicht genug Bier."
+      wine: "Nicht genug Wein."
+      candles: "Nicht genug Kerzen."
   resource:
     grain: "Getreide"
     basic_food: "Grundnahrung"
@@ -847,48 +811,6 @@ economy:
     siege_equipment: "Belagerungsgerät"
     weapons: "Waffen"
     armor: "Rüstungen"
-  dialog:
-    resource:
-      title: "<gold><arg:0>"
-      storage: "<gray>Gelagert: <gold><arg:0></gold><dark_gray>/</dark_gray><gold><arg:1>"
-      production: "<gray>Letzter Zyklus produziert: <green>+<arg:0>"
-      lost: "<red>Durch volles Lager verloren: <arg:0>"
-      consumption: "<gray>Letzter Zyklus verbraucht: <red>-<arg:0>"
-      net: "<gray>Netto letzter Zyklus: <gold><arg:0>"
-      producers: "Produzenten in Produktionsketten"
-      consumers: "Verbraucher"
-    population:
-      title: "<gold><arg:0>"
-      target_happiness: "<gray>Ziel-Zufriedenheit: <gold><arg:0>"
-      tax: "<gray>Steuern letzter Zyklus: <gold><arg:0>"
-      promoted: "<gray>Aufgestiegen letzter Zyklus: <green><arg:0>"
-      demoted: "<gray>Abgestiegen letzter Zyklus: <red><arg:0>"
-      demands: "Bedarf"
-      level_up_blockers: "Aufstiegsblocker"
-      level_down_risks: "Abstiegsrisiken"
-      next_level_requirements: "Fehlt für <arg:0>"
-      next_level_requirements_satisfied: "<green>Alle Nicht-Wohnraum-Anforderungen für die nächste Stufe sind aktuell erfüllt."
-      unlocks: "Freischaltungen"
-    unlock:
-      title: "<gold>Gebäude-Freischaltungen"
-      built: "<green>gebaut"
-      available: "<green>verfügbar"
-      locked: "<red>gesperrt"
-  reason:
-    housing: "Nicht genug Wohnraum für die nächste Stufe."
-    prerequisites: "Benötigte Gebäude oder Mindestlager fehlen."
-    sustain_resources: "Die Mindestmenge ist vorhanden, reicht aber nicht für zusätzliche Bevölkerung."
-    low_happiness: "Die Zufriedenheit liegt unter der Abstiegsgrenze."
-    resource:
-      grain: "Nicht genug Getreide."
-      fish: "Nicht genug Fisch."
-      vegetables: "Nicht genug Gemüse."
-      coal: "Nicht genug Kohle."
-      meat: "Nicht genug Fleisch."
-      bread: "Nicht genug Brot."
-      beer: "Nicht genug Bier."
-      wine: "Nicht genug Wein."
-      candles: "Nicht genug Kerzen."
   gossip:
     veryUnhappy: "<gray>Es ist wirklich furchtbar hier. Ich brauche dringend <arg:0>."
     unhappy: "<gray>Die Lebensbedingungen könnten besser sein. Mir fehlt <arg:0>."
@@ -903,9 +825,6 @@ economy:
       citizen: "Bürger"
       patrician: "Patrizier"
       noblemen: "Adliger"
-    resources:
-      satisfied: "<green>Zufrieden: <arg:0></green>"
-      dissatisfied: "<red>Unzufrieden: <arg:0></red>"
   councillor:
     name: "Ratsherr"
   faction:
@@ -1180,6 +1099,7 @@ war:
     potentialHeading: "<gold>Potenzielle Punktzahl<dark_gray>:</dark_gray></gold>"
   commandDisabled: "<red>Dieser Befehl ist in Kriegsgebieten deaktiviert."
 rhea:
+  members_only: "<red>Nur Mitglieder von <arg:0> dürfen die Bücher der Stadt lesen."
   native_title: "Fraktionsbuch"
   close: "Schließen"
   header: "Fraktionsbuch"
@@ -1379,6 +1299,14 @@ depot:
   noFreeStacks: "<red>Du hast heute alle freien Stapel dieser Palette genutzt."
   cannotPay: "<red>Du kannst <arg:0> Herone nicht bezahlen."
   paid: "<gray>Du hast <gold><arg:0> Herone</gold> in die Stadtkasse gezahlt."
+  more: "Weitere Paletten"
+  previous: "Vorherige Seite"
+  next: "Nächste Seite"
+poll:
+  title: "Abstimmung: <arg:0>"
+  vote: "Wähle eine Möglichkeit. Deine Stimme ist hervorgehoben, und du kannst sie bis zum Ende der Abstimmung ändern."
+  watch: "Du kannst diese Abstimmung verfolgen, aber nicht mitstimmen."
+  closed: "Diese Abstimmung ist beendet."
 meta:
   title: "Weltbosse"
   none: "<gray>Es sind keine Weltbosse geplant."

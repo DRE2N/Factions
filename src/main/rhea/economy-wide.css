@@ -10,9 +10,12 @@ html, body { margin: 0; background: transparent; }
   cursor: pointer; background: center / 100% 100% no-repeat; }
 
 header > * { position: absolute; }
-header img { left: 14px; top: 10px; width: 28px; height: 28px; }
-.header-title { left: 50px; top: 4px; width: 220px; height: 23px; font-size: 21px; line-height: 23px; font-weight: 700; color: #fff; }
-.faction-name { left: 50px; top: 27px; width: 190px; height: 18px; font-size: 15px; line-height: 18px; color: #c3c9c8; }
+/* Leads back, or closes the page if it was opened directly. */
+.back { left: 13px; top: 10px; width: 28px; height: 28px; cursor: pointer;
+  background: url('assets/paint-back.png') center / 26px 20px no-repeat; }
+header img { left: 45px; top: 10px; width: 28px; height: 28px; }
+.header-title { left: 81px; top: 4px; width: 220px; height: 23px; font-size: 21px; line-height: 23px; font-weight: 700; color: #fff; }
+.faction-name { left: 81px; top: 27px; width: 190px; height: 18px; font-size: 15px; line-height: 18px; color: #c3c9c8; }
 aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; display: flex; gap: 5px; }
 .nav { position: relative; width: 131px; height: 31px; background-image: url('assets/paint-tab.png'); }
 .nav.selected { background-image: url('assets/paint-tab-on.png'); }

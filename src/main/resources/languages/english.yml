@@ -329,13 +329,6 @@ building:
       ticketHint: "<gray><i>A ticket has been created. The building will be validated by a staff member soon."
     destroyed: "<red>A <gold><arg:0> <red>in <gold><arg:1> <red>was destroyed!"
     problem: "<red>Issue:"
-  selection: "Building Selection"
-  catalog:
-    population: "<gray>Population: <gold><arg:0>"
-    cost: "<gray>Cost: <gold><arg:0>"
-    previous_page: "<gold>Previous Page"
-    next_page: "<gold>Next Page"
-    page: "<gray>Page <gold><arg:0></gold><dark_gray>/</dark_gray><gold><arg:1>"
   dialog:
     title: "<gold><arg:0>"
     requirements:
@@ -407,7 +400,6 @@ building:
     not_in_faction: "You are not in a faction"
     not_in_region: "You are not in a region owned by your faction"
   storage:
-    title: "<gold>Building Storage"
     input_empty: "<gray>Waiting for input items."
     output_full: "<red>Output storage is full."
     resource_input_missing: "<red>Missing input resources. Production paused."
@@ -629,33 +621,6 @@ dialog:
     success: "<green>Saved name changes."
     empty: "<red>A faction needs a name."
 economy:
-  dialog:
-    resource:
-      title: "<gold><arg:0>"
-      storage: "<gray>Stored: <gold><arg:0></gold><dark_gray>/</dark_gray><gold><arg:1>"
-      production: "<gray>Produced last cycle: <green>+<arg:0>"
-      lost: "<red>Lost to full storage: <arg:0>"
-      consumption: "<gray>Consumed last cycle: <red>-<arg:0>"
-      net: "<gray>Net last cycle: <gold><arg:0>"
-      producers: "Production chain producers"
-      consumers: "Consumers"
-    population:
-      title: "<gold><arg:0>"
-      target_happiness: "<gray>Target happiness: <gold><arg:0>"
-      tax: "<gray>Taxes last cycle: <gold><arg:0>"
-      promoted: "<gray>Promoted last cycle: <green><arg:0>"
-      demoted: "<gray>Demoted last cycle: <red><arg:0>"
-      demands: "Demands"
-      level_up_blockers: "Level-up blockers"
-      level_down_risks: "Level-down risks"
-      next_level_requirements: "Missing for <arg:0>"
-      next_level_requirements_satisfied: "<green>All non-housing requirements for the next level are currently fulfilled."
-      unlocks: "Unlocks"
-    unlock:
-      title: "<gold>Building Unlocks"
-      built: "<green>built"
-      available: "<green>available"
-      locked: "<red>locked"
   reason:
     housing: "Not enough housing for the next level."
     prerequisites: "Missing required buildings or minimum stock."
@@ -694,9 +659,6 @@ economy:
       citizen: "Citizen"
       patrician: "Patrician"
       noblemen: "Noble"
-    resources:
-      dissatisfied: "<red>Dissatisfied: <arg:0></red>"
-      satisfied: "<green>Satisfied: <arg:0></green>"
   resource:
     grain: "Grain"
     basic_food: "Basic food"
@@ -880,49 +842,6 @@ general:
   warZones: "War Zones"
   wilderness: "Wilderness"
   yes: "<green>yes"
-gui:
-  economy:
-    title: "<dark_green><bold>Economy"
-    population:
-      title: "<!i><dark_green>Population"
-      description: "<!i><gray>View and manage your faction's population."
-      total: "<!i><gray>Total population: <gold><arg:0>"
-      unrest: "<!i><gray>Unrest: <gold><arg:0>"
-    resources:
-      title: "<!i><b><yellow>Resources"
-      description: "<!i><gray>View and manage your faction's resources."
-      full: "<!i><gray>Full storages: <gold><arg:0>"
-    unlocks:
-      title: "<!i><gold>Unlocks"
-      description: "<!i><gray>View which population levels unlock buildings."
-    warnings:
-      title: "<!i><yellow>Warnings"
-      none: "<!i><green>No major economy warnings."
-      storage_full: "<!i><red><arg:0> resource storages are full."
-    resource:
-      title: "<!i><b><yellow>Resources"
-      category:
-        description: "<!i><gray>Click to view resources in this category."
-      amount: "<!i><gray>Amount: <gold><arg:0> <dark_gray>/ <gold><arg:1>"
-      production: "<!i><gray>Production: <green>+<arg:0>"
-      totalConsumption: "<!i><gray>Total Consumption: <red>-<arg:0>"
-  poll:
-    nextPage:
-      name: "<gold>Next Page</gold>"
-      info: "<gray>Go to the next page.</gray>"
-    previousPage:
-      name: "<gold>Previous Page</gold>"
-      info: "<gray>Go to the previous page.</gray>"
-    title: "<green>Poll<dark_gray>:</dark_gray></green> <arg:0>"
-    titleClosed: "<st><green>Poll<dark_gray>:</dark_gray></green> <arg:0>"
-    regionTypeDisplay: "<gold>Region Type<dark_gray>:</dark_gray></gold><gray> <arg:0></gray>"
-    votesDisplay: "<gray><gold><arg:0></gold> votes</gray>"
-  population:
-    title: "<dark_green>Population"
-    count: "<!i><gray>Population: <gold><arg:0>"
-    happiness: "<!i><gray>Happiness: <gold><arg:0>"
-    housing: "<!i><gray>Housing: <gold><arg:0>"
-  back: "<!i><gray>Back"
 placeholder:
   allianceDisplay: "<gold>Alliance</gold><dark_gray>:</dark_gray> <gray><arg:0></gray>"
   factionDisplay: "<gold>Faction</gold><dark_gray>:</dark_gray> <gray><arg:0></gray>"
@@ -1180,6 +1099,7 @@ war:
     potentialHeading: "<gold>Potential Score<dark_gray>:</dark_gray></gold>"
   commandDisabled: "<red>This command is disabled in war zones."
 rhea:
+  members_only: "<red>Only members of <arg:0> may read the town's books."
   native_title: "Faction Ledger"
   close: "Close"
   header: "Faction Ledger"
@@ -1379,6 +1299,14 @@ depot:
   noFreeStacks: "<red>You have used all free stacks of this palette today."
   cannotPay: "<red>You cannot pay <arg:0> herone."
   paid: "<gray>You paid <gold><arg:0> herone</gold> into the town treasury."
+  more: "More palettes"
+  previous: "Previous page"
+  next: "Next page"
+poll:
+  title: "Vote: <arg:0>"
+  vote: "Choose one. Your vote is highlighted, and you can change it until the poll closes."
+  watch: "You can follow this poll, but not vote in it."
+  closed: "This poll is closed."
 meta:
   title: "World Bosses"
   none: "<gray>No world bosses are scheduled."
