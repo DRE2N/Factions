@@ -74,6 +74,7 @@ public class FEconomy {
     private static final double MAX_HAPPINESS_PENALTY_FROM_UNREST = 0.25; // Max happiness reduction (e.g., -0.25 happiness)
     private static final double UNREST_PENALTY_EFFECTIVENESS_THRESHOLD = 1.0;
     private static final double MAX_UNREST_LEVEL = 30.0;
+    private static final double CALM_BELOW = 0.05; // Shown as 0.0 to players, so it has to count as none
     public static final double REVOLT_THRESHOLD = 25.0; // Unrest level at which a revolt is triggered
     public final static double UNREST_SPAWN_MULTIPLIER = 1.2; // How many revolutionaries spawn per unrest point
     private static final int REVOLT_HOTSPOT_RADIUS = 1;
@@ -719,8 +720,7 @@ public class FEconomy {
 
             decayRate *= faction.getAttributeValue("unrest_decay_modifier", 1.0);
 
-            double amountToDecay = currentUnrest * decayRate;
-            double newUnrest = sanitizeUnrest(currentUnrest - amountToDecay);
+            double newUnrest = sanitizeUnrest(decayUnrest(currentUnrest, decayRate));
 
             if (newUnrest < currentUnrest) {
                 faction.setUnrestLevel(newUnrest);
@@ -735,6 +735,12 @@ public class FEconomy {
             FLogger.ECONOMY.log(String.format("[%s] Unrest did not decay. Average happiness (%.2f) is below threshold (%.2f).",
                     faction.getName(), averageHappiness, HAPPINESS_THRESHOLD_FOR_UNREST_DECAY));
         }
+    }
+
+    /** Shrinks unrest by a share of itself. Without the cutoff it would never reach zero, and any unrest blocks building. */
+    static double decayUnrest(double unrest, double rate) {
+        double left = unrest - unrest * rate;
+        return left < CALM_BELOW ? 0 : left;
     }
 
     private double sanitizeUnrest(double unrest) {

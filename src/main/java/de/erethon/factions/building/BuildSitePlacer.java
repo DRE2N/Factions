@@ -20,7 +20,15 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 public class BuildSitePlacer implements Listener {
+
+    /** How far away a block can be aimed at, for the preview and for placing. */
+    private static final int RANGE = 16;
+    private static final Map<UUID, BuildSitePlacer> ACTIVE = new HashMap<>();
 
     private final Building building;
     private final FPlayer player;
@@ -36,9 +44,16 @@ public class BuildSitePlacer implements Listener {
             player.sendMessage(FMessage.ERROR_REGION_NOT_FOUND.message());
             return;
         }
+        BuildSitePlacer previous = ACTIVE.put(player.getUniqueId(), this);
+        if (previous != null) HandlerList.unregisterAll(previous); // Or one click would place and pay for both
         Bukkit.getPluginManager().registerEvents(this, Factions.get());
         player.getPlayer().showTitle(Title.title(Component.empty(), Component.translatable("factions.building.place.title")));
         player.getPlayer().sendActionBar(Component.translatable("factions.building.place.actionbar.hint"));
+    }
+
+    private void stop() {
+        HandlerList.unregisterAll(this);
+        ACTIVE.remove(player.getUniqueId(), this);
     }
 
     @EventHandler
@@ -46,7 +61,7 @@ public class BuildSitePlacer implements Listener {
         if (!event.getPlayer().equals(player.getPlayer())) {
             return;
         }
-        Block targetBlock = event.getPlayer().getTargetBlockExact(16);
+        Block targetBlock = event.getPlayer().getTargetBlockExact(RANGE);
         if (targetBlock == null) return;
         boolean isAllowed = building.checkRequirements(player.getPlayer(), faction, targetBlock.getLocation()).isEmpty();
         building.displayFrame(player.getPlayer(), targetBlock.getLocation(), isAllowed);
@@ -60,17 +75,19 @@ public class BuildSitePlacer implements Listener {
         if (!event.getPlayer().equals(player.getPlayer())) {
             return;
         }
-        if (event.getClickedBlock() == null) {
+        if (event.getHand() == EquipmentSlot.OFF_HAND) {
             return;
         }
-        if (event.getHand() == EquipmentSlot.OFF_HAND) {
+        // The preview reaches further than the player's arm, so a click there arrives as a click into the air
+        Block target = event.getClickedBlock() != null ? event.getClickedBlock() : event.getPlayer().getTargetBlockExact(RANGE);
+        if (target == null) {
             return;
         }
         event.setCancelled(true);
         if (event.getAction().isLeftClick()) { // Confirmed placement
-            if (!building.checkRequirements(player.getPlayer(), faction, event.getClickedBlock().getLocation()).isEmpty()) {
+            if (!building.checkRequirements(player.getPlayer(), faction, target.getLocation()).isEmpty()) {
                 player.sendMessage(Component.translatable("factions.building.place.requirements"));
-                for (RequirementFail fail : building.checkRequirements(player.getPlayer(), faction, event.getClickedBlock().getLocation())) {
+                for (RequirementFail fail : building.checkRequirements(player.getPlayer(), faction, target.getLocation())) {
                     player.sendMessage(Component.translatable(fail.getTranslationKey()));
                 }
                 return;
@@ -81,12 +98,12 @@ public class BuildSitePlacer implements Listener {
                 player.sendMessage(Component.translatable("factions.building.place.cancelled"));
                 return;
             }
-            building.build(event.getPlayer(), faction, claimableRegion, event.getClickedBlock().getLocation());
-            HandlerList.unregisterAll(this);
+            building.build(event.getPlayer(), faction, claimableRegion, target.getLocation());
+            stop();
         }
         if (event.getAction().isRightClick()) { // Cancelled placement
             player.sendMessage(Component.translatable("factions.building.place.cancelled"));
-            HandlerList.unregisterAll(this);
+            stop();
         }
     }
 
@@ -94,7 +111,7 @@ public class BuildSitePlacer implements Listener {
     private void onDeath(PlayerDeathEvent event) {
         if (event.getEntity().equals(player.getPlayer())) {
             player.sendMessage(Component.translatable("factions.building.place.cancelled"));
-            HandlerList.unregisterAll(this);
+            stop();
         }
     }
 
@@ -102,14 +119,14 @@ public class BuildSitePlacer implements Listener {
     private void onTeleport(PlayerTeleportEvent event) {
         if (event.getPlayer().equals(player.getPlayer())) {
             player.sendMessage(Component.translatable("factions.building.place.cancelled"));
-            HandlerList.unregisterAll(this);
+            stop();
         }
     }
 
     @EventHandler
     private void onQuit(PlayerQuitEvent event) {
         if (event.getPlayer().equals(player.getPlayer())) {
-            HandlerList.unregisterAll(this);
+            stop();
         }
     }
 }

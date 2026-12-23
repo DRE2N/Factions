@@ -316,7 +316,7 @@ building:
       enemiesInfo: "<red>Detected <gold><arg:0> <red>enemies near <gold><arg:1>"
   place:
     cancelled: "<red>Building placement has been cancelled."
-    title: "<gray>Right click to place the building, left click to cancel."
+    title: "<gray>Left click to place the building, right click to cancel."
     actionbar:
       hint: "<gray>Look at a block. <green>Left click</green> to confirm, <red>right click</red> to cancel."
       allowed: "<green>Valid site.</green> <gray>Left click to place, right click to cancel."

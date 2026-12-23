@@ -87,7 +87,12 @@ public final class FactionBuildingUi {
         if (fails.isEmpty()) page.action("building:place", click -> {
             FPlayer fPlayer = Factions.get().getFPlayerCache().getByPlayer(click);
             Faction currentFaction = fPlayer.getFaction();
-            if (currentFaction != faction || !faction.isPrivileged(fPlayer) || faction.getUnrestLevel() > 0
+            if (currentFaction == faction && faction.isBuildingBlockedByUnrest(fPlayer)) {
+                click.closeDialog();
+                click.sendMessage(Component.translatable("factions.error.unrest"));
+                return;
+            }
+            if (currentFaction != faction || !faction.isPrivileged(fPlayer)
                     || !(fPlayer.getCurrentRegion() instanceof ClaimableRegion region)
                     || !building.checkRequirements(click, faction, click.getLocation()).isEmpty()) {
                 showDetail(click, faction, building, catalogPage, detailPage);

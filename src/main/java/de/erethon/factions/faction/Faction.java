@@ -871,6 +871,11 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         return unrestLevel;
     }
 
+    /** Nobody but staff can start buildings during unrest. */
+    public boolean isBuildingBlockedByUnrest(@NotNull FPlayer fPlayer) {
+        return unrestLevel > 0 && !fPlayer.isBypass();
+    }
+
     public void setUnrestLevel(double unrestLevel) {
         this.unrestLevel = unrestLevel;
         saveData();
