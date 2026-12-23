@@ -273,7 +273,7 @@ public class ObjectiveCommand extends FCommand {
             return getTabList(Arrays.stream(WarObjectiveUpgrade.values()).map(Enum::name).toList(), args[2]);
         }
         if (args.length == 3 && "supply".equalsIgnoreCase(args[1])) {
-            List<String> cargo = new java.util.ArrayList<>(Arrays.stream(Resource.values()).map(Resource::getId).toList());
+            List<String> cargo = new java.util.ArrayList<>(Resource.active().stream().map(Resource::getId).toList());
             cargo.add(0, WarUpgradeConfig.SUPPLIES);
             return getTabList(cargo, args[2]);
         }

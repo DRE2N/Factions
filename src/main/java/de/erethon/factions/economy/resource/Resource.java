@@ -4,6 +4,10 @@ import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
 /**
  * @author Malfrador
  */
@@ -58,6 +62,23 @@ public enum Resource {
     SIEGE_EQUIPMENT,
     WEAPONS,
     ARMOR;
+
+    /**
+     * No longer part of the economy: nothing produces or consumes these. They stay in the enum
+     * because saved storages and older configs still name them, but menus and editors leave them out.
+     */
+    private static final Set<Resource> RETIRED = Set.of(COWS, PIGS, SHEEP, CHICKENS, GOLD, TOOLS, CLOTH, SILK, SPICES,
+            JEWELRY, FURNITURE, BOOKS, PAPER, INK);
+    private static final List<Resource> ACTIVE = Arrays.stream(values()).filter(resource -> !resource.isRetired()).toList();
+
+    /** All resources that players and content authors should see, in display order. */
+    public static @NotNull List<Resource> active() {
+        return ACTIVE;
+    }
+
+    public boolean isRetired() {
+        return RETIRED.contains(this);
+    }
 
     public static @Nullable Resource getById(@NotNull String id) {
         try {

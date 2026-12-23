@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** Catalog and buildsite pages; the building model still owns every mutation. */
 public final class FactionBuildingUi {
@@ -34,7 +35,7 @@ public final class FactionBuildingUi {
     FactionBuildingUi(FactionEconomyUi ui) { this.ui = ui; }
 
     public void showCatalog(Player player, Faction faction, int listPage, Building selected) {
-        List<Building> all = catalog();
+        List<Building> all = catalog(faction);
         int last = Math.max(0, (all.size() - 1) / 5);
         int current = Math.clamp(listPage, 0, last);
         Building building = selected == null && !all.isEmpty() ? all.get(current * 5) : selected;
@@ -44,7 +45,8 @@ public final class FactionBuildingUi {
         for (int i = 0; i < 5 && current * 5 + i < all.size(); i++) {
             Building row = all.get(current * 5 + i);
             Component name = ui.local(player, ui.buildingName(row.getId()));
-            ui.put(page, "row_" + i, row == building ? name.color(FactionEconomyUi.COPPER) : name);
+            ui.put(page, "row_" + i, row == building ? name.color(FactionEconomyUi.COPPER)
+                    : row.isUnlocked(faction) ? name : name.color(NamedTextColor.GRAY));
             page.action("building:" + i, click -> showCatalog(click, faction, current, row));
         }
         ui.pager(player, page, current, last,
@@ -101,7 +103,7 @@ public final class FactionBuildingUi {
             click.closeDialog();
             new BuildSitePlacer(building, fPlayer, region, faction);
         });
-        if (!fails.isEmpty()) page.hover("building:place", reasons(player, fails));
+        if (!fails.isEmpty()) page.hover("building:place", reasons(player, faction, building, fails));
         page.show(player);
     }
 
@@ -196,9 +198,18 @@ public final class FactionBuildingUi {
         page.show(player);
     }
 
-    private List<Building> catalog() {
-        return Factions.get().getBuildingManager().getBuildings().stream().filter(Building::isShownInBuildingMenu)
-                .sorted(Comparator.comparing(Building::getId)).toList();
+    /** All buildings of the menu, the ones the town can build right now first. */
+    private List<Building> catalog(Faction faction) {
+        return menuBuildings().sorted(Comparator.comparing((Building building) -> !building.isUnlocked(faction))
+                .thenComparing(Building::getId)).toList();
+    }
+
+    long countAvailable(Faction faction) {
+        return menuBuildings().filter(building -> building.isUnlocked(faction)).count();
+    }
+
+    private Stream<Building> menuBuildings() {
+        return Factions.get().getBuildingManager().getBuildings().stream().filter(Building::isShownInBuildingMenu);
     }
 
     private void fillProductionChain(Player player, Faction faction, Building building, Rhea.DialogBuilder page) {
@@ -239,7 +250,7 @@ public final class FactionBuildingUi {
         Component label = ui.local(player, first.displayName()).append(Component.text(" " + goods.get(first)
                 + (goods.size() > 1 ? " +" + (goods.size() - 1) : "")));
         ui.put(page, "chain_" + side, label);
-        page.action("detail:" + side, click -> ui.showResources(click, faction, first.ordinal() / 5, first));
+        page.action("detail:" + side, click -> ui.showResources(click, faction, first));
         if (goods.size() > 1) page.hover("detail:" + side, lines(goods.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey()).map(entry -> ui.local(player, entry.getKey().displayName())
                         .append(Component.text(" " + entry.getValue()))).toList(), 0, goods.size()));
@@ -264,22 +275,51 @@ public final class FactionBuildingUi {
     }
 
     private List<Component> requirements(Player player, Faction faction, Building building) {
-        List<Component> lines = new ArrayList<>();
-        for (var cost : building.getUnlockCost().entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
-            Resource resource = cost.getKey();
-            lines.add(ui.local(player, resource.displayName()).append(Component.text(" "
-                    + faction.getStorage().getResource(resource) + "/" + cost.getValue())));
-        }
-        for (var requirement : building.getRequiredPopulation().entrySet())
-            lines.add(ui.local(player, requirement.getKey().displayName()).append(Component.text(" " + requirement.getValue())));
-        Set<RequirementFail> fails = building.checkRequirements(player, faction, player.getLocation());
-        for (RequirementFail fail : fails) lines.add(ui.local(player, Component.translatable(fail.getTranslationKey())));
+        // What is still missing goes first, since only a few lines fit on one page.
+        List<Component> lines = blockers(player, faction, building,
+                building.checkRequirements(player, faction, player.getLocation()));
+        lines.addAll(progressLines(player, faction, building, true));
         if (lines.isEmpty()) lines.add(ui.tr(player, "none"));
         return lines;
     }
 
-    private Component reasons(Player player, Set<RequirementFail> fails) {
-        return lines(fails.stream().map(fail -> ui.local(player, Component.translatable(fail.getTranslationKey()))).toList(), 0, 8);
+    private Component reasons(Player player, Faction faction, Building building, Set<RequirementFail> fails) {
+        return lines(blockers(player, faction, building, fails), 0, 8);
+    }
+
+    private List<Component> blockers(Player player, Faction faction, Building building, Set<RequirementFail> fails) {
+        List<Component> lines = progressLines(player, faction, building, false);
+        for (RequirementFail fail : fails) {
+            // These are spelled out by the progress lines.
+            if (fail == RequirementFail.REQUIRED_BUILDING_MISSING || fail == RequirementFail.REQUIRED_POPULATION
+                    || fail == RequirementFail.NOT_ENOUGH_RESOURCES) continue;
+            lines.add(ui.local(player, Component.translatable(fail.getTranslationKey())).color(NamedTextColor.RED));
+        }
+        return lines;
+    }
+
+    /** Required buildings, population and cost as "name current/needed", either the met or the unmet ones. */
+    private List<Component> progressLines(Player player, Faction faction, Building building, boolean met) {
+        List<Component> lines = new ArrayList<>();
+        building.getRequiredBuildings().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            long finished = faction.getFactionBuildings().stream()
+                    .filter(site -> site.isFinished() && site.getBuilding().getId().equals(entry.getKey())).count();
+            addProgress(lines, ui.tr(player, "needs_building", ui.local(player, ui.buildingName(entry.getKey()))),
+                    finished, entry.getValue(), met);
+        });
+        building.getRequiredPopulation().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry ->
+                addProgress(lines, ui.local(player, entry.getKey().displayName()),
+                        faction.getPopulation(entry.getKey()), entry.getValue(), met));
+        building.getUnlockCost().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry ->
+                addProgress(lines, ui.local(player, entry.getKey().displayName()),
+                        faction.getStorage().getResource(entry.getKey()), entry.getValue(), met));
+        return lines;
+    }
+
+    private void addProgress(List<Component> lines, Component name, long current, int needed, boolean met) {
+        if (current >= needed != met) return;
+        Component line = name.append(Component.text(" " + current + "/" + needed));
+        lines.add(met ? line : line.color(NamedTextColor.RED));
     }
 
     private Component lines(List<Component> values, int offset, int limit) {

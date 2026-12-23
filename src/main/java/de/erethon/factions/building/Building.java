@@ -198,6 +198,22 @@ public class Building {
         }
     }
 
+    /**
+     * Whether the faction meets everything that does not depend on where the building would stand:
+     * required buildings, population, cost and uniqueness.
+     */
+    public boolean isUnlocked(@NotNull Faction faction) {
+        if (isUnique && hasBuildSiteAlready(faction)) {
+            return false;
+        }
+        for (Map.Entry<PopulationLevel, Integer> entry : getRequiredPopulation().entrySet()) {
+            if (faction.getPopulation(entry.getKey()) < entry.getValue()) {
+                return false;
+            }
+        }
+        return hasRequiredBuildings(faction) && canPay(faction);
+    }
+
     public boolean hasRequiredBuildings(@NotNull Faction faction) {
         BuildingManager buildingManager = plugin.getBuildingManager();
         Map<String, Integer> buildings = new HashMap<>();

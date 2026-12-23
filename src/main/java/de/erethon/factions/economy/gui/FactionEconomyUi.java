@@ -127,16 +127,18 @@ public final class FactionEconomyUi {
         EconomyCycleReport report = faction.getEconomy().getLastReport();
         Rhea.DialogBuilder page = page(player, faction, "overview", "overview_title", click -> showOverview(click, faction));
         int people = Arrays.stream(PopulationLevel.values()).mapToInt(faction::getPopulation).sum();
-        long shortages = report.resources().values().stream().filter(flow -> flow.net() < 0).count();
-        long full = report.resources().values().stream().filter(ResourceFlowReport::storageFull).count();
-        long available = report.buildings().values().stream().filter(unlock -> unlock.available() && !unlock.built()).count();
-        Resource warning = Arrays.stream(Resource.values()).filter(resource -> {
+        List<ResourceFlowReport> flows = report.resources().values().stream()
+                .filter(flow -> !flow.resource().isRetired()).toList();
+        long shortages = flows.stream().filter(flow -> flow.net() < 0).count();
+        long full = flows.stream().filter(ResourceFlowReport::storageFull).count();
+        long available = buildings.countAvailable(faction);
+        Resource warning = Resource.active().stream().filter(resource -> {
             ResourceFlowReport flow = report.resources().get(resource);
             return flow != null && (flow.net() < 0 || flow.storageFull());
         }).findFirst().orElse(null);
         card(player, page, "a", "population", Component.text(people), tr(player, "unrest_value", Component.text(number(player, faction.getUnrestLevel()))));
-        card(player, page, "b", "resources", Component.text(shortages), tr(player, "full_storage", Component.text(full)));
-        card(player, page, "d", "buildings", Component.text(available), tr(player, "available_buildings"));
+        card(player, page, "b", "resources", Component.text(shortages), tr(player, "shortages_and_full", Component.text(full)));
+        card(player, page, "d", "buildings", Component.text(available), tr(player, "buildable_now"));
         put(page, "overview_status", report.resources().isEmpty() ? tr(player, "no_cycle") :
                 tr(player, "overview_status", Component.text(number(player, report.totalTaxRevenue())),
                         Component.text(number(player, report.unrestAfter())), Component.text(shortages + full)));
@@ -150,7 +152,7 @@ public final class FactionEconomyUi {
         page.bars("overview_history", produced, consumed, COPPER, SEA);
         put(page, "overview_graph_label", tr(player, "graph_legend", Component.text(history.size())));
         if (warning != null) {
-            page.action("overview:warning", click -> showResources(click, faction, warning.ordinal() / 5, warning));
+            page.action("overview:warning", click -> showResources(click, faction, warning));
             page.hover("overview:warning", local(player, warning.displayName()));
         }
         page.action("card:population", click -> showPopulation(click, faction, PopulationLevel.PEASANT, 0));
@@ -208,7 +210,7 @@ public final class FactionEconomyUi {
             Component line = local(player, resource.displayName()).append(Component.text("  " + number(player, consumed)
                     + "/" + number(player, required), required > 0 && consumed < required ? NamedTextColor.RED : SEA));
             put(page, "detail_" + (i + 2), line);
-            page.action("need:" + i, click -> showResources(click, faction, resource.ordinal() / 5, resource));
+            page.action("need:" + i, click -> showResources(click, faction, resource));
         }
         if (report == null) {
             put(page, "detail_note", tr(player, "no_cycle"));
@@ -233,8 +235,19 @@ public final class FactionEconomyUi {
         page.show(player);
     }
 
+    /** Opens the goods page at the given resource. */
+    void showResources(Player player, Faction faction, Resource selected) {
+        showResources(player, faction, Math.max(0, visibleResources(faction).indexOf(selected)) / 5, selected);
+    }
+
+    /** Retired resources only show up while the town still has some of them in storage. */
+    private static List<Resource> visibleResources(Faction faction) {
+        return Arrays.stream(Resource.values())
+                .filter(resource -> !resource.isRetired() || faction.getStorage().getResource(resource) > 0).toList();
+    }
+
     public void showResources(Player player, Faction faction, int listPage, Resource selected) {
-        List<Resource> all = List.of(Resource.values());
+        List<Resource> all = visibleResources(faction);
         int lastPage = (all.size() - 1) / 5;
         int current = Math.clamp(listPage, 0, lastPage);
         Resource resource = selected == null ? all.get(current * 5) : selected;

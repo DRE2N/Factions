@@ -35,8 +35,6 @@ deliveries:
   COPPER: { item: COPPER_INGOT, itemsPerUnit: 1 }
   GLASS: { item: GLASS, itemsPerUnit: 1 }
   BRICKS: { item: BRICKS, itemsPerUnit: 1 }
-  PAPER: { item: PAPER, itemsPerUnit: 1 }
-  BOOKS: { item: BOOK, itemsPerUnit: 1 }
   CANDLES: { item: CANDLE, itemsPerUnit: 1 }
 
 # Towns whose members have all been away for a long time. Off by default.
