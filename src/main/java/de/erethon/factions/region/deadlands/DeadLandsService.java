@@ -459,6 +459,28 @@ public class DeadLandsService implements Listener {
         return plugin.getRegionManager().getRegionByLocation(location) instanceof DeadLandsRegion region ? region : null;
     }
 
+    /** Whether monsters should not appear here: the region is cleared, or a brazier burns nearby. */
+    public boolean keepsMonstersAway(@NotNull Location location) {
+        DeadLandsRegion region = regionAt(location);
+        return region != null && region.isCleared() || lightAt(location) != null;
+    }
+
+    /** @return the burning brazier whose light reaches this place, or null. The light may reach beyond the region. */
+    public @Nullable Brazier lightAt(@NotNull Location location) {
+        for (DeadLandsRegion region : regions) {
+            if (!region.getWorldId().equals(location.getWorld().getUID())) {
+                continue;
+            }
+            long now = location.getWorld().getGameTime();
+            for (Brazier brazier : region.getBraziers()) {
+                if (brazier.isBurning() && brazier.lights(location, now)) {
+                    return brazier;
+                }
+            }
+        }
+        return null;
+    }
+
     /** Whether a chunk belongs to a region with its own biomes, fog and sounds. */
     public boolean covers(@NotNull World world, int chunkX, int chunkZ) {
         LazyChunk chunk = new LazyChunk(chunkX, chunkZ);

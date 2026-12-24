@@ -1,5 +1,6 @@
 package de.erethon.factions.region.deadlands;
 
+import org.bukkit.Location;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,5 +40,17 @@ class BrazierTest {
         assertEquals(Brazier.State.LIT, loaded.getState());
         assertEquals(30, loaded.currentRadius(0));
         assertEquals(brazier.serialize(), loaded.serialize());
+    }
+
+    @Test
+    void onlyABurningBrazierLightsItsSurroundings() {
+        Brazier brazier = new Brazier(0, 64, 0, 20, 600);
+        Location near = new Location(null, 15, 64, 0);
+        assertFalse(brazier.lights(near, 1000));
+        brazier.ignite(1000);
+        assertTrue(brazier.lights(near, 1100));
+        assertFalse(brazier.lights(new Location(null, 25, 64, 0), 1100));
+        brazier.douse(2000);
+        assertFalse(brazier.lights(near, 2100));
     }
 }
