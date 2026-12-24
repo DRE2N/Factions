@@ -140,9 +140,10 @@ public final class FactionBuildingUi {
                 : site.isUpgradeReady() ? ui.tr(player, "upgrade_ready")
                 : ui.tr(player, "upgrade_cycles", Component.text(site.getUpgradeSatisfiedPaydays()),
                     Component.text(site.getUpgradeRequiredSatisfiedPaydays())));
-        ui.put(page, "settings_button", ui.tr(player, "settings"));
-        if (!site.getBuilding().getUserConfig().settings().isEmpty())
-            page.action("site:settings", click -> showSettings(click, site, 0, 0, 0));
+        boolean configurable = !site.getBuilding().getUserConfig().settings().isEmpty();
+        ui.put(page, "settings_button", configurable ? ui.tr(player, "settings")
+                : ui.tr(player, "no_settings").color(NamedTextColor.GRAY));
+        if (configurable) page.action("site:settings", click -> showSettings(click, site, 0, 0, 0));
         ui.put(page, "button", ui.tr(player, site.canBeginUpgrade() ? "begin_upgrade" : "locked"));
         if (site.canBeginUpgrade() && site.canConfigure(player)) page.action("site:upgrade", click -> {
             if (site.canConfigure(click) && site.canBeginUpgrade() && site.beginUpgrade(click)) showSite(click, site);

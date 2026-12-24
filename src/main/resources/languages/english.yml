@@ -1278,6 +1278,7 @@ rhea:
   upgrade_ready: "Ready to upgrade"
   upgrade_cycles: "Upgrade readiness <arg:0>/<arg:1> paydays"
   settings: "Settings"
+  no_settings: "No settings"
   begin_upgrade: "Upgrade ›"
   settings_title: "Building settings"
   choose_option: "Choose an option"

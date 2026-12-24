@@ -1278,6 +1278,7 @@ rhea:
   upgrade_ready: "Bereit zum Ausbau"
   upgrade_cycles: "Ausbau: <arg:0>/<arg:1> Zahltage"
   settings: "Einstellungen"
+  no_settings: "Keine Einstellungen"
   begin_upgrade: "Ausbauen ›"
   settings_title: "Gebäudeeinstellungen"
   choose_option: "Option auswählen"
