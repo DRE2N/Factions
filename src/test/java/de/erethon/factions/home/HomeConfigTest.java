@@ -44,10 +44,33 @@ class HomeConfigTest {
 
     @Test
     void varietyLengthensRestUpToTheLimit() {
-        HomeConfig.Rested rested = new HomeConfig.Rested(30, 60, 3, 1.5, 0.1);
+        HomeConfig.Rested rested = HomeConfig.load(defaults()).rested();
         assertEquals(30, rested.minutes(0));
         assertEquals(45, rested.minutes(5));
         assertEquals(60, rested.minutes(12));
+        assertEquals(10, rested.companyMinutes(2));
+        assertEquals(20, rested.companyMinutes(9));
+    }
+
+    @Test
+    void onlyNewRestTimeAddsExperience() {
+        HomeConfig.Rested rested = HomeConfig.load(defaults()).rested();
+        long minute = 60_000;
+        assertEquals(300, rested.refill(0, 0, 30 * minute));
+        assertEquals(10, rested.refill(0, 29 * minute, 30 * minute));
+        assertEquals(0, rested.refill(0, 30 * minute, 30 * minute));
+        assertEquals(300, rested.refill(250, 0, 30 * minute));
+        assertEquals(500, rested.refill(500, 0, 30 * minute));
+    }
+
+    @Test
+    void settingsFromBeforeStillWork() {
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("rested.baseMinutes", 30);
+        config.set("rested.professionXp", 0.1);
+        assertEquals(List.of(), HomeConfig.validate(config, material -> true));
+        assertEquals(HomeConfig.load(defaults()).rested(), HomeConfig.load(config).rested());
+        assertEquals(HomeConfig.load(defaults()).hearth(), HomeConfig.load(config).hearth());
     }
 
     @Test
@@ -55,10 +78,12 @@ class HomeConfigTest {
         YamlConfiguration config = defaults();
         config.set("rested.maxMinutes", 10);
         config.set("rested.recovery", "fast");
+        config.set("rested.digSpeed", 3);
+        config.set("rested.noHunger", "never");
         config.set("furnishings.bed.blocks", List.of("*_bedd"));
         config.set("residents.miner.skin", "http://example.com/skin.png");
         config.set("residents.coachman.perk", null);
         config.set("residents.joiner.gift.item", "linen");
-        assertEquals(6, HomeConfig.validate(config, material -> true).size(), () -> String.join("\n", HomeConfig.validate(config, material -> true)));
+        assertEquals(8, HomeConfig.validate(config, material -> true).size(), () -> String.join("\n", HomeConfig.validate(config, material -> true)));
     }
 }

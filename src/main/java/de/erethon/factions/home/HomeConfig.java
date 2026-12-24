@@ -39,14 +39,39 @@ public record HomeConfig(boolean enabled, @NotNull Hearth hearth, @NotNull Reste
         }
     }
 
-    public record Hearth(int restSeconds, int radius, int furnishingRadius) {
+    /** @param refillHunger whether players get their hunger back while they rest */
+    public record Hearth(int restSeconds, int radius, int furnishingRadius, boolean refillHunger) {
     }
 
     /**
-     * @param recovery     factor on endurance recovery outside combat
-     * @param professionXp share of extra profession XP, 0.1 for 10 %
+     * @param minutesPerCompanion extra minutes for everyone else who rests at the same fire
+     * @param maxCompanions       how many others count
+     * @param recovery            factor on endurance recovery outside combat
+     * @param experiencePerMinute how much experience is boosted for each minute of a rest; that amount waits until it is earned
+     * @param experienceBonus     share of extra experience on that amount, 0.5 for 50 %
+     * @param digSpeed            share by which blocks break faster, 0.15 for 15 %
+     * @param noHunger            whether the rested do not get hungry
      */
-    public record Rested(int baseMinutes, int maxMinutes, int minutesPerFurnishing, double recovery, double professionXp) {
+    public record Rested(int baseMinutes, int maxMinutes, int minutesPerFurnishing, int minutesPerCompanion, int maxCompanions, double recovery,
+                         double experiencePerMinute, double experienceBonus, double digSpeed, boolean noHunger) {
+        public int companyMinutes(int companions) {
+            return Math.clamp(companions, 0, maxCompanions) * minutesPerCompanion;
+        }
+
+        /**
+         * How much experience is boosted after a rest. Only time gained by the rest adds to it, so returning to the fire
+         * again and again does not fill it any faster.
+         *
+         * @param current what is left of earlier rests
+         * @param left    milliseconds the player was still rested for
+         * @param total   milliseconds the player is rested for now
+         */
+        public long refill(long current, long left, long total) {
+            long full = Math.round(total / 60_000.0 * experiencePerMinute);
+            long gained = Math.round(Math.max(0, total - left) / 60_000.0 * experiencePerMinute);
+            return Math.max(current, Math.min(full, current + gained));
+        }
+
         public int minutes(int furnishings) {
             return Math.min(Math.max(baseMinutes, maxMinutes), baseMinutes + furnishings * minutesPerFurnishing);
         }
@@ -101,9 +126,12 @@ public record HomeConfig(boolean enabled, @NotNull Hearth hearth, @NotNull Reste
                             Text.load(section.getConfigurationSection("gift.name"), section.getString("gift.item", "")))));
         }
         return new HomeConfig(config.getBoolean("enabled", true),
-                new Hearth(config.getInt("hearth.restSeconds", 12), config.getInt("hearth.radius", 5), config.getInt("hearth.furnishingRadius", 10)),
+                new Hearth(config.getInt("hearth.restSeconds", 12), config.getInt("hearth.radius", 5), config.getInt("hearth.furnishingRadius", 10),
+                        config.getBoolean("hearth.refillHunger", true)),
                 new Rested(config.getInt("rested.baseMinutes", 30), config.getInt("rested.maxMinutes", 60), config.getInt("rested.minutesPerFurnishing", 3),
-                        config.getDouble("rested.recovery", 1.5), config.getDouble("rested.professionXp", 0.1)),
+                        config.getInt("rested.minutesPerCompanion", 5), config.getInt("rested.maxCompanions", 4), config.getDouble("rested.recovery", 1.5),
+                        config.getDouble("rested.experiencePerMinute", 10), config.getDouble("rested.experienceBonus", 0.5),
+                        config.getDouble("rested.digSpeed", 0.15), config.getBoolean("rested.noHunger", true)),
                 furnishings, residents);
     }
 
@@ -120,7 +148,14 @@ public record HomeConfig(boolean enabled, @NotNull Hearth hearth, @NotNull Reste
         range(problems, config, "rested.maxMinutes", 60, 1, 240);
         range(problems, config, "rested.minutesPerFurnishing", 3, 0, 60);
         range(problems, config, "rested.recovery", 1.5, 1, 3);
-        range(problems, config, "rested.professionXp", 0.1, 0, 1);
+        range(problems, config, "rested.minutesPerCompanion", 5, 0, 60);
+        range(problems, config, "rested.maxCompanions", 4, 0, 20);
+        range(problems, config, "rested.experiencePerMinute", 10, 0, 1000);
+        range(problems, config, "rested.experienceBonus", 0.5, 0, 2);
+        range(problems, config, "rested.digSpeed", 0.15, 0, 1);
+        for (String key : List.of("hearth.refillHunger", "rested.noHunger")) {
+            if (config.isSet(key) && !config.isBoolean(key)) problems.add(key + " must be true or false.");
+        }
         if (config.getInt("rested.maxMinutes", 60) < config.getInt("rested.baseMinutes", 30)) {
             problems.add("rested.maxMinutes must not be shorter than rested.baseMinutes.");
         }

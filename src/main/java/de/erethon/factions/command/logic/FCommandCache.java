@@ -23,6 +23,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new AuthoriseCommand());
         addCommand(new BaselineCommand());
         addCommand(new BlockLogCommand());
+        addCommand(new BoardAdminCommand());
         addCommand(new BuildingCommand());
         addCommand(new BuildingAdminCommand());
         addCommand(new BuildingTicketCommand());
@@ -54,10 +55,12 @@ public class FCommandCache extends ECommandCache {
         addCommand(new ObjectiveCommand());
         addCommand(new PaydayCommand());
         addCommand(new PortalCommand());
+        addCommand(new PosterCommand());
         addCommand(new RegionCommand());
         addCommand(new RegionMapCommand());
         addCommand(new ReloadCommand());
         addCommand(new RenaturationCommand());
+        addCommand(new RequestsCommand());
         addCommand(new SetHomeCommand());
         addCommand(new ShortNameCommand());
         addCommand(new ShowCommand());

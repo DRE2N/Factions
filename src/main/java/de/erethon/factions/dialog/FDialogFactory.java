@@ -62,7 +62,16 @@ public final class FDialogFactory {
     public static void showTextInput(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
                                      @NotNull Component inputLabel, int maxLength, @NotNull Component buttonLabel,
                                      @NotNull BiConsumer<String, Player> onSubmit) {
-        DialogInput input = DialogInput.text("text", localize(player, inputLabel)).width(INPUT_WIDTH).maxLength(maxLength)
+        showTextInput(player, title, body, inputLabel, null, maxLength, buttonLabel, onSubmit);
+    }
+
+    /** Asks for one longer text, starting from {@code initial}. */
+    public static void showTextInput(@NotNull Player player, @NotNull Component title, @NotNull List<Component> body,
+                                     @NotNull Component inputLabel, @Nullable String initial, int maxLength,
+                                     @NotNull Component buttonLabel, @NotNull BiConsumer<String, Player> onSubmit) {
+        String value = initial == null ? "" : initial;
+        DialogInput input = DialogInput.text("text", localize(player, inputLabel)).width(INPUT_WIDTH)
+                .initial(value).maxLength(Math.max(maxLength, value.length()))
                 .multiline(TextDialogInput.MultilineOptions.create(null, 60)).build();
         showInputs(player, title, body, List.of(input), buttonLabel, (submitter, response) -> {
             String text = response.getText("text");

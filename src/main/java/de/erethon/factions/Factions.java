@@ -62,6 +62,7 @@ import de.erethon.factions.poll.polls.CapturedRegionsPoll;
 import de.erethon.factions.portal.PortalManager;
 import de.erethon.factions.home.HomeConfig;
 import de.erethon.factions.home.HomeService;
+import de.erethon.factions.recruitment.RecruitmentService;
 import de.erethon.factions.region.deadlands.DeadLandsService;
 import de.erethon.factions.region.AutomatedChunkManager;
 import de.erethon.factions.region.Region;
@@ -270,6 +271,9 @@ public final class Factions extends EPlugin {
         if (homeService != null) {
             homeService.shutdown();
         }
+        if (recruitmentService != null) {
+            recruitmentService.shutdown();
+        }
         if (landsturm != null) {
             landsturm.shutdown();
         }
@@ -303,6 +307,7 @@ public final class Factions extends EPlugin {
 
     private DeadLandsService deadLandsService;
     private HomeService homeService;
+    private RecruitmentService recruitmentService;
     private AtmosphereService atmosphereService;
 
     public DeadLandsService getDeadLandsService() {
@@ -649,6 +654,10 @@ public final class Factions extends EPlugin {
         }
     }
 
+    public RecruitmentService getRecruitmentService() {
+        return recruitmentService;
+    }
+
     public HomeService getHomeService() {
         return homeService;
     }
@@ -811,12 +820,6 @@ public final class Factions extends EPlugin {
         if (taxManager != null) {
             taxManager.runFactionTaxTask();
         }
-        try {
-            war.getPhaseManager().updateCurrentStage();
-        } catch (Exception e) {
-            FLogger.ERROR.log("Failed to start war phase manager task: " + e.getMessage());
-            e.printStackTrace();
-        }
         runSaveDataTask();
         runBackupTask();
         if (Bukkit.getPluginManager().isPluginEnabled("PrometheusExporter")) {
@@ -852,6 +855,8 @@ public final class Factions extends EPlugin {
         register(homeService);
         register(hunger);
         homeService.start();
+        register(recruitmentService = new RecruitmentService(this));
+        recruitmentService.start();
         register(atmosphereService = new AtmosphereService(this, deadLandsService));
         atmosphereService.start();
         if (Bukkit.getPluginManager().isPluginEnabled("Hephaestus")) {
@@ -957,6 +962,7 @@ public final class Factions extends EPlugin {
             }
             fPlayer.getUIBossBar().getCenter().remove(UIFactionsListener.FACTIONS_INFO_ID);
             fPlayer.getUIBossBar().getCenter().remove(UIFactionsListener.REGION_DISPLAY_ID);
+            fPlayer.getUIBossBar().getRight().remove(UIFactionsListener.RESTED_ID);
             fPlayer.getUIActionBar().getCenter().remove(AutomatedChunkManager.ACTION_BAR_ID);
         }
         // Remove faction placeholders.

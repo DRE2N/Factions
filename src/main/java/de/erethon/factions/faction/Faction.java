@@ -34,6 +34,7 @@ import de.erethon.factions.poll.Poll;
 import de.erethon.factions.poll.PollContainer;
 import de.erethon.factions.region.ClaimableRegion;
 import de.erethon.factions.region.LazyChunk;
+import de.erethon.factions.recruitment.Recruitment;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.util.FException;
@@ -106,6 +107,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     private boolean ongoingRevolt = false;
     private String charter;
     private long charterChangedAt;
+    private final Recruitment recruitment = new Recruitment();
     private final de.erethon.factions.war.logistics.MusterOrder musterOrder = new de.erethon.factions.war.logistics.MusterOrder();
 
     protected Faction(@NotNull FPlayer admin, @NotNull ClaimableRegion coreRegion, int id, String name, String description) {
@@ -197,9 +199,9 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             buildSite.onFactionJoin(fPlayer);
         }
         for (String perm : additionalMemberPermissions) {
-            fPlayer.getPermissionAttachment().setPermission(perm, true);
+            if (fPlayer.isOnline()) fPlayer.getPermissionAttachment().setPermission(perm, true);
         }
-        Hints.show(fPlayer.getPlayer(), Hint.FACTION);
+        if (fPlayer.isOnline()) Hints.show(fPlayer.getPlayer(), Hint.FACTION);
     }
 
     public void playerLeave(@NotNull FPlayer fPlayer, @NotNull FPlayerFactionLeaveEvent.Reason reason) {
@@ -245,6 +247,11 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
 
     public @Nullable String getCharter() {
         return charter;
+    }
+
+    /** The poster on the faction boards and the requests to join. Save the faction after changing it. */
+    public @NotNull Recruitment getRecruitment() {
+        return recruitment;
     }
 
     public long getCharterChangedAt() {
@@ -456,6 +463,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         this.ongoingRevolt = config.getBoolean("ongoingRevolt", false);
         this.charter = config.getString("charter");
         this.charterChangedAt = config.getLong("charterChangedAt", 0);
+        this.recruitment.load(config.getConfigurationSection("recruitment"));
         this.discordTextChannelId = config.getLong("discordChannelId", discordTextChannelId);
         this.discordVoiceChannelId = config.getLong("discordVoiceChannelId", discordVoiceChannelId);
         this.discordRoleId = config.getLong("discordRoleId", discordRoleId);
@@ -497,6 +505,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         config.set("ongoingRevolt", ongoingRevolt);
         config.set("charter", charter);
         config.set("charterChangedAt", charterChangedAt);
+        config.set("recruitment", recruitment.serialize());
         config.set("level", level.name());
         List<String> buildSiteUUIDs = new ArrayList<>();
         int i = 0;

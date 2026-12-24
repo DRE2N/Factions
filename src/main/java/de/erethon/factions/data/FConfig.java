@@ -2,6 +2,7 @@ package de.erethon.factions.data;
 
 import de.erethon.aergia.util.TickUtil;
 import de.erethon.bedrock.config.EConfig;
+import de.erethon.factions.recruitment.RecruitmentSettings;
 import de.erethon.factions.Factions;
 import de.erethon.factions.util.DataBackups;
 import de.erethon.factions.building.Building;
@@ -54,6 +55,7 @@ public class FConfig extends EConfig {
     private String factionChatModIcon = "<dark_gray>*";
     private long factionJoinCooldown = TimeUnit.HOURS.toMillis(1);
     private List<String> forbiddenNames = new ArrayList<>();
+    private RecruitmentSettings recruitment = RecruitmentSettings.DEFAULT;
     private long inactiveAdminKickDuration = TimeUnit.DAYS.toMicros(40);
     private long inactiveKickDuration = TimeUnit.DAYS.toMicros(30);
     private long inactiveKickTimer = TickUtil.HOUR;
@@ -120,6 +122,12 @@ public class FConfig extends EConfig {
         initValue("factionChatModIcon", factionChatModIcon);
         initValue("factionJoinCooldown", factionJoinCooldown);
         initValue("forbiddenNames", forbiddenNames);
+        initValue("recruitment.maximumPosterChars", recruitment.maximumPosterChars());
+        initValue("recruitment.maximumMessageChars", recruitment.maximumMessageChars());
+        initValue("recruitment.maximumOpenRequests", recruitment.maximumOpenRequests());
+        initValue("recruitment.requestDays", recruitment.requestDays());
+        initValue("recruitment.declinedHours", recruitment.declinedHours());
+        initValue("recruitment.hideInactiveAfterDays", recruitment.hideInactiveAfterDays());
         initValue("inactiveAdminKickDuration", inactiveAdminKickDuration);
         initValue("inactiveKickDuration", inactiveKickDuration);
         initValue("inactiveKickTimer", inactiveKickTimer);
@@ -186,6 +194,7 @@ public class FConfig extends EConfig {
         factionChatModIcon = config.getString("factionChatModIcon", factionChatModIcon);
         factionJoinCooldown = config.getLong("factionJoinCooldown", factionJoinCooldown);
         forbiddenNames = getStringList("forbiddenNames", forbiddenNames);
+        recruitment = RecruitmentSettings.load(config.getConfigurationSection("recruitment"));
         inactiveAdminKickDuration = config.getLong("inactiveAdminKickDuration", inactiveAdminKickDuration);
         inactiveKickDuration = config.getLong("inactiveKickDuration", inactiveKickDuration);
         inactiveKickTimer = config.getLong("inactiveKickTimer", inactiveKickTimer);
@@ -315,6 +324,10 @@ public class FConfig extends EConfig {
 
     public @NotNull String getFactionChatModIcon() {
         return factionChatModIcon;
+    }
+
+    public @NotNull RecruitmentSettings getRecruitment() {
+        return recruitment;
     }
 
     public long getFactionJoinCooldown() {

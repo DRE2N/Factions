@@ -21,7 +21,11 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Lightable;
 import org.bukkit.entity.Entity;
@@ -46,16 +50,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Players who stand still at a burning hearth in their own town or in an inn become rested. Different furnishings
- * around a hearth at home make that last longer, and one resident of the player's choice adds something to it.
- * Being rested never helps in combat and pauses while war phases allow PvP.
+ * around a hearth at home and other players at the same fire make that last longer, and one resident of the player's
+ * choice adds something to it. The rested earn extra experience, dig faster and do not get hungry.
+ * Being rested never helps in combat and pauses while a war is fought.
  */
 public final class HomeService implements Listener {
 
     private static final int INTERVAL_SECONDS = 2;
     private static final int REFRESH_SECONDS = 60;
+    private static final int FULL_HUNGER = 20;
+    private static final NamespacedKey DIG_SPEED = new NamespacedKey("factions", "rested");
     private static final int HEARTH_HEIGHT = 3;
     private static final int FURNISHING_HEIGHT = 4;
     private static final double SHOW_RANGE_SQUARED = 64 * 64;
@@ -68,6 +76,11 @@ public final class HomeService implements Listener {
         Location position;
         Block hearth;
         int seconds;
+        /** How long the player has been standing still at the hearth. */
+        int stay;
+        /** How many others the player was told about. */
+        int company;
+        boolean toldPaused;
     }
 
     private record Npc(@NotNull String resident, @Nullable Inn inn, @NotNull Spot spot, @NotNull Mannequin entity) {
@@ -97,6 +110,7 @@ public final class HomeService implements Listener {
 
     public void shutdown() {
         if (task != null) task.cancel();
+        Bukkit.getOnlinePlayers().forEach(player -> setDigSpeed(player, 0));
         removeNpcs();
         if (Bukkit.getPluginManager().isPluginEnabled("Hecate")) HecateBonus.unregister();
         if (Bukkit.getPluginManager().isPluginEnabled("Hephaestus")) HephaestusBonus.unregister();
@@ -116,10 +130,9 @@ public final class HomeService implements Listener {
     }
 
     private void tick() {
-        if (config.enabled()) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                rest(player);
-            }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (config.enabled()) rest(player);
+            setDigSpeed(player, isActive(plugin.getFPlayerCache().getByPlayer(player)) ? config.rested().digSpeed() : 0);
         }
         updateResidents();
     }
@@ -131,17 +144,29 @@ public final class HomeService implements Listener {
         Location now = player.getLocation();
         boolean still = rest.position != null && rest.position.getWorld() == now.getWorld() && rest.position.distanceSquared(now) < 0.1;
         rest.position = now;
-        if (!still || isPaused() || player.isDead() || player.getGameMode() == GameMode.SPECTATOR) {
-            rest.seconds = 0;
+        if (!still || player.isDead() || player.getGameMode() == GameMode.SPECTATOR) {
+            leave(rest);
             return;
         }
         Place place = placeAt(player, rest.hearth);
-        rest.hearth = place == null ? null : place.hearth();
         if (place == null) {
-            rest.seconds = 0;
+            leave(rest);
             return;
         }
+        rest.hearth = place.hearth();
         rest.seconds += INTERVAL_SECONDS;
+        rest.stay += INTERVAL_SECONDS;
+        if (isPaused()) {
+            if (rest.seconds >= config.hearth().restSeconds() && !rest.toldPaused) {
+                rest.toldPaused = true;
+                player.sendMessage(Component.translatable("factions.home.hearth.paused"));
+            }
+            return;
+        }
+        rest.toldPaused = false;
+        if (config.hearth().refillHunger() && player.getFoodLevel() < FULL_HUNGER) {
+            player.setFoodLevel(player.getFoodLevel() + 1);
+        }
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         if (rest.seconds >= (fPlayer.isRested() ? REFRESH_SECONDS : config.hearth().restSeconds())) {
             rest.seconds = 0;
@@ -149,18 +174,66 @@ public final class HomeService implements Listener {
         }
     }
 
+    private static void leave(Rest rest) {
+        rest.hearth = null;
+        rest.seconds = 0;
+        rest.stay = 0;
+        rest.company = 0;
+    }
+
+    /** How many others rest at the same fire, or at one right next to it. */
+    public int companions(@NotNull Player player, @NotNull Place place) {
+        int radius = config.hearth().radius();
+        int companions = 0;
+        for (Map.Entry<UUID, Rest> entry : rests.entrySet()) {
+            Rest other = entry.getValue();
+            if (!entry.getKey().equals(player.getUniqueId()) && other.hearth != null && other.stay * 2 >= config.hearth().restSeconds()
+                    && other.hearth.getWorld() == place.hearth().getWorld()
+                    && other.hearth.getLocation().distanceSquared(place.hearth().getLocation()) <= radius * radius) {
+                companions++;
+            }
+        }
+        return Math.min(companions, config.rested().maxCompanions());
+    }
+
+    private static void setDigSpeed(Player player, double share) {
+        AttributeInstance speed = player.getAttribute(Attribute.BLOCK_BREAK_SPEED);
+        if (speed == null) return;
+        AttributeModifier current = speed.getModifier(DIG_SPEED);
+        if (current == null ? share <= 0 : current.getAmount() == share) return;
+        if (current != null) speed.removeModifier(DIG_SPEED);
+        if (share > 0) speed.addTransientModifier(new AttributeModifier(DIG_SPEED, share, AttributeModifier.Operation.ADD_SCALAR));
+    }
+
     private void grant(Player player, FPlayer fPlayer, Place place) {
         boolean wasRested = fPlayer.isRested();
         List<Resident> helpers = helpers(player, place);
         Resident helper = helper(fPlayer, helpers);
-        int minutes = minutes(place, helper);
-        fPlayer.rest(System.currentTimeMillis() + minutes * 60_000L, helper == null ? null : helper.id());
-        if (wasRested) return;
+        int companions = companions(player, place);
+        int companyMinutes = config.rested().companyMinutes(companions);
+        int minutes = minutes(place, helper) + companyMinutes;
+        long now = System.currentTimeMillis();
+        long left = Math.max(0, fPlayer.getRestedUntil() - now);
+        long total = Math.max(left, minutes * 60_000L); // A shorter rest never takes time away.
+        fPlayer.setRestedExperience(config.rested().refill(fPlayer.getRestedExperience(), left, total));
+        fPlayer.rest(now + total, helper == null ? null : helper.id());
+        Rest rest = rests.get(player.getUniqueId());
+        boolean newCompany = rest != null && companions > rest.company && companyMinutes > 0;
+        if (rest != null) rest.company = Math.max(rest.company, companions);
+        if (wasRested) {
+            if (newCompany) tellCompany(player, companions, companyMinutes);
+            return;
+        }
         Hints.show(player, Hint.RESTED);
         fPlayer.saveUser();
         player.playSound(player.getLocation(), Sound.BLOCK_CAMPFIRE_CRACKLE, 1, 1);
         player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 0.8f);
         player.sendMessage(Component.translatable("factions.home.rested.gained", Component.text(minutes)));
+        if (boostedExperience(fPlayer) > 0) {
+            player.sendMessage(Component.translatable("factions.home.rested.experience", Component.text(fPlayer.getRestedExperience()),
+                    HomeDialogs.percent(config.rested().experienceBonus())));
+        }
+        if (newCompany) tellCompany(player, companions, companyMinutes);
         if (helper != null) {
             player.sendMessage(Component.translatable("factions.home.rested.helper", Component.text(helper.name()), HomeDialogs.perk(helper.perk())));
         } else if (!helpers.isEmpty()) {
@@ -168,7 +241,11 @@ public final class HomeService implements Listener {
         }
     }
 
-    /** How many minutes a rest here lasts. */
+    private static void tellCompany(Player player, int companions, int minutes) {
+        player.sendMessage(Component.translatable("factions.home.rested.company", Component.text(companions), Component.text(minutes)));
+    }
+
+    /** How many minutes a rest here lasts, without company. */
     public int minutes(@NotNull Place place, @Nullable Resident helper) {
         return config.rested().minutes(place.faction() == null ? 0 : furnishings(place).size()) + (helper == null ? 0 : helper.perk().minutes());
     }
@@ -234,9 +311,9 @@ public final class HomeService implements Listener {
         return region != null && region.getOwner() == faction ? faction : null;
     }
 
-    /** Whether war pauses all effects at the moment. */
+    /** Whether war pauses all effects at the moment. The truce does not, although it allows PvP: it lasts most of the week. */
     public boolean isPaused() {
-        return plugin.getCurrentWarPhase().isAllowPvP();
+        return plugin.getCurrentWarPhase().isAllowCapture();
     }
 
     // Residents helping with a rest
@@ -297,9 +374,26 @@ public final class HomeService implements Listener {
     }
 
     double professionXp(Player player, String job) {
-        FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
-        Perk perk = activePerk(fPlayer);
-        return 1 + (isActive(fPlayer) ? config.rested().professionXp() : 0) + (perk != null && perk.helps(job) ? perk.professionXp() : 0);
+        Perk perk = activePerk(plugin.getFPlayerCache().getByPlayer(player));
+        return perk != null && perk.helps(job) ? 1 + perk.professionXp() : 1;
+    }
+
+    /** How much extra experience the player still has coming from their rests. */
+    public long boostedExperience(@NotNull FPlayer fPlayer) {
+        return !config.enabled() || isPaused() ? 0 : Math.round(fPlayer.getRestedExperience() * config.rested().experienceBonus());
+    }
+
+    /** Extra experience on what a player just earned. Asked from any thread. Fractions are rounded up or down at random. */
+    long bonusExperience(Player player, long earned) {
+        double share = config.rested().experienceBonus();
+        if (!config.enabled() || isPaused() || share <= 0) return 0;
+        long boosted = plugin.getFPlayerCache().getByPlayer(player).useRestedExperience(earned);
+        return (long) (boosted * share + ThreadLocalRandom.current().nextDouble());
+    }
+
+    /** Whether a rest keeps the player from getting hungry. */
+    public boolean keepsFed(@NotNull Player player) {
+        return config.rested().noHunger() && isActive(plugin.getFPlayerCache().getByPlayer(player));
     }
 
     double craftingTime(Player player, String job) {

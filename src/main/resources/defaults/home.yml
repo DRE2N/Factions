@@ -7,6 +7,8 @@ hearth:
   restSeconds: 12
   radius: 5
   furnishingRadius: 10
+  # Whether players get their hunger back while they stand at the fire.
+  refillHunger: true
 
 rested:
   baseMinutes: 30
@@ -15,8 +17,17 @@ rested:
   minutesPerFurnishing: 3
   # How much faster endurance comes back outside combat.
   recovery: 1.5
-  # Extra profession experience, 0.1 for 10 %.
-  professionXp: 0.1
+  # Everyone else who rests at the same fire makes the rest longer, up to this many.
+  minutesPerCompanion: 5
+  maxCompanions: 4
+  # Every minute of a rest boosts this much of the experience earned next, in combat, quests and professions.
+  # It waits until it is earned and does not run out with time. 0.5 for 50 % more.
+  experiencePerMinute: 10
+  experienceBonus: 0.5
+  # How much faster blocks break, 0.15 for 15 %.
+  digSpeed: 0.15
+  # Whether the rested do not get hungry.
+  noHunger: true
 
 # Every kind counts once. * stands for any text.
 furnishings:

@@ -8,7 +8,6 @@ import de.erethon.factions.economy.FEconomy;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -60,8 +59,7 @@ public class ShowCommand extends FCommand {
 
 
     private String getDisplayName(Faction faction, UUID uuid, Locale locale) {
-        Player player = Bukkit.getPlayer(uuid);
-        return (faction.isAdmin(uuid) || faction.isMod(uuid) ? plugin.getFactionTitles().rank(faction, uuid, locale) + " " : "") + (player == null ? uuid.toString() : player.getName());
+        return (faction.isAdmin(uuid) || faction.isMod(uuid) ? plugin.getFactionTitles().rank(faction, uuid, locale) + " " : "") + plugin.getFPlayerCache().getLastKnownName(uuid);
     }
 
     @Override

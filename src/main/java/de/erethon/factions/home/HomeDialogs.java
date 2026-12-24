@@ -34,7 +34,7 @@ public final class HomeDialogs {
         return Component.translatable("factions.home." + key, args);
     }
 
-    private static Component percent(double share) {
+    static Component percent(double share) {
         return Component.text(Math.round(share * 100));
     }
 
@@ -67,7 +67,10 @@ public final class HomeDialogs {
             body.add(text("hearth.intro"));
         }
         if (service.isPaused()) body.add(text("hearth.paused"));
-        body.add(text("hearth.effect", percent(config.rested().recovery() - 1), percent(config.rested().professionXp())));
+        long boosted = service.boostedExperience(fPlayer);
+        if (boosted > 0) body.add(text("hearth.experience", Component.text(fPlayer.getRestedExperience()), Component.text(boosted)));
+        body.add(text("hearth.effects", percent(config.rested().recovery() - 1), percent(config.rested().digSpeed()), percent(config.rested().experienceBonus())));
+        if (config.rested().noHunger()) body.add(text("hearth.noHunger"));
         List<Button> buttons = new ArrayList<>();
         if (place == null) {
             body.add(text("hearth.none"));
@@ -83,6 +86,11 @@ public final class HomeDialogs {
                 if (!missing.isEmpty() && minutes < config.rested().maxMinutes()) {
                     body.add(text("hearth.missing", list(missing)));
                 }
+            }
+            if (config.rested().companyMinutes(1) > 0) {
+                int companions = service.companions(player, place);
+                body.add(text("hearth.company", Component.text(config.rested().minutesPerCompanion()), Component.text(config.rested().maxCompanions()),
+                        Component.text(companions)));
             }
             for (Resident resident : service.helpers(player, place)) {
                 buttons.add(choose(fPlayer, resident, perk(resident.perk()), HomeDialogs::showHearth));

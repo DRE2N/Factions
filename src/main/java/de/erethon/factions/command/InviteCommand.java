@@ -30,10 +30,11 @@ public class InviteCommand extends FCommand {
         Faction faction;
         if (args.length == 3) {
             faction = getFaction(args[2]);
-            assure(faction.isPrivileged(sender), FMessage.ERROR_NO_PERMISSION);
         } else {
-            faction = getFaction(fPlayer);
+            faction = getFaction(getFPlayer(sender));
         }
+        assure(faction.isPrivileged(sender), FMessage.ERROR_NO_PERMISSION);
+        assurePlayerIsFactionless(fPlayer);
         assureSameAlliance(fPlayer, faction);
         double maxPlayers = faction.getAttributeValue("max_players");
         int members = faction.getMembers().size();

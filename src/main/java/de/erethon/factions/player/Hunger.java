@@ -58,7 +58,7 @@ public final class Hunger implements Listener {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        double rate = settings.rate(isInWarZone(player));
+        double rate = plugin.getHomeService() != null && plugin.getHomeService().keepsFed(player) ? 0 : settings.rate(isInWarZone(player));
         if (rate <= 0) {
             event.setCancelled(true);
         } else {

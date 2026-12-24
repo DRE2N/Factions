@@ -1,11 +1,14 @@
 package de.erethon.factions.integration;
 
 import de.erethon.aergia.player.EPlayer;
+import de.erethon.aergia.ui.ComponentQueue;
 import de.erethon.aergia.ui.UIComponent;
 import de.erethon.aergia.ui.UIUpdater;
 import de.erethon.aergia.ui.event.UICreateEvent;
 import de.erethon.aergia.util.TickUtil;
 import de.erethon.factions.Factions;
+import de.erethon.factions.home.HomeService;
+import de.erethon.factions.home.RestedIndicator;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.player.RegionTitle;
@@ -25,6 +28,7 @@ public class UIFactionsListener implements Listener {
 
     public static final String FACTIONS_INFO_ID = "factionsInfo";
     public static final String REGION_DISPLAY_ID = "regionDisplay";
+    public static final String RESTED_ID = "rested";
 
     final Factions plugin = Factions.get();
 
@@ -58,6 +62,12 @@ public class UIFactionsListener implements Listener {
                 },
                 TickUtil.SECOND*6, REGION_DISPLAY_ID));
         uiUpdater.getActionBar().getCenter().add(UIComponent.reactivatable(p -> Component.empty(), TickUtil.SECOND * 4, FACTIONS_INFO_ID));
+        // Low priority, so that the money display takes its place while it shows.
+        uiUpdater.getBossBar().getRight().add(UIComponent.permanent(p -> {
+            FPlayer fPlayer = getFPlayer(p);
+            HomeService home = plugin.getHomeService();
+            return fPlayer == null || home == null ? Component.empty() : RestedIndicator.line(home, p.getPlayer(), fPlayer);
+        }, RESTED_ID), ComponentQueue.Priority.LOW);
     }
 
     private FPlayer getFPlayer(EPlayer ePlayer) {

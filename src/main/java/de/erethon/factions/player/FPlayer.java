@@ -80,7 +80,9 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     private int warSupplyGiven;
     private volatile long restedUntil;
     private volatile @Nullable String restingWith;
+    private long restedExperience;
     private @Nullable String chosenResident;
+    private final List<String> joinAnswers = new java.util.ArrayList<>();
     private final Set<String> rescuedResidents = new java.util.LinkedHashSet<>();
     private int trackSeason;
     private final java.util.Map<de.erethon.factions.war.campaign.WarTrack, Integer> trackPoints = new java.util.EnumMap<>(de.erethon.factions.war.campaign.WarTrack.class);
@@ -139,7 +141,10 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         warSupplyGiven = config.getInt("warSupplyGiven", 0);
         restedUntil = config.getLong("home.restedUntil", 0);
         restingWith = config.getString("home.restingWith");
+        setRestedExperience(config.getLong("home.restedExperience", 0));
         chosenResident = config.getString("home.chosenResident");
+        joinAnswers.clear();
+        joinAnswers.addAll(config.getStringList("joinAnswers"));
         rescuedResidents.clear();
         rescuedResidents.addAll(config.getStringList("home.rescued"));
         trackSeason = config.getInt("warTracks.season", 0);
@@ -202,7 +207,9 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         config.set("warSupplyGiven", warSupplyGiven);
         config.set("home.restedUntil", restedUntil == 0 ? null : restedUntil);
         config.set("home.restingWith", restingWith);
+        config.set("home.restedExperience", getRestedExperience() == 0 ? null : getRestedExperience());
         config.set("home.chosenResident", chosenResident);
+        config.set("joinAnswers", joinAnswers.isEmpty() ? null : List.copyOf(joinAnswers));
         config.set("home.rescued", rescuedResidents.isEmpty() ? null : List.copyOf(rescuedResidents));
         config.set("warTracks.season", trackSeason);
         for (de.erethon.factions.war.campaign.WarTrack track : de.erethon.factions.war.campaign.WarTrack.values()) {
@@ -410,6 +417,24 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         this.faction = faction;
         updateDisplayNames();
         saveUser();
+        if (faction != null && plugin.getRecruitmentService() != null) {
+            plugin.getRecruitmentService().withdrawAll(uuid);
+        }
+    }
+
+    /** Remembers an answer to a join request until the player is back online. */
+    public void addJoinAnswer(@NotNull String answer) {
+        joinAnswers.add(answer);
+        saveUser();
+    }
+
+    /** The answers the player has not seen yet. Asking for them marks them as seen. */
+    public @NotNull List<String> takeJoinAnswers() {
+        if (joinAnswers.isEmpty()) return List.of();
+        List<String> answers = List.copyOf(joinAnswers);
+        joinAnswers.clear();
+        saveUser();
+        return answers;
     }
 
     public @NotNull Component getFactionTag() {
@@ -508,6 +533,22 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     public void rest(long until, @Nullable String resident) {
         restingWith = resident;
         restedUntil = until;
+    }
+
+    /** How much of the experience the player earns next is boosted. Unlike the other effects of a rest it does not run out with time. */
+    public synchronized long getRestedExperience() {
+        return restedExperience;
+    }
+
+    public synchronized void setRestedExperience(long experience) {
+        restedExperience = Math.max(0, experience);
+    }
+
+    /** Uses up boosted experience, from any thread. @return how much of the earned experience is boosted */
+    public synchronized long useRestedExperience(long earned) {
+        long used = Math.clamp(earned, 0, restedExperience);
+        restedExperience -= used;
+        return used;
     }
 
     /** The resident the player wants to help with their rests. */
