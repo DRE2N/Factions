@@ -115,12 +115,14 @@ public class FUtil {
     @SuppressWarnings("UnstableApiUsage")
     public static BlockPosition parsePosition(String string) {
         String[] split = string.split(";");
-        return Position.block(Integer.parseInt(split[0]), Integer.parseInt(split[1]), Integer.parseInt(split[2]));
+        // Positions used to be saved with decimals
+        return Position.block((int) Math.floor(Double.parseDouble(split[0])), (int) Math.floor(Double.parseDouble(split[1])),
+                (int) Math.floor(Double.parseDouble(split[2])));
     }
 
     @SuppressWarnings("UnstableApiUsage")
     public static String positionToString(Position position) {
-        return position.x() + ";" + position.y() + ";" + position.z();
+        return position.blockX() + ";" + position.blockY() + ";" + position.blockZ();
     }
 
     // This constructor is just so damn long, so let's put it here

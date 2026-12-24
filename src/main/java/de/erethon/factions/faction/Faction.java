@@ -88,6 +88,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     private final Set<Faction> authorisedBuilders = new HashSet<>();
     private final Set<Faction> adjacentFactions = new HashSet<>();
     private final Set<BuildSite> buildSites = new HashSet<>();
+    private final List<String> unloadedBuildSites = new ArrayList<>(); // Kept, so that a failed load doesn't lose them
     private final Map<String, Poll<?>> polls = new HashMap<>();
     private final Map<PopulationLevel, Integer> population = new HashMap<>();
     private FStorage fStorage;
@@ -455,6 +456,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             BuildSite buildSite = plugin.getBuildSiteCache().loadFromUUID(uuid);
             if (buildSite == null) {
                 FLogger.ERROR.log("Unknown build site UUID in faction '" + id + "' found: " + uuid);
+                unloadedBuildSites.add(uuid);
                 continue;
             }
             this.buildSites.add(buildSite);
@@ -507,7 +509,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         config.set("charterChangedAt", charterChangedAt);
         config.set("recruitment", recruitment.serialize());
         config.set("level", level.name());
-        List<String> buildSiteUUIDs = new ArrayList<>();
+        List<String> buildSiteUUIDs = new ArrayList<>(unloadedBuildSites);
         int i = 0;
         for (BuildSite site : buildSites) {
             buildSiteUUIDs.add(site.getUUIDString());
