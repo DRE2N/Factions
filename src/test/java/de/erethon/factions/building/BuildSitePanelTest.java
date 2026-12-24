@@ -86,6 +86,13 @@ public class BuildSitePanelTest {
         assertEquals("Test", BuildSitePanel.label("Test"));
     }
 
+    @Test
+    void thePanelStandsAboveEyeLevelNextToChests() {
+        // The site is half a block above the floor and players look from 1.62 blocks.
+        assertTrue(0.5 + BuildSite.hologramLift(true) > 1.62);
+        assertEquals(0, BuildSite.hologramLift(false));
+    }
+
     private static BuildSitePanel.Content content(String title) {
         return new BuildSitePanel.Content(Component.text(title), Component.text("Aktiv"), BuildSitePanel.SAGE, null,
                 List.of(), Component.text("Hint"));

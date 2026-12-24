@@ -170,15 +170,21 @@ public class BuildSite extends YamlConfiguration implements Listener {
             return;
         }
         // Two displays: the tiles of the panel, and in front of them the text (see BuildSitePanel).
+        Location location = getHologramLocation();
         TextDisplay panel = findDisplay(progressHoloUUID);
         if (panel == null) {
-            panel = interactive.getWorld().spawn(interactive, TextDisplay.class);
+            panel = location.getWorld().spawn(location, TextDisplay.class);
             progressHoloUUID = panel.getUniqueId();
         }
         TextDisplay text = findDisplay(panelTextUUID);
         if (text == null) {
-            text = interactive.getWorld().spawn(interactive, TextDisplay.class);
+            text = location.getWorld().spawn(location, TextDisplay.class);
             panelTextUUID = text.getUniqueId();
+        }
+        for (TextDisplay display : new TextDisplay[]{panel, text}) {
+            if (display.getLocation().distanceSquared(location) > 0.01) {
+                display.teleport(location);
+            }
         }
         progressHolo = panel;
         panelText = text;
@@ -188,6 +194,15 @@ public class BuildSite extends YamlConfiguration implements Listener {
         stylePanel(text, BuildSitePanel.TEXT_LIFT);
         text.text(rendered.text());
         ensureHologramInteraction(rendered);
+    }
+
+    private @NotNull Location getHologramLocation() {
+        return interactive.clone().add(0, hologramLift(requiresInputChest || requiresOutputChest), 0);
+    }
+
+    /** The chests stand next to the panel. Above eye level, neither the panel nor its click area is in front of them. */
+    static double hologramLift(boolean hasChests) {
+        return hasChests ? 1.25 : 0;
     }
 
     /** Removes the hologram entities of this site, as far as their chunk is loaded. */
