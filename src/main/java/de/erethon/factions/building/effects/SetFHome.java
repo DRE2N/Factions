@@ -34,6 +34,9 @@ public class SetFHome extends BuildingEffect {
 
     @Override
     public void remove() {
+        if (container == null) {
+            return; // Never set a home, so the faction keeps the one it has
+        }
         faction.setFHome(null);
         site.getRegion().removePOI(RegionPOIType.F_HOME, container);
     }

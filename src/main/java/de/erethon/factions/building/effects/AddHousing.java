@@ -30,7 +30,7 @@ public class AddHousing extends BuildingEffect {
         this.level = PopulationLevel.valueOf(data.getString("level", "PEASANT").toUpperCase(Locale.ROOT));
         attribute = faction.getOrCreateAttribute("housing_" + level.name().toLowerCase(Locale.ROOT), 0.0);
         amount = data.getInt("amount", 0);
-        modifier = new FactionAttributeModifier(amount, AttributeModifier.Operation.ADD_NUMBER);
+        modifier = FactionAttributeModifier.ofSite(site.getUuid(), "housing:" + level.name(), amount, AttributeModifier.Operation.ADD_NUMBER);
         citizenSpawnChance = data.getDouble("citizenSpawnChance", 0.1);
     }
 

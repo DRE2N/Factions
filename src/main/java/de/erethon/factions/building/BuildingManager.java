@@ -132,13 +132,12 @@ public class BuildingManager implements Listener {
             MessageUtil.sendMessage(player, "&cNot a build site.");
             return;
         }
+        buildSite.removeEffects();
         buildSite.getRegion().getBuildSites().remove(buildSite);
         buildSite.removeHolograms();
         Faction owner = buildSite.getRegion().getOwner();
         if (owner != null) {
             owner.getFactionBuildings().remove(buildSite);
-            owner.getBuildingEffects().removeIf(effect -> effect.getSite() == buildSite);
-            owner.getTickingBuildingEffects().removeIf(effect -> effect.getSite() == buildSite);
         }
         MessageUtil.sendMessage(player, "&aBuildSite deleted.");
     }

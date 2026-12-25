@@ -27,7 +27,13 @@ public interface FactionAttribute {
 
     double getValue();
 
+    /** Combines the values of alliance and faction. Both start at the default, so it must only count once. */
+    static double combine(double alliance, double faction, double def) {
+        return alliance + faction - def;
+    }
+
     default void addModifier(FactionAttributeModifier modifier) {
+        getModifiers().remove(modifier); // Replace an older version of the same modifier
         getModifiers().add(modifier);
         apply();
     }

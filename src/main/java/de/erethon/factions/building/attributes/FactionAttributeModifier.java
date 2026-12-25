@@ -3,6 +3,7 @@ package de.erethon.factions.building.attributes;
 import org.bukkit.attribute.AttributeModifier;
 import org.jetbrains.annotations.NotNull;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
@@ -16,6 +17,13 @@ public record FactionAttributeModifier(@NotNull UUID uuid, double modifier, @Not
 
     public FactionAttributeModifier(double modifier, @NotNull AttributeModifier.Operation operation, boolean paydayPersistent) {
         this(UUID.randomUUID(), modifier, operation, paydayPersistent);
+    }
+
+    /** A modifier of a building. The same building always gets the same ID, so loading it again never stacks. */
+    public static @NotNull FactionAttributeModifier ofSite(@NotNull UUID site, @NotNull String key, double modifier,
+                                                           @NotNull AttributeModifier.Operation operation) {
+        UUID uuid = UUID.nameUUIDFromBytes((site + ":" + key).getBytes(StandardCharsets.UTF_8));
+        return new FactionAttributeModifier(uuid, modifier, operation, false);
     }
 
     public double apply(double value) {
@@ -46,7 +54,9 @@ public record FactionAttributeModifier(@NotNull UUID uuid, double modifier, @Not
 
     @Override
     public int compareTo(@NotNull FactionAttributeModifier o) {
-        return Integer.compare(operation.ordinal(), o.operation.ordinal());
+        // Attributes keep their modifiers in a sorted set, which drops everything that compares as equal.
+        int byOperation = Integer.compare(operation.ordinal(), o.operation.ordinal());
+        return byOperation != 0 ? byOperation : uuid.compareTo(o.uuid);
     }
 }
 

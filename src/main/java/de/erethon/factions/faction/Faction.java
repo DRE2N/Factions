@@ -10,7 +10,6 @@ import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.building.Building;
 import de.erethon.factions.building.BuildingEffect;
 import de.erethon.factions.building.attributes.FactionAttribute;
-import de.erethon.factions.building.attributes.FactionAttributeModifier;
 import de.erethon.factions.building.attributes.FactionStatAttribute;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.data.db.FDatabaseManager;
@@ -1041,14 +1040,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     public double getAttributeValue(@NotNull String name, double def) {
         double value = alliance.getAttributeValue(name, def);
         FactionAttribute attribute = getAttribute(name);
-        if (attribute == null) {
-            return value;
-        }
-        value += attribute.getValue();
-        for (FactionAttributeModifier modifier : attribute.getModifiers()) {
-            value = modifier.apply(value);
-        }
-        return value;
+        return attribute == null ? value : FactionAttribute.combine(value, attribute.getValue(), def);
     }
 
     @Override

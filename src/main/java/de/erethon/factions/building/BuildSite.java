@@ -1702,6 +1702,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
             }
         }
         if (contains("inputBuffer")) {
+            inputBuffer.clear();
             for (String id : getStringList("inputBuffer")) {
                 inputBuffer.add(ItemStack.deserializeBytes(Base64.getDecoder().decode(id)));
             }
@@ -1764,7 +1765,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
             buildingManager.getBuildingTickets().add(this);
         }
         FLogger.BUILDING.log("Loading effects for build site " + uuid + " (" + building.getId() + ")");
-        this.buildingEffects.clear();
+        undoLoadedEffects();
         if (building != null && building.getEffects() != null) {
             for (BuildingEffectData data : getConfiguredEffects()) {
                 try {
@@ -1799,6 +1800,19 @@ public class BuildSite extends YamlConfiguration implements Listener {
             scheduleProgressUpdate();
         }
         FLogger.BUILDING.log("Loaded build site " + uuid + " for " + building.getId() + " in " + region.getName());
+    }
+
+    /** Sites are loaded twice at startup, so whatever the first load applied has to go before it is applied again. */
+    private void undoLoadedEffects() {
+        for (BuildingEffect effect : buildingEffects) {
+            if (active) {
+                effect.remove();
+            }
+            effect.getFaction().getBuildingEffects().remove(effect);
+            effect.getFaction().getTickingBuildingEffects().remove(effect);
+        }
+        buildingEffects.clear();
+        active = false;
     }
 
     private boolean hasBlockDependentEffects() {
