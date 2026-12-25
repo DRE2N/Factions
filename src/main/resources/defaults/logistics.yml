@@ -14,6 +14,8 @@ muster:
   shareOptions: [0, 10, 25, 50]
 
 caravan:
+  # Blocks a caravan travels per minute while no player is near (10 to 1000). Where players are, it walks.
+  blocksPerMinute: 120
   # Health of a caravan carrier while it is visible in the world (1 to 1024; Minecraft caps health at 1024).
   health: 400
   # Extra health for alliances with the "Stronger caravans" policy. 0.5 = +50%.

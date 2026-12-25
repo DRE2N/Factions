@@ -22,6 +22,7 @@ public final class LogisticsConfig {
         DISPATCH_INTERVAL("muster.dispatchIntervalMinutes", 30, 5, 1440, false),
         MIN_CARGO("muster.minCargoPerCaravan", 10, 1, 100000, false),
         MAX_CARGO("muster.maxCargoPerCaravan", 200, 1, 100000, false),
+        CARAVAN_SPEED("caravan.blocksPerMinute", 120, 10, 1000, false),
         CARAVAN_HEALTH("caravan.health", 400, 1, 1024, false),
         STRONGER_CARAVANS_BONUS("caravan.strongerCaravansHealthBonus", 0.5, 0, 10, true),
         RAID_LOOT_SHARE("raid.lootShare", 0.3, 0, 1, true),
@@ -104,6 +105,10 @@ public final class LogisticsConfig {
         List<String> errors = new ArrayList<>();
         for (Value value : Value.values()) {
             if (!config.contains(value.path)) {
+                if (value == Value.CARAVAN_SPEED) {
+                    // Files from before this setting stay valid
+                    continue;
+                }
                 errors.add("Missing '" + value.path + "'.");
                 continue;
             }
@@ -163,6 +168,11 @@ public final class LogisticsConfig {
     /** Most goods (materiel and supplies together) one caravan can carry. */
     public int getMaxCargoPerCaravan() {
         return (int) get(Value.MAX_CARGO);
+    }
+
+    /** How fast caravans travel while no player is near. */
+    public int getCaravanBlocksPerMinute() {
+        return (int) get(Value.CARAVAN_SPEED);
     }
 
     public int getCaravanHealth() {

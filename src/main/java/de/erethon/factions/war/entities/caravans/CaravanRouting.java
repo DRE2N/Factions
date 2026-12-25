@@ -41,7 +41,8 @@ import java.util.Set;
 
 public class CaravanRouting implements Listener {
 
-    private static final int TIME_BETWEEN_NODES = 20 * 60;
+    private static final int UPDATE_SECONDS = 5;
+    private static final int UPDATES_PER_MINUTE = 60 / UPDATE_SECONDS;
     /** The road map prepares itself right after the server started. */
     private static final int START_DELAY = 20 * 5;
 
@@ -51,6 +52,7 @@ public class CaravanRouting implements Listener {
     private final Map<CaravanChunkPos, ActiveCaravanRoute> chunksPosToRoutes = new HashMap<>();
     private final Map<ActiveCaravanRoute, UUID> realCaravanIds = new HashMap<>();
     private final CaravanRoutePlanner planner;
+    private int updates;
     /** Where caravans start and end in a region. */
     private final Map<Region, RoadMap.Point> stops = new HashMap<>();
 
@@ -61,7 +63,7 @@ public class CaravanRouting implements Listener {
                 Bukkit.getScheduler().runTask(plugin, task);
             }
         }, System::currentTimeMillis, FLogger.WARN::log);
-        plugin.getServer().getScheduler().scheduleSyncRepeatingTask(plugin, this::updateRoutes, START_DELAY, TIME_BETWEEN_NODES);
+        plugin.getServer().getScheduler().scheduleSyncRepeatingTask(plugin, this::updateRoutes, START_DELAY, 20 * UPDATE_SECONDS);
         loadActiveRoutesFromDatabase();
     }
 
@@ -281,8 +283,9 @@ public class CaravanRouting implements Listener {
     // We process routes every x seconds, so they "move" through the world
     // Even when they are not in loaded chunks
     private void updateRoutes() {
-        stops.clear();
-        boolean anyActive = !activeRoutes.isEmpty();
+        boolean fullMinute = updates++ % UPDATES_PER_MINUTE == 0;
+        boolean save = fullMinute && !activeRoutes.isEmpty();
+        double blocks = plugin.getLogisticsConfig().getCaravanBlocksPerMinute() / (double) UPDATES_PER_MINUTE;
         for (ActiveCaravanRoute route : List.copyOf(activeRoutes)) {
             discardStaleVisual(route);
             if (hasRealCaravan(route)) {
@@ -290,15 +293,17 @@ public class CaravanRouting implements Listener {
             }
             if (!route.hasWay()) {
                 findWayFor(route);
-            } else if (route.isAtEnd()) {
+                continue;
+            }
+            route.travel(blocks, node -> canAppear(route, node));
+            if (route.isAtEnd()) {
                 onCaravanArrived(route);
                 activeRoutes.remove(route);
                 discardVisual(route);
-            } else {
-                route.advance();
+                save = true;
             }
         }
-        if (anyActive) {
+        if (save) {
             saveActiveRoutesToDatabase();
         }
         // Keep a map of chunk positions to routes. If one of those chunks gets loaded, spawn in the real NPC caravan
@@ -311,11 +316,15 @@ public class CaravanRouting implements Listener {
             int chunkX = currentNode.x() >> 4;
             int chunkZ = currentNode.z() >> 4;
             chunksPosToRoutes.put(new CaravanChunkPos(chunkX, chunkZ), route);
-            if (route.route().start().getWorld().isChunkLoaded(chunkX, chunkZ) && !hasRealCaravan(route)) {
+            if (canAppear(route, currentNode) && !hasRealCaravan(route)) {
                 spawnRealCaravan(route);
             }
         }
+        if (!fullMinute) {
+            return;
+        }
         // So that factions do not have to wait for the search when they send one
+        stops.clear();
         for (RegionCache cache : plugin.getRegionManager()) {
             for (Region region : cache) {
                 if (region instanceof WarRegion warRegion && warRegion.getAlliance() != null) {
@@ -323,6 +332,11 @@ public class CaravanRouting implements Listener {
                 }
             }
         }
+    }
+
+    private static boolean canAppear(ActiveCaravanRoute caravan, RoadMap.Point node) {
+        Region start = caravan.route().start();
+        return start.getAlliance() != null && start.getWorld().isChunkLoaded(node.x() >> 4, node.z() >> 4);
     }
 
     /** Caravans that were on the road before routes were planned automatically start again. */

@@ -7,10 +7,13 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class ActiveCaravanRoute {
     private CaravanRoute route;
     private int currentNodeIndex;
+    /** Blocks since the current node. */
+    private double travelled;
     private final int supplies;
     private final Map<Resource, Integer> cargo;
     private final int senderFactionId;
@@ -63,6 +66,28 @@ public final class ActiveCaravanRoute {
     public void advance() {
         if (!isAtEnd()) {
             currentNodeIndex++;
+        }
+    }
+
+    /**
+     * Moves along the way without being in the world.
+     *
+     * @param stop whether to go no further than this node for now
+     */
+    void travel(double blocks, @NotNull Predicate<RoadMap.Point> stop) {
+        travelled += blocks;
+        while (!isAtEnd()) {
+            RoadMap.Point from = currentNode(), to = nextNode();
+            double distance = Math.hypot(to.x() - from.x(), to.z() - from.z());
+            if (travelled < distance) {
+                return;
+            }
+            travelled -= distance;
+            advance();
+            if (stop.test(to)) {
+                travelled = 0;
+                return;
+            }
         }
     }
 

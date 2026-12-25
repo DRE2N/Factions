@@ -28,6 +28,7 @@ class LogisticsConfigTest {
         assertEquals(defaults.getDispatchIntervalMinutes(), loaded.getDispatchIntervalMinutes());
         assertEquals(defaults.getMinCargoPerCaravan(), loaded.getMinCargoPerCaravan());
         assertEquals(defaults.getMaxCargoPerCaravan(), loaded.getMaxCargoPerCaravan());
+        assertEquals(defaults.getCaravanBlocksPerMinute(), loaded.getCaravanBlocksPerMinute());
         assertEquals(defaults.getCaravanHealth(), loaded.getCaravanHealth());
         assertEquals(defaults.getStrongerCaravansHealthBonus(), loaded.getStrongerCaravansHealthBonus());
         assertEquals(defaults.getRaidLootShare(), loaded.getRaidLootShare());
@@ -58,6 +59,16 @@ class LogisticsConfigTest {
         assertTrue(errors.stream().anyMatch(e -> e.contains("listed twice")), errors.toString());
         assertTrue(errors.stream().anyMatch(e -> e.contains("'200'")), errors.toString());
         assertTrue(errors.stream().anyMatch(e -> e.contains("escort.radius")), errors.toString());
+    }
+
+    @Test
+    void filesWithoutACaravanSpeedStayValid() {
+        YamlConfiguration file = defaultFile();
+        file.set("caravan.blocksPerMinute", null);
+        assertEquals(List.of(), LogisticsConfig.validate(file));
+        assertEquals(LogisticsConfig.defaults().getCaravanBlocksPerMinute(), LogisticsConfig.load(file).getCaravanBlocksPerMinute());
+        file.set("caravan.blocksPerMinute", 0);
+        assertEquals(1, LogisticsConfig.validate(file).size());
     }
 
     @Test
