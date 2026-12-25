@@ -98,6 +98,12 @@ class CaravanRoutePlannerTest {
     }
 
     @Test
+    void nodesKnowWhetherTheyAreOnARoad() {
+        List<RoadMap.Point> way = List.of(new RoadMap.Point(0, 0, true), new RoadMap.Point(16, 0, true), new RoadMap.Point(30, 0));
+        assertEquals(way, CaravanRoutePlanner.nodes(way));
+    }
+
+    @Test
     void nodesAreCloseTogether() {
         List<RoadMap.Point> nodes = CaravanRoutePlanner.nodes(List.of(TOWN, TOWN, new RoadMap.Point(100, 37), new RoadMap.Point(103, -200)));
         assertEquals(new RoadMap.Point(103, -200), nodes.getLast());

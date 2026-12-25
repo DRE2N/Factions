@@ -54,7 +54,7 @@ record SavedCaravan(int startRegion, int endRegion, @NotNull List<RoadMap.Point>
     void write(@NotNull ConfigurationSection section) {
         section.set("startRegion", startRegion);
         section.set("endRegion", endRegion);
-        section.set("nodes", String.join(";", nodes.stream().map(node -> node.x() + "," + node.z()).toList()));
+        section.set("nodes", String.join(";", nodes.stream().map(node -> node.x() + "," + node.z() + (node.road() ? ",road" : "")).toList()));
         section.set("currentNodeIndex", currentNodeIndex);
         section.set("supplies", supplies);
         section.set("senderFaction", senderFaction);
@@ -69,7 +69,7 @@ record SavedCaravan(int startRegion, int endRegion, @NotNull List<RoadMap.Point>
         try {
             for (String node : raw.split(";")) {
                 String[] parts = node.split(",");
-                nodes.add(new RoadMap.Point(Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim())));
+                nodes.add(new RoadMap.Point(Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim()), parts.length > 2));
             }
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             return List.of();

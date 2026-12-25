@@ -22,7 +22,7 @@ class SavedCaravanTest {
 
     @Test
     void keepsItsWay() throws InvalidConfigurationException {
-        SavedCaravan caravan = new SavedCaravan(27, 38, List.of(new RoadMap.Point(-5, 10), new RoadMap.Point(11, 10)), 1, 12,
+        SavedCaravan caravan = new SavedCaravan(27, 38, List.of(new RoadMap.Point(-5, 10, true), new RoadMap.Point(11, 10)), 1, 12,
                 Map.of(Resource.WEAPONS, 30), 4);
         YamlConfiguration config = new YamlConfiguration();
         caravan.write(config.createSection("active.0"));

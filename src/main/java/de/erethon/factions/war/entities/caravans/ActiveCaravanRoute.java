@@ -10,6 +10,10 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 public final class ActiveCaravanRoute {
+
+    /** Nodes to go back at most to appear on a road. */
+    private static final int STEPS_BACK = 6;
+
     private CaravanRoute route;
     private int currentNodeIndex;
     /** Blocks since the current node. */
@@ -86,6 +90,30 @@ public final class ActiveCaravanRoute {
             advance();
             if (stop.test(to)) {
                 travelled = 0;
+                return;
+            }
+        }
+    }
+
+    /** @return where the caravan is between its nodes */
+    @NotNull RoadMap.Point place() {
+        RoadMap.Point from = currentNode(), to = nextNode();
+        double distance = Math.hypot(to.x() - from.x(), to.z() - from.z());
+        double along = distance == 0 ? 0 : Math.min(1, travelled / distance);
+        return new RoadMap.Point((int) Math.round(from.x() + (to.x() - from.x()) * along), (int) Math.round(from.z() + (to.z() - from.z()) * along));
+    }
+
+    /**
+     * Gets ready to appear in the world. A caravan that is not on a road goes back to where it left one, if that is close.
+     *
+     * @param usable whether the caravan could appear at this node
+     */
+    void appear(@NotNull Predicate<RoadMap.Point> usable) {
+        travelled = 0;
+        for (int i = currentNodeIndex; i >= Math.max(0, currentNodeIndex - STEPS_BACK); i--) {
+            RoadMap.Point node = route.nodes().get(i);
+            if (node.road() && usable.test(node)) {
+                currentNodeIndex = i;
                 return;
             }
         }

@@ -280,6 +280,15 @@ public class CaravanRouting implements Listener {
         return java.util.Collections.unmodifiableSet(activeRoutes);
     }
 
+    /** @return where the caravan is right now, null if it still waits for its way */
+    public @Nullable RoadMap.Point getPlace(@NotNull ActiveCaravanRoute route) {
+        UUID uuid = realCaravanIds.get(route);
+        if (uuid != null && ((CraftWorld) route.route().start().getWorld()).getHandle().getEntity(uuid) instanceof CaravanCarrier carrier) {
+            return new RoadMap.Point(carrier.getBlockX(), carrier.getBlockZ());
+        }
+        return route.hasWay() ? route.place() : null;
+    }
+
     // We process routes every x seconds, so they "move" through the world
     // Even when they are not in loaded chunks
     private void updateRoutes() {
@@ -391,8 +400,9 @@ public class CaravanRouting implements Listener {
             return;
         }
         discardVisual(route);
-        RoadMap.Point node = route.currentNode();
         World world = route.route().start().getWorld();
+        route.appear(place -> canAppear(route, place));
+        RoadMap.Point node = RoadSpot.near(world, route.currentNode());
         double y = world.getHighestBlockYAt(node.x(), node.z(), HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1;
         CaravanCarrier carrier = new CaravanCarrier(world, node.x() + 0.5, y, node.z() + 0.5, route.route().start().getAlliance(), route, this);
         ((CraftWorld) world).getHandle().addFreshEntity(carrier);

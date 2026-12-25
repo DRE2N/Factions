@@ -29,6 +29,24 @@ class ActiveCaravanRouteTest {
     }
 
     @Test
+    void isBetweenItsNodes() {
+        caravan.travel(20, node -> false);
+        assertEquals(new RoadMap.Point(20, 0), caravan.place());
+        caravan.travel(500, node -> false);
+        assertEquals(new RoadMap.Point(32, 10), caravan.place());
+    }
+
+    @Test
+    void appearsWhereItLeftTheRoad() {
+        ActiveCaravanRoute caravan = new ActiveCaravanRoute(new CaravanRoute(null, null, List.of(new RoadMap.Point(0, 0, true),
+                new RoadMap.Point(16, 0, true), new RoadMap.Point(32, 0), new RoadMap.Point(48, 0))), 2, 5, Map.of(), -1);
+        caravan.appear(node -> false);
+        assertEquals(2, caravan.currentNodeIndex());
+        caravan.appear(node -> true);
+        assertEquals(1, caravan.currentNodeIndex());
+    }
+
+    @Test
     void doesNotSkipPlacesWithPlayers() {
         caravan.travel(500, node -> node.x() == 16);
         assertEquals(1, caravan.currentNodeIndex());

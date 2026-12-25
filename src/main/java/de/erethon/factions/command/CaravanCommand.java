@@ -11,6 +11,9 @@ import de.erethon.factions.war.entities.caravans.CaravanRoute;
 import de.erethon.factions.war.entities.caravans.CaravanRouting;
 import de.erethon.factions.war.entities.caravans.SupplyRoute;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -21,6 +24,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class CaravanCommand extends FCommand {
 
@@ -78,8 +82,7 @@ public class CaravanCommand extends FCommand {
             routing.startRoute(new ActiveCaravanRoute(route, supplies, Map.of(), -1), true);
             sender.sendMessage(Component.text("Started a caravan with " + supplies + " supplies on a route of " + route.nodes().size() + " nodes."));
         } else if (sender instanceof Player player) {
-            showRoute(player, route);
-            sender.sendMessage(Component.text("Showing the route of " + route.nodes().size() + " nodes around you for " + SHOW_SECONDS + " seconds."));
+            show(player, route);
         } else {
             sender.sendMessage(Component.text("Only players can show caravan routes."));
         }
@@ -92,14 +95,45 @@ public class CaravanCommand extends FCommand {
         }
         for (ActiveCaravanRoute caravan : routing.getActiveRoutes()) {
             CaravanRoute route = caravan.route();
-            String place = "waiting for a route";
-            if (caravan.hasWay()) {
-                RoadMap.Point node = caravan.currentNode();
-                place = "at " + node.x() + ", " + node.z() + " (node " + (caravan.currentNodeIndex() + 1) + "/" + route.nodes().size() + ")";
+            RoadMap.Point place = routing.getPlace(caravan);
+            String where = place == null ? "waiting for a route"
+                    : "at " + place.x() + ", " + place.z() + " (node " + (caravan.currentNodeIndex() + 1) + "/" + route.nodes().size() + ")";
+            Component line = Component.text(route.start().getName() + " -> " + route.end().getName() + ": " + where
+                    + ", supplies " + caravan.supplies() + ", cargo " + CaravanRouting.describeCargo(caravan.cargo()));
+            if (place != null && sender instanceof Player) {
+                line = line.hoverEvent(Component.text("Click to teleport to this caravan")).clickEvent(click(player -> teleport(player, routing, caravan)))
+                        .append(Component.text(" [Show route]", NamedTextColor.GOLD).hoverEvent(Component.text("Click to see the route around you"))
+                                .clickEvent(click(player -> show(player, route))));
             }
-            sender.sendMessage(Component.text(route.start().getName() + " -> " + route.end().getName() + ": " + place
-                    + ", supplies " + caravan.supplies() + ", cargo " + CaravanRouting.describeCargo(caravan.cargo())));
+            sender.sendMessage(line);
         }
+    }
+
+    private static ClickEvent click(Consumer<Player> action) {
+        return ClickEvent.callback(audience -> {
+            if (audience instanceof Player player && FPermissionUtil.isBypass(player)) {
+                action.accept(player);
+            }
+        }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).build());
+    }
+
+    private void teleport(Player player, CaravanRouting routing, ActiveCaravanRoute caravan) {
+        RoadMap.Point place = routing.getActiveRoutes().contains(caravan) ? routing.getPlace(caravan) : null;
+        if (place == null) {
+            player.sendMessage(Component.text("This caravan is not on the road any more."));
+            return;
+        }
+        World world = caravan.route().start().getWorld();
+        world.getChunkAtAsync(place.x() >> 4, place.z() >> 4).thenAccept(chunk -> {
+            int y = world.getHighestBlockYAt(place.x(), place.z(), HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1;
+            Location look = player.getLocation();
+            player.teleportAsync(new Location(world, place.x() + 0.5, y, place.z() + 0.5, look.getYaw(), look.getPitch()));
+        });
+    }
+
+    private void show(Player player, CaravanRoute route) {
+        showRoute(player, route);
+        player.sendMessage(Component.text("Showing the route of " + route.nodes().size() + " nodes around you for " + SHOW_SECONDS + " seconds."));
     }
 
     private void showRoute(Player player, CaravanRoute route) {

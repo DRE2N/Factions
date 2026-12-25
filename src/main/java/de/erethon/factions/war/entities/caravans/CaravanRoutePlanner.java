@@ -146,9 +146,12 @@ public final class CaravanRoutePlanner {
             RoadMap.Point from = bends.get(i - 1), to = bends.get(i);
             int dx = to.x() - from.x(), dz = to.z() - from.z();
             int steps = (int) Math.ceil(Math.hypot(dx, dz) / NODE_DISTANCE);
-            for (int step = 1; step <= steps; step++) {
+            for (int step = 1; step < steps; step++) {
                 double along = step / (double) steps;
                 nodes.add(new RoadMap.Point((int) Math.round(from.x() + dx * along), (int) Math.round(from.z() + dz * along)));
+            }
+            if (steps > 0) {
+                nodes.add(to);
             }
         }
         return List.copyOf(nodes);
