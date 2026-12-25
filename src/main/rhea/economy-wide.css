@@ -135,3 +135,6 @@ aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; d
 /* 27px rows on the 9px glyph grid keep each upgrade button on its own rows. */
 .upgrade-grid { top: 99px; }
 .front .front-note { width: 410px; bottom: 2px; }
+/* What came of the last click, between the pager and the refresh button. */
+.notice { position: absolute; left: 244px; top: 240px; width: 314px; height: 29px; }
+.notice span { display: block; width: 314px; height: 29px; align-content: center; font-size: 13px; line-height: 14px; }

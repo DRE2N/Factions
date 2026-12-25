@@ -1210,6 +1210,7 @@ rhea:
   map_front: "Frontlager wählen"
   muster_send_now: "Jetzt senden"
   muster_send_hover: "Sendet sofort und startet den Zeitgeber neu: <arg:0>"
+  muster_sent: "Karawane unterwegs nach <arg:0>: <arg:1>"
   front_regions: "Regionen deiner Allianz"
   front_none: "Deine Allianz hält keine Kriegsregion"
   front_supplies: "Reparaturvorräte <arg:0> / <arg:1>"

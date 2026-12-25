@@ -1210,6 +1210,7 @@ rhea:
   map_front: "Choose a front depot"
   muster_send_now: "Send now"
   muster_send_hover: "Sends now and restarts the timer: <arg:0>"
+  muster_sent: "Caravan on its way to <arg:0>: <arg:1>"
   front_regions: "Your alliance's regions"
   front_none: "Your alliance holds no war region"
   front_supplies: "Repair supplies <arg:0> / <arg:1>"

@@ -1,9 +1,11 @@
 package de.erethon.factions.command;
 
 import de.erethon.factions.command.logic.FCommand;
+import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionClaims;
+import de.erethon.factions.region.WarRegion;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 
@@ -31,5 +33,8 @@ public class ClaimCommand extends FCommand {
             return;
         }
         RegionClaims.claim(fPlayer, region);
+        if (region instanceof WarRegion) {
+            sender.sendMessage(FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
+        }
     }
 }

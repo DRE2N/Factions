@@ -39,8 +39,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /**
@@ -56,6 +59,8 @@ public final class FactionWarUi {
 
     private final FactionEconomyUi ui;
     private final Factions plugin = Factions.get();
+    /** What the next page tells a player about their last click, as they do not see the chat behind it. */
+    private final Map<UUID, Component> notices = new HashMap<>();
 
     FactionWarUi(FactionEconomyUi ui) {
         this.ui = ui;
@@ -112,7 +117,7 @@ public final class FactionWarUi {
             ui.put(page, "option_" + i, share(order, good) == value ? label.color(COPPER) : label);
             page.action("share:" + i, click -> {
                 if (!canEdit(click, faction)) {
-                    click.sendMessage(FMessage.WAR_MUSTER_NO_PERMISSION.message());
+                    tell(click, FMessage.WAR_MUSTER_NO_PERMISSION.message());
                 } else {
                     setShare(order, good, value);
                     faction.saveData();
@@ -136,9 +141,9 @@ public final class FactionWarUi {
                 : ui.tr(player, "muster_fronts", Component.text(destinations.size())));
         page.action("muster:front", click -> {
             if (!canEdit(click, faction)) {
-                click.sendMessage(FMessage.WAR_MUSTER_NO_PERMISSION.message());
+                tell(click, FMessage.WAR_MUSTER_NO_PERMISSION.message());
             } else if (destinations.isEmpty()) {
-                click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
+                tell(click, FMessage.WAR_MUSTER_NO_ROUTE.message());
             } else {
                 if (chooseFront(click, faction, destinations, destination, false)) {
                     return;
@@ -153,17 +158,10 @@ public final class FactionWarUi {
         page.hover("muster:send", ui.tr(player, "muster_send_hover", Component.text(plan.describe())));
         page.action("muster:send", click -> {
             if (!canEdit(click, faction)) {
-                click.sendMessage(FMessage.WAR_MUSTER_NO_PERMISSION.message());
+                tell(click, FMessage.WAR_MUSTER_NO_PERMISSION.message());
             } else {
-                switch (dispatcher.sendMusterNow(faction)) {
-                    case NO_DESTINATION -> click.sendMessage(FMessage.WAR_MUSTER_NO_DESTINATION.message());
-                    case NO_ROUTE -> click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
-                    case ROUTE_SEARCHING -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_SEARCHING.message());
-                    case ROUTE_UNAVAILABLE -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_UNAVAILABLE.message());
-                    case NOTHING_TO_SEND -> click.sendMessage(FMessage.WAR_MUSTER_NOTHING_TO_SEND.message());
-                    case SENT -> {
-                    }
-                }
+                SupplyDispatcher.Shipment shipment = dispatcher.planMuster(faction);
+                tell(click, sendResult(click, dispatcher.sendMusterNow(faction), shipment, FMessage.WAR_MUSTER_NOTHING_TO_SEND));
             }
             showLogistics(click, faction, current, chosen);
         });
@@ -181,6 +179,19 @@ public final class FactionWarUi {
         long minutes = (plugin.getWar().getSupplyDispatcher().getTimeUntilNextDispatch(faction) + 59_999) / 60_000;
         Component amount = Component.text(plan.total(), plan.total() >= plugin.getLogisticsConfig().getMinCargoPerCaravan() ? SEA : NamedTextColor.RED);
         return minutes <= 0 ? ui.tr(player, "muster_due", amount) : ui.tr(player, "muster_next", Component.text(minutes), amount);
+    }
+
+    /** @param shipment what was planned right before it was sent */
+    private Component sendResult(Player player, SupplyDispatcher.Result result, SupplyDispatcher.Shipment shipment, FMessage nothingToSend) {
+        return switch (result) {
+            case NO_DESTINATION -> FMessage.WAR_MUSTER_NO_DESTINATION.message();
+            case NO_ROUTE -> FMessage.WAR_MUSTER_NO_ROUTE.message();
+            case ROUTE_SEARCHING -> FMessage.WAR_MUSTER_ROUTE_SEARCHING.message();
+            case ROUTE_UNAVAILABLE -> FMessage.WAR_MUSTER_ROUTE_UNAVAILABLE.message();
+            case NOTHING_TO_SEND -> nothingToSend.message();
+            case SENT -> ui.tr(player, "muster_sent", Component.text(shipment.route().route().end().getName()),
+                    Component.text(shipment.describe())).color(NamedTextColor.GREEN);
+        };
     }
 
     /** @return why no caravan can leave, null if its way is known */
@@ -251,7 +262,7 @@ public final class FactionWarUi {
         if (!isFront(faction, region, chest)) {
             Component problem = getFrontProblem(player, faction, region, chest);
             if (problem != null) {
-                player.sendMessage(problem);
+                tell(player, problem);
             } else if (chest) {
                 faction.getAlliance().getWarChest().setDestinationRegionId(region.getId());
                 faction.getAlliance().saveData();
@@ -296,7 +307,8 @@ public final class FactionWarUi {
     public void showChest(Player player, Faction faction, int listPage, int selected) {
         Alliance alliance = faction.getAlliance();
         if (alliance == null) {
-            player.sendMessage(FMessage.ERROR_PLAYER_IS_NOT_IN_AN_ALLIANCE.message());
+            tell(player, FMessage.ERROR_PLAYER_IS_NOT_IN_AN_ALLIANCE.message());
+            showLogistics(player, faction, 0, 0);
             return;
         }
         SupplyDispatcher dispatcher = plugin.getWar().getSupplyDispatcher();
@@ -333,13 +345,15 @@ public final class FactionWarUi {
             ui.put(page, "option_" + i, amount < 0 ? ui.tr(player, "chest_donate_all") : ui.tr(player, "chest_donate_option", Component.text(amount)));
             page.action("donate:" + i, click -> {
                 if (!canEdit(click, faction)) {
-                    click.sendMessage(FMessage.WAR_CHEST_NO_DONATE_PERMISSION.message());
+                    tell(click, FMessage.WAR_CHEST_NO_DONATE_PERMISSION.message());
                 } else {
                     int moved = dispatcher.donate(faction, good, amount < 0 ? Integer.MAX_VALUE : amount);
                     if (moved <= 0) {
-                        click.sendMessage(FMessage.WAR_CHEST_NOTHING_DONATED.message());
+                        tell(click, FMessage.WAR_CHEST_NOTHING_DONATED.message());
                     } else {
-                        alliance.sendMessage(FMessage.WAR_CHEST_DONATED.message(Component.text(faction.getName()), Component.text(moved), goodName(click, good)));
+                        Component donated = FMessage.WAR_CHEST_DONATED.message(Component.text(faction.getName()), Component.text(moved), goodName(click, good));
+                        alliance.sendMessage(donated);
+                        tell(click, donated);
                         plugin.getWarCampaign().award(plugin.getFPlayerCache().getByPlayer(click), TrackEvent.DONATION, moved / 10);
                     }
                 }
@@ -362,9 +376,9 @@ public final class FactionWarUi {
                 : ui.tr(player, "muster_fronts", Component.text(destinations.size())));
         page.action("chest:front", click -> {
             if (!isLeader(click, faction)) {
-                click.sendMessage(FMessage.WAR_CHEST_NO_SEND_PERMISSION.message());
+                tell(click, FMessage.WAR_CHEST_NO_SEND_PERMISSION.message());
             } else if (destinations.isEmpty()) {
-                click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
+                tell(click, FMessage.WAR_MUSTER_NO_ROUTE.message());
             } else {
                 if (chooseFront(click, faction, destinations, destination, true)) {
                     return;
@@ -379,17 +393,10 @@ public final class FactionWarUi {
         page.hover("chest:send", ui.tr(player, "chest_send_hover", Component.text(plan.describe())));
         page.action("chest:send", click -> {
             if (!isLeader(click, faction)) {
-                click.sendMessage(FMessage.WAR_CHEST_NO_SEND_PERMISSION.message());
+                tell(click, FMessage.WAR_CHEST_NO_SEND_PERMISSION.message());
             } else {
-                switch (dispatcher.sendChest(faction, alliance)) {
-                    case NO_DESTINATION -> click.sendMessage(FMessage.WAR_MUSTER_NO_DESTINATION.message());
-                    case NO_ROUTE -> click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
-                    case ROUTE_SEARCHING -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_SEARCHING.message());
-                    case ROUTE_UNAVAILABLE -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_UNAVAILABLE.message());
-                    case NOTHING_TO_SEND -> click.sendMessage(FMessage.WAR_CHEST_EMPTY.message());
-                    case SENT -> {
-                    }
-                }
+                SupplyDispatcher.Shipment shipment = dispatcher.planChest(alliance, dispatcher.getChestDestination(alliance));
+                tell(click, sendResult(click, dispatcher.sendChest(faction, alliance), shipment, FMessage.WAR_CHEST_EMPTY));
             }
             showChest(click, faction, current, chosen);
         });
@@ -409,7 +416,8 @@ public final class FactionWarUi {
     public void showEffort(Player player, Faction faction, int listPage, int selected) {
         Alliance alliance = faction.getAlliance();
         if (alliance == null) {
-            player.sendMessage(FMessage.ERROR_PLAYER_IS_NOT_IN_AN_ALLIANCE.message());
+            tell(player, FMessage.ERROR_PLAYER_IS_NOT_IN_AN_ALLIANCE.message());
+            showLogistics(player, faction, 0, 0);
             return;
         }
         WarCampaign campaign = plugin.getWarCampaign();
@@ -455,13 +463,15 @@ public final class FactionWarUi {
                 ui.put(page, "option_" + i, amount < 0 ? ui.tr(player, "chest_donate_all") : ui.tr(player, "chest_donate_option", Component.text(amount)));
                 page.action("donate:" + i, click -> {
                     if (!canEdit(click, faction)) {
-                        click.sendMessage(FMessage.WAR_CHEST_NO_DONATE_PERMISSION.message());
+                        tell(click, FMessage.WAR_CHEST_NO_DONATE_PERMISSION.message());
                     } else {
                         int moved = campaign.donate(faction, plugin.getFPlayerCache().getByPlayer(click), good, amount < 0 ? Integer.MAX_VALUE : amount);
                         if (moved <= 0) {
-                            click.sendMessage(FMessage.WAR_EFFORT_NOTHING_DONATED.message());
+                            tell(click, FMessage.WAR_EFFORT_NOTHING_DONATED.message());
                         } else {
-                            alliance.sendMessage(FMessage.WAR_EFFORT_DONATED.message(Component.text(faction.getName()), Component.text(moved), effortGoodName(click, good)));
+                            Component donated = FMessage.WAR_EFFORT_DONATED.message(Component.text(faction.getName()), Component.text(moved), effortGoodName(click, good));
+                            alliance.sendMessage(donated);
+                            tell(click, donated);
                         }
                     }
                     showEffort(click, faction, current, chosen);
@@ -548,11 +558,11 @@ public final class FactionWarUi {
                 page.action("donate:0", click -> {
                     FPlayer voter = plugin.getFPlayerCache().getByPlayer(click);
                     if (voter == null || !poll.canParticipate(voter)) {
-                        click.sendMessage(FMessage.WAR_EDICT_VOTE_NOT_ALLOWED.message());
+                        tell(click, FMessage.WAR_EDICT_VOTE_NOT_ALLOWED.message());
                     } else if (poll.toggleVote(voter, edict.id())) {
-                        click.sendMessage(FMessage.WAR_EDICT_VOTE_SET.message(edict.name(german)));
+                        tell(click, FMessage.WAR_EDICT_VOTE_SET.message(edict.name(german)));
                     } else {
-                        click.sendMessage(FMessage.WAR_EDICT_VOTE_REMOVED.message(edict.name(german)));
+                        tell(click, FMessage.WAR_EDICT_VOTE_REMOVED.message(edict.name(german)));
                     }
                     showEdicts(click, faction, current, chosen);
                 });
@@ -678,11 +688,13 @@ public final class FactionWarUi {
             ui.put(page, "detail_note", ui.tr(player, "front_take_command"));
             page.action("front:command", click -> {
                 if (!canEdit(click, faction)) {
-                    click.sendMessage(FMessage.ERROR_NO_PERMISSION.message());
+                    tell(click, FMessage.ERROR_NO_PERMISSION.message());
                 } else if (tracker.getOperatingFaction() == null && tracker.canOperate(faction)) {
                     tracker.setOperatingFaction(faction);
                     region.saveData();
-                    click.sendMessage(FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
+                    tell(click, FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
+                } else {
+                    tell(click, FMessage.ERROR_REGION_ALREADY_CLAIMED.message());
                 }
                 showFront(click, faction, current, region);
             });
@@ -695,7 +707,7 @@ public final class FactionWarUi {
 
     private void upgradeButton(Player player, Faction faction, Rhea.DialogBuilder page, int slot, WarObjectiveUpgrade upgrade, WarRegion region, int listPage) {
         RegionalWarTracker tracker = region.getRegionalWarTracker();
-        Component name = ui.tr(player, "upgrade_" + upgrade.name().toLowerCase(Locale.ROOT));
+        Component name = upgradeName(player, upgrade);
         if (upgrade == WarObjectiveUpgrade.WAYPOINT && !tracker.getTier().supportsWaypoint()) {
             ui.put(page, "option_" + slot, name.append(Component.text("  -")).color(NamedTextColor.GRAY));
             page.hover("upgrade:" + slot, ui.tr(player, "upgrade_unsupported"));
@@ -723,18 +735,23 @@ public final class FactionWarUi {
         });
     }
 
+    private Component upgradeName(Player player, WarObjectiveUpgrade upgrade) {
+        return ui.tr(player, "upgrade_" + upgrade.name().toLowerCase(Locale.ROOT));
+    }
+
     private void buy(Player player, Faction faction, WarRegion region, WarObjectiveUpgrade upgrade) {
         RegionalWarTracker tracker = region.getRegionalWarTracker();
+        Component name = upgradeName(player, upgrade);
         WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(faction.getAlliance(), upgrade, tracker.getUpgradeLevel(upgrade) + 1);
         switch (tracker.buyUpgrade(faction, upgrade, player)) {
-            case NOT_OPERATOR -> player.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR.message(region.getName()));
-            case NOT_SUPPORTED -> player.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED.message(upgrade.name()));
-            case MAX_LEVEL -> player.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED.message(upgrade.name()));
-            case MISSING_DEPOT -> player.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING.message(String.join(", ", tracker.getMissingDepotCost(cost))));
-            case MISSING_HERONE -> player.sendMessage(FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(String.valueOf(cost.herone())));
+            case NOT_OPERATOR -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR.message(region.getName()));
+            case NOT_SUPPORTED -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED.message(name));
+            case MAX_LEVEL -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED.message(name));
+            case MISSING_DEPOT -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING.message(String.join(", ", tracker.getMissingDepotCost(cost))));
+            case MISSING_HERONE -> tell(player, FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(String.valueOf(cost.herone())));
             case SUCCESS -> {
                 region.saveData();
-                player.sendMessage(FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));
+                tell(player, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(name, Component.text(region.getName())));
                 if (upgrade == WarObjectiveUpgrade.WAYPOINT) {
                     FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
                 }
@@ -759,7 +776,18 @@ public final class FactionWarUi {
         return regions;
     }
 
+    /** Shows the message on the next war page the player gets to see. */
+    private void tell(Player player, Component message) {
+        notices.put(player.getUniqueId(), ui.local(player, message));
+    }
+
+    /** What all war pages have in common. */
     private void tabs(Player player, Faction faction, Rhea.DialogBuilder page) {
+        Component notice = notices.remove(player.getUniqueId());
+        if (notice != null) {
+            ui.put(page, "notice", notice);
+            page.hover("war:notice", notice);
+        }
         ui.put(page, "tab_logistics", ui.tr(player, "tab_logistics"));
         ui.put(page, "tab_front", ui.tr(player, "tab_front"));
         ui.put(page, "tab_chest", ui.tr(player, "tab_chest"));

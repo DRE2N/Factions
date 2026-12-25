@@ -59,14 +59,13 @@ public final class RegionClaims {
         return account.canAfford(price) ? null : FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(account.getFormatted(price));
     }
 
-    /** Pays for the region and hands it to the faction of the player. Only after {@link #getClaimProblem} found nothing. */
+    /** Pays for the region and hands it to the faction of the player. Nobody is told about war regions. Only after {@link #getClaimProblem} found nothing. */
     public static void claim(@NotNull FPlayer fPlayer, @NotNull Region region) {
         Factions plugin = Factions.get();
         Faction faction = fPlayer.getFaction();
         if (region instanceof WarRegion war) {
             war.getRegionalWarTracker().setOperatingFaction(faction);
             war.saveData();
-            fPlayer.sendMessage(FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
             return;
         }
         ClaimableRegion claimable = (ClaimableRegion) region;
