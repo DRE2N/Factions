@@ -369,6 +369,7 @@ public final class Factions extends EPlugin {
         runTasks();
         loadCommands();
         registerListeners();
+        new de.erethon.factions.player.PlayerListDisplay(this);
         registerAergiaPlaceholders();
         registerCustomEntities();
         if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL")) {

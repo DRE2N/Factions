@@ -2,7 +2,6 @@ package de.erethon.factions.player;
 
 import de.erethon.aergia.ui.UIComponent;
 import de.erethon.factions.Factions;
-import de.erethon.factions.data.FMessage;
 import de.erethon.factions.event.FPlayerCrossRegionEvent;
 import de.erethon.factions.integration.UIFactionsListener;
 import de.erethon.factions.region.PvERegion;
@@ -11,8 +10,6 @@ import de.erethon.factions.region.RegionType;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.data.HCharacter;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.minecraft.world.damagesource.CombatEntry;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -37,8 +34,6 @@ public class FPlayerListener implements Listener {
 
     final Factions plugin = Factions.get();
     final Hecate hecate = Hecate.getInstance();
-    final MiniMessage miniMessage = MiniMessage.miniMessage();
-    final Component heading = miniMessage.deserialize("<gradient:red:dark_red><st>       </st></gradient><dark_gray>]<gray><st> </st> <#ad1c11>Erethon</#ad1c11> <st> </st><dark_gray>[<gradient:dark_red:red><st>       </st></gradient>");
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
@@ -115,22 +110,7 @@ public class FPlayerListener implements Listener {
         if (component != null) {
             component.resetDuration();
         }
-        Component tabHeader = heading.appendNewline();
-        if (region != null) {
-            if (region instanceof PvERegion pve && pve.getLowerLevelBound() != -1 && pve.getUpperLevelBound() != -1) {
-                tabHeader = tabHeader.append(Component.text("Lv. " + pve.getLowerLevelBound() + "-" + pve.getUpperLevelBound()).color(NamedTextColor.YELLOW));
-                tabHeader = tabHeader.append(Component.text(": ").color(NamedTextColor.DARK_GRAY));
-            }
-            tabHeader = tabHeader.append(Component.text(region.getName().replace("_", " ")).color(region.getType().getColor()));
-            tabHeader = tabHeader.append(Component.text(" | ").color(NamedTextColor.DARK_GRAY));
-            tabHeader = tabHeader.append(region.getMode().getName().color(region.getMode().getColor()));
-            if (region.isClaimable() && isUnclaimedForDisplay(region)) {
-                tabHeader = tabHeader.append(Component.text(" (Claimable)").color(NamedTextColor.GREEN));
-            }
-        } else {
-            tabHeader = tabHeader.append(FMessage.GENERAL_WILDERNESS.message().color(NamedTextColor.DARK_GRAY));
-        }
-        fPlayer.getPlayer().sendPlayerListHeader(tabHeader);
+        PlayerListDisplay.update(fPlayer.getPlayer());
         setScaledLevel(fPlayer.getPlayer(), region);
         if (oldRegion != null && oldRegion.getMode().isSafe()) {
             if (region != null && !region.getMode().isSafe()) {
@@ -192,16 +172,6 @@ public class FPlayerListener implements Listener {
             return !isPeaceOperatorInsideCastle(fPlayer, region);
         }
         return !region.isClaimable();
-    }
-
-    private boolean isUnclaimedForDisplay(Region region) {
-        if (region.isOwned()) {
-            return false;
-        }
-        if (region instanceof de.erethon.factions.region.WarRegion warRegion) {
-            return warRegion.getRegionalWarTracker().getOperatingFaction() == null;
-        }
-        return true;
     }
 
     private boolean isPeaceOperatorInsideCastle(FPlayer fPlayer, Region region) {

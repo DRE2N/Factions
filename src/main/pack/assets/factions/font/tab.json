@@ -1,0 +1,129 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\ue600": 1,
+        "\ue601": 2,
+        "\ue602": 4,
+        "\ue603": 8,
+        "\ue604": 16,
+        "\ue605": 32,
+        "\ue606": 64,
+        "\ue607": 128,
+        "\ue608": 256,
+        "\ue610": -1,
+        "\ue611": -2,
+        "\ue612": -4,
+        "\ue613": -8,
+        "\ue614": -16,
+        "\ue615": -32,
+        "\ue616": -64,
+        "\ue617": -128,
+        "\ue618": -256,
+        "\ue620": 0.25,
+        "\ue621": 0.5
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_icons.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\ue630\ue631\ue632"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_rule.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [
+        "\ue640\ue641"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_ends.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue650\ue651"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_0.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue652"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_1.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue653"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_2.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue654"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_3.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue655"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_4.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue656"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_5.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue657"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/tab_bar_6.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        "\ue658"
+      ]
+    },
+    {
+      "type": "ttf",
+      "file": "factions_ui:body.ttf",
+      "shift": [
+        0,
+        0.5
+      ],
+      "size": 10,
+      "oversample": 4
+    }
+  ]
+}

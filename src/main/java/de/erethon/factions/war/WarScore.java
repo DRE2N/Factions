@@ -6,15 +6,8 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FLogger;
-import de.erethon.factions.util.WarMath;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.ShadowColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.NumberConversions;
 
@@ -28,7 +21,6 @@ public class WarScore {
 
     private final Factions plugin = Factions.get();
     private static final int TICK_DURATION = (20 * 60) * 20; // 20 minutes, in ticks
-    private final Component HEADING = MiniMessage.miniMessage().deserialize("<gradient:red:dark_red><st>       </st></gradient><dark_gray>]<gray><st> </st> <#ad1c11>⚔</#ad1c11> <st> </st><dark_gray>[<gradient:dark_red:red><st>       </st></gradient>");
 
     // Scoring
     private final HashMap<Alliance, Integer> totalScore = new HashMap<>();
@@ -40,7 +32,7 @@ public class WarScore {
     private final HashMap<Alliance, Set<Region>> currentOwnership = new HashMap<>();
 
     private BukkitRunnable tickTask;
-    private BukkitRunnable displayTask;
+    private long nextTickMillis;
 
     public WarScore(ConfigurationSection section) {
         // Always initialize all three alliances first
@@ -72,13 +64,6 @@ public class WarScore {
                 playerKillScore.put(alliance, section.getInt("playerKill." + key));
             }
         }
-        displayTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                tickDisplays();
-            }
-        };
-        displayTask.runTaskTimer(plugin, 0, 60);
         tickTask = new BukkitRunnable() {
             @Override
             public void run() {
@@ -88,13 +73,13 @@ public class WarScore {
         tickTask.runTaskTimer(plugin, 0, TICK_DURATION);
     }
 
-    private void tickDisplays() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.sendPlayerListFooter(getTabFooter());
-        }
+    /** Minutes until alliances get points for what they hold, at least 1. */
+    public long getMinutesUntilNextTick() {
+        return Math.max(1, Math.ceilDiv(nextTickMillis - System.currentTimeMillis(), 60_000L));
     }
 
     private void tickScoring() {
+        nextTickMillis = System.currentTimeMillis() + TICK_DURATION * 50L;
         rebuildPotentialPoints();
         if (!plugin.getCurrentWarPhase().isInfluencingScoring()) {
             return;
@@ -245,45 +230,6 @@ public class WarScore {
 
     public int getPotentialPointsNextTick(Alliance alliance) {
         return potentialPointsNextTick.getOrDefault(alliance, 0);
-    }
-
-    private Component getTabFooter() {
-        Component footer = HEADING;
-        footer = footer.append(Component.text("\n")); // No newline() support in the tab footer for some reason
-        // Current victory points
-        Component vpRed = Component.text(totalScore.get(War.ALLIANCE_RED), War.ALLIANCE_RED.getColor());
-        Component vpGreen = Component.text(" " + totalScore.get(War.ALLIANCE_GREEN), War.ALLIANCE_GREEN.getColor());
-        Component vpBlue = Component.text(" " + totalScore.get(War.ALLIANCE_BLUE), War.ALLIANCE_BLUE.getColor());
-        Component vpIcon = Component.text("👑", NamedTextColor.GOLD);
-        footer = footer.append(vpRed.append(vpIcon).append(Component.text(" | ", NamedTextColor.DARK_GRAY)).append(vpGreen).append(vpIcon).append(Component.text(" | ", NamedTextColor.DARK_GRAY)).append(vpBlue).append(vpIcon));
-        footer = footer.append(Component.text("\n"));
-        // Line that shows the current objective distribution with |||||| colored in the alliance color
-        Map<Alliance, Double> distribution = getPotentialPointsDistribution();
-        Component bar = WarMath.getAllianceInfluenceBar(distribution).append(Component.text("\n"));
-
-        // Potential points
-        Component pointsRed = Component.text(" +" + potentialPointsNextTick.get(War.ALLIANCE_RED), War.ALLIANCE_RED.getColor());
-        Component pointsGreen = Component.text(" +" + potentialPointsNextTick.get(War.ALLIANCE_GREEN), War.ALLIANCE_GREEN.getColor());
-        Component pointsBlue = Component.text(" +" + potentialPointsNextTick.get(War.ALLIANCE_BLUE), War.ALLIANCE_BLUE.getColor());
-
-        footer = footer.append(bar);
-        footer = footer.append(pointsRed.append(Component.text(" | ", NamedTextColor.DARK_GRAY)).append(pointsGreen).append(Component.text(" | ", NamedTextColor.DARK_GRAY)).append(pointsBlue));
-        footer = footer.append(Component.text("\n"));
-        footer = footer.shadowColor(ShadowColor.none());
-        return footer;
-
-    }
-
-    private Map<Alliance, Double> getPotentialPointsDistribution() {
-        int totalPotentialPoints = potentialPointsNextTick.values().stream().mapToInt(Integer::intValue).sum();
-        Map<Alliance, Double> distribution = new HashMap<>();
-
-        for (Map.Entry<Alliance, Integer> entry : potentialPointsNextTick.entrySet()) {
-            double percentage = totalPotentialPoints == 0 ? 0 : (entry.getValue() / (double) totalPotentialPoints) * 100;
-            distribution.put(entry.getKey(), percentage);
-        }
-
-        return distribution;
     }
 
 }
