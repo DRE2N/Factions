@@ -1,5 +1,6 @@
 package de.erethon.factions.atmosphere;
 
+import de.erethon.aergia.Aergia;
 import de.erethon.factions.Factions;
 import de.erethon.factions.region.deadlands.DeadLandsService;
 import net.kyori.adventure.sound.Sound;
@@ -80,7 +81,11 @@ public class AtmosphereService implements Listener {
                 if (mood != null) {
                     listening.strength = familiarity.getStrength(mood);
                 }
-                listening.view.update(map, listening.strength);
+                if (Aergia.inst().getEPlayerCache().getByPlayer(player).getSettings().isAtmosphere()) {
+                    listening.view.update(map, listening.strength);
+                } else {
+                    listening.view.hide();
+                }
                 tickVoices(player, listening, ear, mood, familiarity);
             }
         }
