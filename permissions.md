@@ -35,6 +35,7 @@ Benötigte Berechtigungen für die jeweiligen Spieler Gruppen.
 - factions.cmd.invite
 - factions.cmd.join
 - factions.cmd.kick
+- factions.cmd.list
 - factions.cmd.longname
 - factions.cmd.name
 - factions.cmd.region.info

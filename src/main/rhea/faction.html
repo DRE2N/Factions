@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="faction.css"></head><body>
+<div id="rhea-page">
+  <header><div class="back" data-rhea-action="back"></div><img src="assets/erethon-crest.png" alt="">
+    <div class="header-title" data-rhea-slot="title"></div><div class="subtitle" data-rhea-slot="subtitle"></div></header>
+
+  <!-- One faction: facts and description on the left, members on the right. -->
+  <section class="view profile" data-rhea-selected="profile">
+    <div class="facts-panel">
+      <div class="facts">
+        <div><div class="fact-label" data-rhea-slot="label_0"></div><div class="fact-value" data-rhea-slot="value_0"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_1"></div><div class="fact-value" data-rhea-slot="value_1"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_2"></div><div class="fact-value" data-rhea-slot="value_2"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_3"></div><div class="fact-value" data-rhea-slot="value_3"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_4"></div><div class="fact-value" data-rhea-slot="value_4"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_5"></div><div class="fact-value" data-rhea-slot="value_5"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_6"></div><div class="fact-value" data-rhea-slot="value_6"></div></div>
+        <div><div class="fact-label" data-rhea-slot="label_7"></div><div class="fact-value" data-rhea-slot="value_7"></div></div>
+      </div>
+      <div class="small-heading description-heading" data-rhea-slot="description_heading"></div>
+      <div class="description" data-rhea-slot="description"></div>
+    </div>
+    <div class="members-panel">
+      <div class="members-heading" data-rhea-slot="members_heading"></div>
+      <div class="members">
+        <div data-rhea-action="member:0"><span data-rhea-slot="member_0"></span></div>
+        <div data-rhea-action="member:1"><span data-rhea-slot="member_1"></span></div>
+        <div data-rhea-action="member:2"><span data-rhea-slot="member_2"></span></div>
+        <div data-rhea-action="member:3"><span data-rhea-slot="member_3"></span></div>
+        <div data-rhea-action="member:4"><span data-rhea-slot="member_4"></span></div>
+        <div data-rhea-action="member:5"><span data-rhea-slot="member_5"></span></div>
+      </div>
+      <div class="member-pager"><div data-rhea-action="members:prev"><span data-rhea-slot="members_prev"></span></div><div data-rhea-slot="members_page"></div><div data-rhea-action="members:next"><span data-rhea-slot="members_next"></span></div></div>
+    </div>
+    <div class="list-button" data-rhea-action="profile:list"><span data-rhea-slot="list_button"></span></div>
+    <div class="main-button" data-rhea-action="profile:main" data-rhea-selected="action"><span data-rhea-slot="main_button"></span></div>
+  </section>
+
+  <!-- All factions: filters cycle on click, the search field is the native input below the page. -->
+  <section class="view list" data-rhea-selected="list">
+    <div class="filters">
+      <div data-rhea-action="filter:alliance"><span data-rhea-slot="filter_alliance"></span></div>
+      <div data-rhea-action="filter:status"><span data-rhea-slot="filter_status"></span></div>
+      <div data-rhea-action="filter:sort"><span data-rhea-slot="filter_sort"></span></div>
+      <div class="search-chip" data-rhea-action="filter:search"><span data-rhea-slot="filter_search"></span></div>
+    </div>
+    <div class="columns">
+      <div class="col-name" data-rhea-slot="col_name"></div><div class="col-alliance" data-rhea-slot="col_alliance"></div>
+      <div class="col-level" data-rhea-slot="col_level"></div><div class="col-members" data-rhea-slot="col_members"></div>
+    </div>
+    <div class="rows">
+      <div class="row" data-rhea-action="faction:0"><div class="col-name" data-rhea-slot="name_0"></div><div class="col-alliance" data-rhea-slot="alliance_0"></div><div class="col-level" data-rhea-slot="level_0"></div><div class="col-members" data-rhea-slot="members_0"></div></div>
+      <div class="row" data-rhea-action="faction:1"><div class="col-name" data-rhea-slot="name_1"></div><div class="col-alliance" data-rhea-slot="alliance_1"></div><div class="col-level" data-rhea-slot="level_1"></div><div class="col-members" data-rhea-slot="members_1"></div></div>
+      <div class="row" data-rhea-action="faction:2"><div class="col-name" data-rhea-slot="name_2"></div><div class="col-alliance" data-rhea-slot="alliance_2"></div><div class="col-level" data-rhea-slot="level_2"></div><div class="col-members" data-rhea-slot="members_2"></div></div>
+      <div class="row" data-rhea-action="faction:3"><div class="col-name" data-rhea-slot="name_3"></div><div class="col-alliance" data-rhea-slot="alliance_3"></div><div class="col-level" data-rhea-slot="level_3"></div><div class="col-members" data-rhea-slot="members_3"></div></div>
+      <div class="row" data-rhea-action="faction:4"><div class="col-name" data-rhea-slot="name_4"></div><div class="col-alliance" data-rhea-slot="alliance_4"></div><div class="col-level" data-rhea-slot="level_4"></div><div class="col-members" data-rhea-slot="members_4"></div></div>
+      <div class="row" data-rhea-action="faction:5"><div class="col-name" data-rhea-slot="name_5"></div><div class="col-alliance" data-rhea-slot="alliance_5"></div><div class="col-level" data-rhea-slot="level_5"></div><div class="col-members" data-rhea-slot="members_5"></div></div>
+    </div>
+    <div class="pager"><div data-rhea-action="page:prev"><span data-rhea-slot="page_prev"></span></div><div data-rhea-slot="page_number"></div><div data-rhea-action="page:next"><span data-rhea-slot="page_next"></span></div></div>
+    <div class="list-hint" data-rhea-slot="hint"></div>
+  </section>
+</div></body></html>

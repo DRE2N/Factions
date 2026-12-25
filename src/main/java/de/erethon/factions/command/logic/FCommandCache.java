@@ -45,6 +45,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new JoinCommand());
         addCommand(new KickCommand());
         addCommand(new LeaveCommand());
+        addCommand(new ListCommand());
         addCommand(new LongNameCommand());
         addCommand(new NameCommand());
         addCommand(new MarkerCommand());

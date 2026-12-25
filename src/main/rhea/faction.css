@@ -1,0 +1,84 @@
+@font-face { font-family: Alegreya; src: url('assets/AlegreyaSans-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: Alegreya; src: url('assets/AlegreyaSans-Bold.ttf'); font-weight: 700; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+#rhea-page { position: relative; width: 700px; height: 360px; overflow: hidden; color: #f1ece2;
+  font: 14px/17px Alegreya, sans-serif; background: url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
+/* Painted strokes fill their box; live text is centred by the box, not by offsets. */
+.members > div, .member-pager > [data-rhea-action], .list-button, .main-button, .filters > div, .row,
+.pager > [data-rhea-action] { cursor: pointer; background: center / 100% 100% no-repeat; }
+
+header > * { position: absolute; }
+/* Leads back, or closes the page if it was opened directly. */
+.back { left: 13px; top: 10px; width: 28px; height: 28px; cursor: pointer;
+  background: url('assets/paint-back.png') center / 26px 20px no-repeat; }
+header img { left: 45px; top: 10px; width: 28px; height: 28px; }
+/* Keeps long names readable where the painted sky is bright. */
+header::before { content: ''; position: absolute; left: 76px; top: 3px; width: 420px; height: 44px;
+  background: linear-gradient(to right, #0b1013 0 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 9px, #000 35px, transparent); }
+.header-title { left: 81px; top: 4px; width: 400px; height: 23px; font-size: 21px; line-height: 23px; font-weight: 700; color: #fff; }
+.subtitle { left: 81px; top: 27px; width: 400px; height: 18px; font-size: 15px; line-height: 18px; color: #c3c9c8; }
+
+.view { display: none; position: absolute; inset: 0; }
+.view.selected { display: block; }
+.small-heading { font-size: 14px; line-height: 17px; font-weight: 700; }
+
+/* Profile */
+.facts-panel, .members-panel { position: absolute; top: 54px; height: 261px; }
+.facts-panel::before, .members-panel::before { content: ''; position: absolute; inset: -3px -4px -5px -5px;
+  background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.facts-panel { left: 14px; width: 404px; }
+.facts { position: absolute; left: 12px; top: 8px; width: 380px; display: grid; grid-template-columns: 184px 184px; gap: 2px 12px; }
+.facts > div { height: 34px; }
+.fact-label { width: 184px; height: 16px; font-size: 13px; line-height: 16px; color: #9ca7a9; }
+.fact-value { width: 184px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 700; }
+.description-heading { position: absolute; left: 12px; top: 160px; width: 380px; height: 17px; color: #f0c878; }
+.description { position: absolute; left: 12px; top: 179px; width: 380px; height: 68px; font-size: 14px; line-height: 17px; }
+
+.members-panel { left: 428px; width: 258px; }
+.members-heading { position: absolute; left: 12px; top: 6px; width: 234px; height: 22px; font-size: 17px; line-height: 22px; font-weight: 700; color: #fff; }
+/* Rows start on the 9px glyph grid (page y 90) and keep 27px apart, so each gets its own click rows. */
+.members { position: absolute; left: 6px; top: 36px; width: 246px; }
+.members > div { position: relative; height: 25px; margin-bottom: 2px; background-image: url('assets/paint-option.png'); }
+.members span { position: absolute; left: 10px; top: 0; width: 226px; height: 23px; align-content: center; }
+.member-pager { position: absolute; left: 8px; top: 216px; width: 242px; height: 26px; display: flex; justify-content: space-between; }
+.member-pager > div { position: relative; width: 74px; height: 26px; text-align: center; align-content: center; }
+.member-pager > div:nth-child(2) { width: 70px; height: 24px; }
+.member-pager > [data-rhea-action] { background-image: url('assets/paint-button-quiet.png'); }
+.member-pager [data-rhea-action] span, .member-pager [data-rhea-action] > span { position: absolute; left: 2px; right: 5px; top: 0; height: 24px;
+  text-align: center; align-content: center; }
+
+.list-button, .main-button { position: absolute; top: 324px; width: 170px; height: 29px; }
+.list-button { left: 14px; background-image: url('assets/paint-button-quiet.png'); }
+.main-button { display: none; right: 14px; background-image: url('assets/paint-button.png'); }
+.main-button.selected { display: block; }
+.list-button span, .main-button span { position: absolute; left: 4px; right: 7px; top: 0; height: 27px; font-size: 15px; line-height: 18px;
+  text-align: center; align-content: center; font-weight: 700; }
+
+/* List */
+.filters { position: absolute; left: 14px; top: 54px; width: 672px; height: 27px; display: flex; gap: 6px; }
+.filters > div { position: relative; width: 160px; height: 27px; background-image: url('assets/paint-tab.png'); }
+.filters > .search-chip { flex: 1; background-image: url('assets/paint-button-quiet.png'); }
+.filters span { position: absolute; left: 8px; right: 8px; top: 0; height: 25px; text-align: center; align-content: center; }
+.columns, .row { position: relative; width: 672px; }
+.columns { position: absolute; left: 14px; top: 90px; height: 16px; color: #9ca7a9; font-size: 13px; line-height: 16px; }
+.columns > div { height: 16px; }
+.col-name, .col-alliance, .col-level, .col-members { position: absolute; top: 0; }
+.col-name { left: 12px; width: 230px; }
+.col-alliance { left: 252px; width: 150px; }
+.col-level { left: 412px; width: 150px; }
+.col-members { left: 572px; width: 86px; text-align: right; }
+.rows { position: absolute; left: 14px; top: 108px; width: 672px; }
+.row { height: 33px; margin-bottom: 3px; background-image: url('assets/paint-row-1.png'); }
+.row:nth-child(3n+2) { background-image: url('assets/paint-row-2.png'); }
+.row:nth-child(3n) { background-image: url('assets/paint-row-3.png'); }
+.row > div { height: 31px; align-content: center; font-size: 14px; line-height: 17px; }
+.row > .col-name { font-weight: 700; }
+.pager { position: absolute; left: 14px; top: 324px; width: 228px; height: 26px; display: flex; justify-content: space-between; }
+.pager > div { position: relative; width: 80px; height: 26px; text-align: center; align-content: center; }
+.pager > div:nth-child(2) { width: 58px; height: 24px; }
+.pager > [data-rhea-action] { background-image: url('assets/paint-button-quiet.png'); }
+.pager [data-rhea-action] span { position: absolute; left: 2px; right: 5px; top: 0; height: 24px; text-align: center; align-content: center; }
+.list-hint { position: absolute; right: 16px; top: 324px; width: 420px; height: 26px; align-content: center; text-align: right;
+  font-size: 13px; line-height: 16px; color: #9ca7a9; }
