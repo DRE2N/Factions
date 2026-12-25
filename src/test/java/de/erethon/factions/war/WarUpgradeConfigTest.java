@@ -71,7 +71,7 @@ class WarUpgradeConfigTest {
                 upgrades:
                   REPAIR_RATE:
                     levels:
-                      1: { stone: 50, gravel: 3, herone: -1 }
+                      1: { stone: 50, pebbles: 3, herone: -1 }
                       3: { stone: 60 }
                   OBJECTIVE_GUARDS:
                     levels:
@@ -84,7 +84,7 @@ class WarUpgradeConfigTest {
         assertHas(errors, "unknown objective tier 'FORT'");
         assertHas(errors, "missing tier 'CAPITAL'");
         assertHas(errors, "supplyRations: unknown resource 'mud'");
-        assertHas(errors, "unknown cost 'gravel'");
+        assertHas(errors, "unknown cost 'pebbles'");
         assertHas(errors, "'herone' must be a whole number");
         assertHas(errors, "without gaps (expected 2)");
         assertHas(errors, "could never be bought");

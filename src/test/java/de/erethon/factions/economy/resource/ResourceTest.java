@@ -15,7 +15,7 @@ class ResourceTest {
     void retiredResourcesAreHiddenButStillReadable() {
         assertFalse(Resource.active().contains(Resource.SPICES));
         assertEquals(Resource.SPICES, Resource.getById("spices"));
-        assertEquals(26, Resource.active().size());
+        assertEquals(31, Resource.active().size());
     }
 
     @Test

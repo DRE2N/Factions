@@ -49,6 +49,11 @@ public enum Resource {
     JEWELRY,
     FURNITURE,
     // Building Materials
+    SAND,
+    QUARTZ,
+    CALCITE,
+    GRAVEL,
+    CLAY,
     BRICKS,
     GLASS,
     // Culture, Religion, Science
