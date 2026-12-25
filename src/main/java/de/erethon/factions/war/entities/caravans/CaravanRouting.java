@@ -23,8 +23,10 @@ import org.bukkit.HeightMap;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -392,6 +394,15 @@ public class CaravanRouting implements Listener {
         }
         // Spawn in the real caravan
         spawnRealCaravan(route);
+    }
+
+    /** Ravagers break leaves, and heavy mobs trample fields. */
+    @EventHandler(ignoreCancelled = true)
+    private void onBlockChange(EntityChangeBlockEvent event) {
+        net.minecraft.world.entity.Entity entity = ((CraftEntity) event.getEntity()).getHandle();
+        if (entity instanceof CaravanCarrier || entity instanceof CaravanGuard) {
+            event.setCancelled(true);
+        }
     }
 
     public void spawnRealCaravan(ActiveCaravanRoute route) {

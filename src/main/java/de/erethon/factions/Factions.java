@@ -102,6 +102,7 @@ import org.bukkit.Color;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -1135,17 +1136,39 @@ public final class Factions extends EPlugin {
             return;
         }
         Alliance alliance = fPlayer.getAlliance();
+        SpellbookTeam team = getTeam(teamManager, alliance);
+        if (teamManager.getTeam(player) == team) {
+            return;
+        }
+        teamManager.setTeam(player, team);
+        FLogger.WAR.log("Added player " + player.getName() + " to team " + team.name() + " (" + team.id() + ") for alliance " + alliance.getName() + " (" + alliance.getId() + ")");
+    }
+
+    private static SpellbookTeam getTeam(TeamManager teamManager, Alliance alliance) {
         SpellbookTeam team = teamManager.getTeam(String.valueOf(alliance.getId()));
         if (team == null) {
             Color color = Color.fromRGB(alliance.getColor().red(), alliance.getColor().green(), alliance.getColor().blue());
             teamManager.createTeam(String.valueOf(alliance.getId()), alliance.getName(), color);
             team = teamManager.getTeam(String.valueOf(alliance.getId()));
         }
-        if (teamManager.getTeam(player) == team) {
+        return team;
+    }
+
+    /**
+     * Lets spells treat a mob like a player of the alliance.
+     *
+     * @param alliance null once the mob is gone
+     */
+    public void setTeamOfMob(@NotNull LivingEntity mob, @Nullable Alliance alliance) {
+        if (Bukkit.getPluginManager().getPlugin("Hecate") == null) {
             return;
         }
-        teamManager.setTeam(player, team);
-        FLogger.WAR.log("Added player " + player.getName() + " to team " + team.name() + " (" + team.id() + ") for alliance " + alliance.getName() + " (" + alliance.getId() + ")");
+        TeamManager teamManager = Hecate.getInstance().getSpellbook().getTeamManager();
+        if (alliance == null) {
+            teamManager.removeEntityFromTeam(mob);
+        } else {
+            teamManager.addEntityToTeam(mob, getTeam(teamManager, alliance), false);
+        }
     }
 
     /* Getters and setters */

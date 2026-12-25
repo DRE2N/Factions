@@ -5,6 +5,7 @@ import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FUtil;
+import de.erethon.papyrus.CraftPDamageType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -67,6 +68,7 @@ public class CaravanGuard extends Vindicator {
         }
         registerCaravanGoals();
         carrier.level().addFreshEntity(this);
+        plugin.setTeamOfMob((org.bukkit.entity.LivingEntity) getBukkitEntity(), carrier.getAlliance());
         persistenceRequired = false;
     }
 
@@ -120,11 +122,18 @@ public class CaravanGuard extends Vindicator {
     }
 
     @Override
-    public boolean hurtServer(ServerLevel level, @NotNull DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel level, @NotNull DamageSource source, float amount, CraftPDamageType damageType) {
         if (carrier != null && source.getEntity() instanceof Player player && !carrier.isFactionEnemy(player, level)) {
             return false;
         }
-        return super.hurtServer(level, source, amount);
+        return super.hurtServer(level, source, amount, damageType);
+    }
+
+    /** Also called when the chunk is unloaded. */
+    @Override
+    public void onRemoval(@NotNull RemovalReason reason) {
+        plugin.setTeamOfMob((org.bukkit.entity.LivingEntity) getBukkitEntity(), null);
+        super.onRemoval(reason);
     }
 
     @Override

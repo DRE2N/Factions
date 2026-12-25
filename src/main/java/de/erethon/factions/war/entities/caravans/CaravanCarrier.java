@@ -6,6 +6,7 @@ import de.erethon.factions.entity.Relation;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.RoadMap;
 import de.erethon.factions.util.FLogger;
+import de.erethon.papyrus.CraftPDamageType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Display;
@@ -20,11 +21,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.bukkit.World;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -95,13 +98,20 @@ public class CaravanCarrier extends Ravager {
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.33);
         setHealth(getMaxHealth());
         setNoAi(false);
+        // Ravagers walk right through leaves, but caravans leave them alone
+        setPathfindingMalus(PathType.LEAVES, -1);
         persistenceRequired = false;
     }
 
     public void startVisuals() {
+        plugin.setTeamOfMob((org.bukkit.entity.LivingEntity) getBukkitEntity(), alliance);
         spawnBanner();
         spawnGuards();
         updateRouteTarget(true);
+    }
+
+    @Nullable Alliance getAlliance() {
+        return alliance;
     }
 
     private void spawnBanner() {
@@ -256,15 +266,16 @@ public class CaravanCarrier extends Ravager {
         );
     }
 
+    /** All damage ends up here, also from the method without a damage type. */
     @Override
-    public boolean hurtServer(ServerLevel level, @NotNull DamageSource source, float amount) {
+    public boolean hurtServer(ServerLevel level, @NotNull DamageSource source, float amount, CraftPDamageType damageType) {
         if (source.getEntity() instanceof Player player && !isFactionEnemy(player, level)) {
             return false;
         }
         if (!hasSpawnedReinforcements && source.getEntity() instanceof Player player && isFactionEnemy(player, level)) {
             hasSpawnedReinforcements = true;
         }
-        return super.hurtServer(level, source, amount);
+        return super.hurtServer(level, source, amount, damageType);
     }
 
     @Override
@@ -301,6 +312,13 @@ public class CaravanCarrier extends Ravager {
         }
         discardVisuals();
         super.remove(reason);
+    }
+
+    /** Also called when the chunk is unloaded. */
+    @Override
+    public void onRemoval(@NotNull RemovalReason reason) {
+        plugin.setTeamOfMob((org.bukkit.entity.LivingEntity) getBukkitEntity(), null);
+        super.onRemoval(reason);
     }
 
     private class CaravanRouteGoal extends Goal {
