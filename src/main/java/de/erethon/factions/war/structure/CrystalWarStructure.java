@@ -168,7 +168,7 @@ public class CrystalWarStructure extends TickingWarStructure implements Listener
         handleCarrierDeposit(player);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     private void onDeath(PlayerDeathEvent event) {
         if (region.getRegionalWarTracker().isCrystalCarrier(event.getPlayer())) {
             region.getRegionalWarTracker().removeCrystalCarrier(event.getPlayer());

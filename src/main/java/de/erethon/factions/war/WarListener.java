@@ -129,7 +129,7 @@ public class WarListener implements Listener {
         return fPlayer.getAlliance() == null || fPlayer.getPlayer().getGameMode() == GameMode.SPECTATOR;
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onKill(PlayerDeathEvent event) {
         ServerPlayer sKilled = ((CraftPlayer) event.getPlayer()).getHandle();
         LivingEntity sKiller = sKilled.getKillCredit();

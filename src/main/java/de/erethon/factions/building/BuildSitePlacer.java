@@ -107,7 +107,7 @@ public class BuildSitePlacer implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     private void onDeath(PlayerDeathEvent event) {
         if (event.getEntity().equals(player.getPlayer())) {
             player.sendMessage(Component.translatable("factions.building.place.cancelled"));
