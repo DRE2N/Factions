@@ -24,6 +24,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -33,7 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Normalizes equipped gear for players in scaled PvP regions. One transient modifier per attribute
+ * Normalizes equipped gear for players in scaled PvP regions, or to an item level another plugin asked for. One transient modifier per attribute
  * carries the difference between the gear's real stats and its stats at the baseline item level.
  */
 public class GearNormalizer implements Listener {
@@ -45,6 +46,7 @@ public class GearNormalizer implements Listener {
     private final Factions plugin;
     private final Set<UUID> normalized = new HashSet<>();
     private final Set<UUID> pending = new HashSet<>();
+    private final Map<UUID, Integer> requestedItemLevels = new HashMap<>();
 
     public GearNormalizer(@NotNull Factions plugin) {
         this.plugin = plugin;
@@ -57,8 +59,30 @@ public class GearNormalizer implements Listener {
             normalized.add(player.getUniqueId());
             refresh(player);
         } else if (normalized.remove(player.getUniqueId())) {
-            clear(player);
+            refresh(player);
         }
+    }
+
+    /**
+     * Scales a player's gear to an item level outside scaled PvP regions, for example in a dungeon.
+     * Scaled PvP regions keep their own baseline. A level of 0 or less removes it again. It ends on logout.
+     */
+    public void setRequestedItemLevel(@NotNull Player player, int itemLevel) {
+        if (itemLevel > 0) {
+            requestedItemLevels.put(player.getUniqueId(), Math.min(itemLevel, GearNormalizationConfig.MAX_ITEM_LEVEL));
+        } else if (requestedItemLevels.remove(player.getUniqueId()) == null) {
+            return;
+        }
+        refresh(player);
+    }
+
+    private @Nullable GearNormalizationConfig configFor(@NotNull Player player) {
+        GearNormalizationConfig config = plugin.getGearNormalizationConfig();
+        if (isActive(player)) {
+            return config;
+        }
+        Integer itemLevel = requestedItemLevels.get(player.getUniqueId());
+        return itemLevel == null ? null : new GearNormalizationConfig(true, itemLevel, true, config.capOrbs());
     }
 
     public boolean isActive(@NotNull Player player) {
@@ -79,10 +103,11 @@ public class GearNormalizer implements Listener {
 
     public void refresh(@NotNull Player player) {
         clear(player);
-        if (!isActive(player)) {
+        GearNormalizationConfig config = configFor(player);
+        if (config == null) {
             return;
         }
-        Map<Attribute, Double> deltas = computeDeltas(player, plugin.getGearNormalizationConfig());
+        Map<Attribute, Double> deltas = computeDeltas(player, config);
         deltas.forEach((attribute, delta) -> {
             AttributeInstance instance = player.getAttribute(attribute);
             if (instance != null && Math.abs(delta) > 1.0E-6) {
@@ -174,7 +199,7 @@ public class GearNormalizer implements Listener {
     }
 
     private void scheduleRefresh(@NotNull Player player) {
-        if (!isActive(player) || !pending.add(player.getUniqueId())) {
+        if (configFor(player) == null || !pending.add(player.getUniqueId())) {
             return;
         }
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -216,7 +241,8 @@ public class GearNormalizer implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        if (normalized.remove(event.getPlayer().getUniqueId())) {
+        boolean requested = requestedItemLevels.remove(event.getPlayer().getUniqueId()) != null;
+        if (normalized.remove(event.getPlayer().getUniqueId()) || requested) {
             clear(event.getPlayer());
         }
     }
