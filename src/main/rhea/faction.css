@@ -57,9 +57,18 @@ header::before { content: ''; position: absolute; left: 76px; top: 3px; width: 4
   text-align: center; align-content: center; font-weight: 700; }
 
 /* List */
+/* The search bar takes the right half of the header. */
+#rhea-page:has(.list.selected) :is(.header-title, .subtitle) { width: 260px; }
+.search-bar { position: absolute; left: 356px; top: 18px; width: 330px; height: 27px; cursor: pointer;
+  background: url('assets/paint-button-quiet.png') center / 100% 100% no-repeat; }
+.search-bar > div { position: absolute; top: 0; height: 27px; }
+.search-open { left: 0; width: 274px; background: url('assets/icon-search.svg') 11px 6px / 14px 14px no-repeat; }
+.search-clear { left: 274px; width: 34px; }
+.search-bar span { position: absolute; top: 0; height: 25px; align-content: center; font-size: 15px; line-height: 18px; }
+.search-open span { left: 33px; right: 4px; }
+.search-clear span { left: 0; right: 0; text-align: center; font-size: 24px; line-height: 24px; }
 .filters { position: absolute; left: 14px; top: 54px; width: 672px; height: 27px; display: flex; gap: 6px; }
-.filters > div { position: relative; width: 160px; height: 27px; background-image: url('assets/paint-tab.png'); }
-.filters > .search-chip { flex: 1; background-image: url('assets/paint-button-quiet.png'); }
+.filters > div { position: relative; flex: 1; height: 27px; background-image: url('assets/paint-tab.png'); }
 .filters span { position: absolute; left: 8px; right: 8px; top: 0; height: 25px; text-align: center; align-content: center; }
 .columns, .row { position: relative; width: 672px; }
 .columns { position: absolute; left: 14px; top: 90px; height: 16px; color: #9ca7a9; font-size: 13px; line-height: 16px; }

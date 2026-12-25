@@ -1527,7 +1527,7 @@ factionMenu:
   listCount: "<arg:0> factions"
   listFiltered: "<arg:0> of <arg:1> factions"
   empty: "No faction matches this search."
-  hint: "Click a faction for details · Search below"
+  hint: "Click a faction for details"
   search: "Search"
   searchField: "Name, tag, alliance or player"
   filter:
@@ -1538,8 +1538,7 @@ factionMenu:
     statusHover: "<gray>Click to show only open or recruiting factions."
     sort: "Sorted: <arg:0>"
     sortHover: "<gray>Click to change the order."
-    noSearch: "No search"
-    searchHover: "<gray>Type a search term below and click <gold>Search</gold>."
+    searchHover: "<gray>Click to search."
     clearHover: "<gray>Click to clear the search."
   status:
     all: "All"

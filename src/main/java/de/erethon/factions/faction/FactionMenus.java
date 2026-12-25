@@ -259,13 +259,17 @@ public final class FactionMenus {
         put(page, "filter_sort", tr(player, "filter.sort", tr(player, "sort." + current.sort().name().toLowerCase(Locale.ROOT))));
         page.action("filter:sort", clicker -> showList(clicker, current.sort(current.sort().next())));
         page.hover("filter:sort", tr(player, "filter.sortHover"));
+        page.action("search:open", clicker -> showSearch(clicker, current));
+        page.hover("search:open", tr(player, "filter.searchHover"));
         if (current.query().isEmpty()) {
-            put(page, "filter_search", tr(player, "filter.noSearch").color(MUTED));
-            page.hover("filter:search", tr(player, "filter.searchHover"));
+            put(page, "search", tr(player, "searchField").color(MUTED));
+            page.action("search:clear", clicker -> showSearch(clicker, current));
+            page.hover("search:clear", tr(player, "filter.searchHover"));
         } else {
-            put(page, "filter_search", Component.text("„" + current.query() + "“  ✕", COPPER));
-            page.action("filter:search", clicker -> showList(clicker, current.query("")));
-            page.hover("filter:search", tr(player, "filter.clearHover"));
+            put(page, "search", Component.text(current.query(), COPPER));
+            put(page, "search_clear", Component.text("×"));
+            page.action("search:clear", clicker -> showList(clicker, current.query("")));
+            page.hover("search:clear", tr(player, "filter.clearHover"));
         }
 
         put(page, "col_name", tr(player, "column.name"));
@@ -305,13 +309,17 @@ public final class FactionMenus {
         }
         put(page, "hint", tr(player, "hint"));
 
-        page.inputs(List.of(FDialogFactory.field(player, "query", Component.translatable("factions.factionMenu.searchField"),
-                current.query(), MAX_QUERY)));
-        page.submit(tr(player, "search"), (clicker, response) -> {
-            String text = response.getText("query");
-            showList(clicker, onPage.query(text == null ? "" : text.strip()));
-        });
         page.show(player);
+    }
+
+    /** Minecraft only draws text fields below a page, so the search has a window of its own. */
+    private void showSearch(Player player, ListState state) {
+        FDialogFactory.showInputs(player, Component.translatable("factions.factionMenu.search"), List.of(),
+                List.of(FDialogFactory.field(player, "query", Component.translatable("factions.factionMenu.searchField"), state.query(), MAX_QUERY)),
+                Component.translatable("factions.factionMenu.search"), (submitter, response) -> {
+                    String text = response.getText("query");
+                    showList(submitter, state.query(text == null ? "" : text.strip()));
+                });
     }
 
     private Component rowHover(Player player, Faction faction, Locale locale) {

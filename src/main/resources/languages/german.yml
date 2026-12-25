@@ -1527,7 +1527,7 @@ factionMenu:
   listCount: "<arg:0> Fraktionen"
   listFiltered: "<arg:0> von <arg:1> Fraktionen"
   empty: "Keine Fraktion passt zu dieser Suche."
-  hint: "Klicke auf eine Fraktion für Details · Suche unten"
+  hint: "Klicke auf eine Fraktion für Details"
   search: "Suchen"
   searchField: "Name, Kürzel, Allianz oder Spieler"
   filter:
@@ -1538,8 +1538,7 @@ factionMenu:
     statusHover: "<gray>Klicken, um nach offenen oder werbenden Fraktionen zu filtern."
     sort: "Sortiert: <arg:0>"
     sortHover: "<gray>Klicken, um die Sortierung zu wechseln."
-    noSearch: "Keine Suche"
-    searchHover: "<gray>Gib unten einen Suchbegriff ein und klicke auf <gold>Suchen</gold>."
+    searchHover: "<gray>Klicken, um zu suchen."
     clearHover: "<gray>Klicken, um die Suche zu löschen."
   status:
     all: "Alle"

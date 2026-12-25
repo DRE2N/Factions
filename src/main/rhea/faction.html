@@ -36,13 +36,16 @@
     <div class="main-button" data-rhea-action="profile:main" data-rhea-selected="action"><span data-rhea-slot="main_button"></span></div>
   </section>
 
-  <!-- All factions: filters cycle on click, the search field is the native input below the page. -->
+  <!-- All factions: filters cycle on click, the search bar opens a window with a text field. -->
   <section class="view list" data-rhea-selected="list">
+    <div class="search-bar">
+      <div class="search-open" data-rhea-action="search:open"><span data-rhea-slot="search"></span></div>
+      <div class="search-clear" data-rhea-action="search:clear"><span data-rhea-slot="search_clear"></span></div>
+    </div>
     <div class="filters">
       <div data-rhea-action="filter:alliance"><span data-rhea-slot="filter_alliance"></span></div>
       <div data-rhea-action="filter:status"><span data-rhea-slot="filter_status"></span></div>
       <div data-rhea-action="filter:sort"><span data-rhea-slot="filter_sort"></span></div>
-      <div class="search-chip" data-rhea-action="filter:search"><span data-rhea-slot="filter_search"></span></div>
     </div>
     <div class="columns">
       <div class="col-name" data-rhea-slot="col_name"></div><div class="col-alliance" data-rhea-slot="col_alliance"></div>
