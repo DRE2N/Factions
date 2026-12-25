@@ -117,7 +117,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.logging.Level;
 
 public final class Factions extends EPlugin {
 
@@ -257,53 +259,39 @@ public final class Factions extends EPlugin {
     public void onDisable() {
         HandlerList.unregisterAll(this);
         Bukkit.getScheduler().cancelTasks(this);
-        if (warCampaign != null) {
-            warCampaign.saveState();
-        }
-        if (metaScheduler != null) {
-            metaScheduler.shutdown();
-        }
-        if (atmosphereService != null) {
-            atmosphereService.shutdown();
-        }
-        if (deadLandsService != null) {
-            deadLandsService.shutdown();
-        }
-        if (homeService != null) {
-            homeService.shutdown();
-        }
-        if (recruitmentService != null) {
-            recruitmentService.shutdown();
-        }
-        if (landsturm != null) {
-            landsturm.shutdown();
-        }
-        if (this.terrainSimulationPublisher != null) {
-            this.terrainSimulationPublisher.close();
-            this.terrainSimulationPublisher = null;
-        }
-        unregisterAergiaPlaceholders();
-        stopWebApplication();
-        if (blockLogManager != null) {
-            blockLogManager.shutdown();
-        }
-        if (faweBlockLogBridge != null) {
-            faweBlockLogBridge.unregister();
-        }
-        if (mapUpdateSessionManager != null) {
-            mapUpdateSessionManager.clearAllVisuals();
-        }
+        // Each part on its own, as a problem in one of them must never keep the data from being saved.
+        shutDown("war campaign", warCampaign, de.erethon.factions.war.campaign.WarCampaign::saveState);
+        shutDown("meta scheduler", metaScheduler, de.erethon.factions.meta.MetaScheduler::shutdown);
+        shutDown("atmosphere", atmosphereService, AtmosphereService::shutdown);
+        shutDown("dead lands", deadLandsService, DeadLandsService::shutdown);
+        shutDown("homes", homeService, HomeService::shutdown);
+        shutDown("recruitment", recruitmentService, RecruitmentService::shutdown);
+        shutDown("landsturm", landsturm, de.erethon.factions.war.landsturm.Landsturm::shutdown);
+        shutDown("terrain simulation", terrainSimulationPublisher, TerrainSimulationPublisher::close);
+        terrainSimulationPublisher = null;
+        shutDown("placeholders", this, Factions::unregisterAergiaPlaceholders);
+        shutDown("web application", this, Factions::stopWebApplication);
+        shutDown("block log", blockLogManager, BlockLogManager::shutdown);
+        shutDown("FAWE block log", faweBlockLogBridge, FaweBlockLogBridge::unregister);
+        shutDown("map updates", mapUpdateSessionManager, MapUpdateSessionManager::clearAllVisuals);
         if (allianceCache != null && factionCache != null && regionManager != null
                 && databaseManager != null && fPlayerCache != null && war != null) {
-            saveData();
+            shutDown("data", this, Factions::saveData);
         }
-        if (buildPaletteManager != null) {
-            buildPaletteManager.saveUsage();
-        }
-        if (databaseManager != null) {
-            databaseManager.close();
-        }
+        shutDown("build palettes", buildPaletteManager, BuildPaletteManager::saveUsage);
+        shutDown("database", databaseManager, FDatabaseManager::close);
         FLogger.closeWriter();
+    }
+
+    private <T> void shutDown(@NotNull String name, @Nullable T part, @NotNull Consumer<T> action) {
+        if (part == null) {
+            return;
+        }
+        try {
+            action.accept(part);
+        } catch (Exception | LinkageError e) {
+            getLogger().log(Level.SEVERE, "Could not shut down or save: " + name, e);
+        }
     }
 
     private DeadLandsService deadLandsService;
@@ -959,7 +947,8 @@ public final class Factions extends EPlugin {
         }
         // Remove added UI components.
         for (FPlayer fPlayer : fPlayerCache.getCachedUsers()) {
-            if (fPlayer.getUIUpdater() == null) {
+            // Somebody who was looked up while offline, such as a member of a faction, is in the cache without a player.
+            if (fPlayer.getPlayer() == null || fPlayer.getUIUpdater() == null) {
                 continue;
             }
             fPlayer.getUIBossBar().getCenter().remove(UIFactionsListener.FACTIONS_INFO_ID);
