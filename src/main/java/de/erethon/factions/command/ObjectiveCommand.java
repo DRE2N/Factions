@@ -94,6 +94,7 @@ public class ObjectiveCommand extends FCommand {
     private void claim(CommandSender sender, WarRegion region) {
         FPlayer fPlayer = getFPlayer(sender);
         assurePlayerHasFaction(fPlayer);
+        assureSenderHasModPerms(sender, fPlayer.getFaction());
         assure(region.getAlliance() == fPlayer.getAlliance(), FMessage.ERROR_PERMITLESS_ALLIANCE);
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         assure(tracker.getOperatingFaction() == null, FMessage.ERROR_REGION_ALREADY_OCCUPIED, region.getName());

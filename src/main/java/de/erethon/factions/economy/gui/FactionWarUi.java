@@ -8,6 +8,7 @@ import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
+import de.erethon.factions.region.RegionMap;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.war.RegionalWarTracker;
@@ -31,12 +32,16 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiConsumer;
 
 /**
  * War tab of the faction ledger: the muster order that feeds caravans to the front, and the
@@ -135,6 +140,9 @@ public final class FactionWarUi {
             } else if (destinations.isEmpty()) {
                 click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
             } else {
+                if (chooseFront(click, faction, destinations, destination, false)) {
+                    return;
+                }
                 int at = destination == null ? -1 : destinations.indexOf(destination);
                 order.setDestinationRegionId(destinations.get((at + 1) % destinations.size()).getId());
                 faction.saveData();
@@ -212,6 +220,72 @@ public final class FactionWarUi {
     private boolean canEdit(Player player, Faction faction) {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         return fPlayer != null && faction.isPrivileged(fPlayer);
+    }
+
+    /* Choosing a front on the map */
+
+    /**
+     * @param chest whether it is about the war chest of the alliance, otherwise about the goods of the faction
+     * @return why the player can not send caravans to this region, null if they can
+     */
+    public @Nullable Component getFrontProblem(@NotNull Player player, @NotNull Faction faction, @NotNull WarRegion region, boolean chest) {
+        if (chest ? !isLeader(player, faction) : !canEdit(player, faction)) {
+            return (chest ? FMessage.WAR_CHEST_NO_SEND_PERMISSION : FMessage.WAR_MUSTER_NO_PERMISSION).message();
+        }
+        Alliance alliance = faction.getAlliance();
+        if (alliance == null || region.getAlliance() != alliance) {
+            return FMessage.ERROR_PERMITLESS_ALLIANCE.message();
+        }
+        return plugin.getWar().getSupplyDispatcher().getDestinations(alliance).contains(region) ? null : FMessage.WAR_MUSTER_NO_ROUTE.message();
+    }
+
+    /** @return whether the caravans go to this region already */
+    public boolean isFront(@NotNull Faction faction, @NotNull WarRegion region, boolean chest) {
+        SupplyDispatcher dispatcher = plugin.getWar().getSupplyDispatcher();
+        return region == (!chest ? dispatcher.getDestination(faction)
+                : faction.getAlliance() == null ? null : dispatcher.getChestDestination(faction.getAlliance()));
+    }
+
+    /** Sends the caravans to this region from now on, if the player may do that, and opens the page about them. */
+    public void setFront(@NotNull Player player, @NotNull Faction faction, @NotNull WarRegion region, boolean chest) {
+        if (!isFront(faction, region, chest)) {
+            Component problem = getFrontProblem(player, faction, region, chest);
+            if (problem != null) {
+                player.sendMessage(problem);
+            } else if (chest) {
+                faction.getAlliance().getWarChest().setDestinationRegionId(region.getId());
+                faction.getAlliance().saveData();
+            } else {
+                faction.getMusterOrder().setDestinationRegionId(region.getId());
+                faction.saveData();
+            }
+        }
+        if (chest) {
+            showChest(player, faction, 0, 0);
+        } else {
+            showLogistics(player, faction, 0, 0);
+        }
+    }
+
+    private boolean chooseFront(Player player, Faction faction, List<WarRegion> choices, WarRegion current, boolean chest) {
+        return choose(player, ui.tr(player, chest ? "map_chest" : "map_muster"), choices, current,
+                (click, region) -> setFront(click, faction, region, chest));
+    }
+
+    /** The front depots, to click on if there is a map. */
+    public void chooseDepot(@NotNull Player player, @NotNull Faction faction) {
+        if (!choose(player, ui.tr(player, "map_front"), fronts(faction), null, (click, region) -> showFront(click, faction, 0, region))) {
+            showFront(player, faction, 0, null);
+        }
+    }
+
+    private boolean choose(Player player, Component title, List<WarRegion> choices, WarRegion current, BiConsumer<Player, WarRegion> chosen) {
+        RegionMap map = Bukkit.getServicesManager().load(RegionMap.class);
+        if (map == null || choices.isEmpty() || !map.choose(player, title, choices, current, (click, region) -> chosen.accept(click, (WarRegion) region))) {
+            return false;
+        }
+        player.closeDialog();
+        return true;
     }
 
     /* War chest */
@@ -292,6 +366,9 @@ public final class FactionWarUi {
             } else if (destinations.isEmpty()) {
                 click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
             } else {
+                if (chooseFront(click, faction, destinations, destination, true)) {
+                    return;
+                }
                 int at = destination == null ? -1 : destinations.indexOf(destination);
                 chest.setDestinationRegionId(destinations.get((at + 1) % destinations.size()).getId());
                 alliance.saveData();
@@ -600,7 +677,9 @@ public final class FactionWarUi {
         if (operator == null) {
             ui.put(page, "detail_note", ui.tr(player, "front_take_command"));
             page.action("front:command", click -> {
-                if (tracker.getOperatingFaction() == null && tracker.canOperate(faction)) {
+                if (!canEdit(click, faction)) {
+                    click.sendMessage(FMessage.ERROR_NO_PERMISSION.message());
+                } else if (tracker.getOperatingFaction() == null && tracker.canOperate(faction)) {
                     tracker.setOperatingFaction(faction);
                     region.saveData();
                     click.sendMessage(FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
@@ -690,6 +769,6 @@ public final class FactionWarUi {
         page.action("war:effort", click -> showEffort(click, faction, 0, 0));
         page.action("war:chest", click -> showChest(click, faction, 0, 0));
         page.action("war:logistics", click -> showLogistics(click, faction, 0, 0));
-        page.action("war:front", click -> showFront(click, faction, 0, null));
+        page.action("war:front", click -> chooseDepot(click, faction));
     }
 }

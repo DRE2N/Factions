@@ -27,7 +27,7 @@ public class EconomyCommand extends FCommand {
         if (args.length > 1 && args[1].equalsIgnoreCase("war")) {
             FactionEconomyUi.get().war().showLogistics(player, faction, 0, 0);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("front")) {
-            FactionEconomyUi.get().war().showFront(player, faction, 0, null);
+            FactionEconomyUi.get().war().chooseDepot(player, faction);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("chest")) {
             FactionEconomyUi.get().war().showChest(player, faction, 0, 0);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("charter")) {
