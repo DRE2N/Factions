@@ -1,24 +1,27 @@
 package de.erethon.factions.war.entities.caravans;
 
 import de.erethon.factions.economy.resource.Resource;
+import de.erethon.factions.region.RoadMap;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 
 public final class ActiveCaravanRoute {
-    private final CaravanRoute route;
+    private CaravanRoute route;
     private int currentNodeIndex;
     private final int supplies;
     private final Map<Resource, Integer> cargo;
     private final int senderFactionId;
 
-    public ActiveCaravanRoute(CaravanRoute route, CaravanRouteNode currentNode, int supplies) {
-        this(route, currentNode, supplies, Map.of(), -1);
+    public ActiveCaravanRoute(@NotNull CaravanRoute route, int supplies, @NotNull Map<Resource, Integer> cargo, int senderFactionId) {
+        this(route, 0, supplies, cargo, senderFactionId);
     }
 
-    public ActiveCaravanRoute(CaravanRoute route, CaravanRouteNode currentNode, int supplies, Map<Resource, Integer> cargo, int senderFactionId) {
+    ActiveCaravanRoute(@NotNull CaravanRoute route, int currentNodeIndex, int supplies, @NotNull Map<Resource, Integer> cargo, int senderFactionId) {
         this.route = route;
+        this.currentNodeIndex = currentNodeIndex;
         this.supplies = supplies;
         Map<Resource, Integer> copy = new EnumMap<>(Resource.class);
         cargo.forEach((resource, amount) -> {
@@ -30,19 +33,27 @@ public final class ActiveCaravanRoute {
         this.senderFactionId = senderFactionId;
     }
 
-    public CaravanRoute route() {
+    public @NotNull CaravanRoute route() {
         return route;
     }
 
-    public CaravanRouteNode currentNode() {
-        return route.nodes()[currentNodeIndex];
+    /** Lets a caravan leave that had no way yet. */
+    void depart(@NotNull CaravanRoute route) {
+        this.route = route;
+        currentNodeIndex = 0;
     }
 
-    public CaravanRouteNode nextNode() {
-        if (isAtEnd()) {
-            return currentNode();
-        }
-        return route.nodes()[currentNodeIndex + 1];
+    /** @return false if the caravan still waits for its way */
+    public boolean hasWay() {
+        return !route.nodes().isEmpty();
+    }
+
+    public @NotNull RoadMap.Point currentNode() {
+        return route.nodes().get(currentNodeIndex);
+    }
+
+    public @NotNull RoadMap.Point nextNode() {
+        return isAtEnd() ? currentNode() : route.nodes().get(currentNodeIndex + 1);
     }
 
     public int currentNodeIndex() {
@@ -56,7 +67,7 @@ public final class ActiveCaravanRoute {
     }
 
     public boolean isAtEnd() {
-        return currentNodeIndex == route.nodes().length - 1;
+        return currentNodeIndex >= route.nodes().size() - 1;
     }
 
     public int supplies() {
@@ -80,8 +91,9 @@ public final class ActiveCaravanRoute {
     @Override
     public String toString() {
         return "ActiveCaravanRoute[" +
-                "route=" + route + ", " +
-                "currentNode=" + currentNodeIndex + ", " +
+                "from=" + route.start().getName() + ", " +
+                "to=" + route.end().getName() + ", " +
+                "node=" + currentNodeIndex + "/" + route.nodes().size() + ", " +
                 "supplies=" + supplies + ", " +
                 "cargo=" + cargo + ']';
     }

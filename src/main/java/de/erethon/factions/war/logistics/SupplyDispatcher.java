@@ -14,7 +14,9 @@ import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarUpgradeConfig;
 import de.erethon.factions.war.entities.caravans.ActiveCaravanRoute;
 import de.erethon.factions.war.entities.caravans.CaravanRoute;
+import de.erethon.factions.war.entities.caravans.CaravanRoutePlanner;
 import de.erethon.factions.war.entities.caravans.CaravanRouting;
+import de.erethon.factions.war.entities.caravans.SupplyRoute;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,7 +48,7 @@ public final class SupplyDispatcher {
      * What one caravan would carry. {@code cargo} and {@code supplies} are already limited by town stock,
      * depot room (minus goods already on the road) and the caravan size.
      */
-    public record Shipment(@Nullable CaravanRoute route, @NotNull Map<Resource, Integer> cargo, int supplies) {
+    public record Shipment(@NotNull SupplyRoute route, @NotNull Map<Resource, Integer> cargo, int supplies) {
         public int total() {
             return supplies + cargo.values().stream().mapToInt(Integer::intValue).sum();
         }
@@ -67,13 +69,27 @@ public final class SupplyDispatcher {
         SENT,
         NO_DESTINATION,
         NO_ROUTE,
-        NOTHING_TO_SEND
+        /** The way there is not known yet. */
+        ROUTE_SEARCHING,
+        /** Nothing can plan the way there right now. */
+        ROUTE_UNAVAILABLE,
+        NOTHING_TO_SEND;
+
+        /** @return why nothing can leave, null if the way was found */
+        public static @Nullable Result ofMissing(@NotNull CaravanRoutePlanner.Status status) {
+            return switch (status) {
+                case FOUND -> null;
+                case SEARCHING -> ROUTE_SEARCHING;
+                case UNAVAILABLE -> ROUTE_UNAVAILABLE;
+                case NONE -> NO_ROUTE;
+            };
+        }
     }
 
     /* Destinations */
 
     /**
-     * @return the war regions of the alliance that a caravan can reach, sorted by name
+     * @return the war regions of the alliance that a caravan can reach, sorted by name. Those whose way is not known yet are among them
      */
     public @NotNull List<WarRegion> getDestinations(@Nullable Alliance alliance) {
         List<WarRegion> destinations = new ArrayList<>();
@@ -83,7 +99,7 @@ public final class SupplyDispatcher {
         for (RegionCache cache : plugin.getRegionManager()) {
             for (Region region : cache) {
                 if (region instanceof WarRegion warRegion && warRegion.getAlliance() == alliance
-                        && routing.findSupplyRoute(warRegion, alliance) != null) {
+                        && routing.findSupplyRoute(warRegion, alliance).status() != CaravanRoutePlanner.Status.NONE) {
                     destinations.add(warRegion);
                 }
             }
@@ -106,7 +122,7 @@ public final class SupplyDispatcher {
     public int getInFlight(@NotNull WarRegion region, @Nullable Resource resource) {
         int inFlight = 0;
         for (ActiveCaravanRoute active : routing.getActiveRoutes()) {
-            if (active.route().end().getRegion() == region) {
+            if (active.route().end() == region) {
                 inFlight += resource == null ? active.supplies() : active.cargo().getOrDefault(resource, 0);
             }
         }
@@ -145,9 +161,9 @@ public final class SupplyDispatcher {
     private @NotNull Shipment plan(@Nullable Alliance alliance, @Nullable WarRegion destination, @NotNull Map<Resource, Integer> wanted, int wantedSupplies,
                                    @NotNull ToIntFunction<Resource> stock, int suppliesStock) {
         if (destination == null || alliance == null) {
-            return new Shipment(null, Map.of(), 0);
+            return new Shipment(SupplyRoute.NONE, Map.of(), 0);
         }
-        CaravanRoute route = routing.findSupplyRoute(destination, alliance);
+        SupplyRoute route = routing.findSupplyRoute(destination, alliance);
         Map<Resource, Integer> cargo = new EnumMap<>(Resource.class);
         for (Map.Entry<Resource, Integer> entry : wanted.entrySet()) {
             int amount = Math.min(entry.getValue(), Math.min(stock.applyAsInt(entry.getKey()), getRoom(destination, entry.getKey())));
@@ -176,8 +192,9 @@ public final class SupplyDispatcher {
         if (destination == null) {
             return Result.NO_DESTINATION;
         }
-        if (shipment.route() == null) {
-            return Result.NO_ROUTE;
+        CaravanRoute route = shipment.route().route();
+        if (route == null) {
+            return Result.ofMissing(shipment.route().status());
         }
         if (shipment.total() <= 0) {
             return Result.NOTHING_TO_SEND;
@@ -187,14 +204,9 @@ public final class SupplyDispatcher {
         if (shipment.supplies() > 0) {
             takeRations(storage, shipment.supplies());
         }
-        CaravanRoute route = shipment.route();
-        ActiveCaravanRoute caravan = routing.newRouteFromStartToFinish(route.start(), route.end(), shipment.supplies(), shipment.cargo(), faction.getId());
-        if (caravan == null) {
-            return Result.NO_ROUTE;
-        }
-        routing.startRoute(caravan, false);
+        routing.startRoute(new ActiveCaravanRoute(route, shipment.supplies(), shipment.cargo(), faction.getId()), false);
         destination.getRegionalWarTracker().addContribution(faction, "supplies_sent", shipment.total());
-        faction.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(shipment.describe(), route.start().getRegion().getName(), destination.getName()));
+        faction.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(shipment.describe(), route.start().getName(), destination.getName()));
         return Result.SENT;
     }
 
@@ -243,24 +255,20 @@ public final class SupplyDispatcher {
         if (destination == null) {
             return Result.NO_DESTINATION;
         }
-        if (shipment.route() == null) {
-            return Result.NO_ROUTE;
+        CaravanRoute route = shipment.route().route();
+        if (route == null) {
+            return Result.ofMissing(shipment.route().status());
         }
         if (shipment.total() <= 0) {
             return Result.NOTHING_TO_SEND;
-        }
-        CaravanRoute route = shipment.route();
-        ActiveCaravanRoute caravan = routing.newRouteFromStartToFinish(route.start(), route.end(), shipment.supplies(), shipment.cargo(), sender.getId());
-        if (caravan == null) {
-            return Result.NO_ROUTE;
         }
         WarChest chest = alliance.getWarChest();
         shipment.cargo().forEach(chest::remove);
         chest.remove(null, shipment.supplies());
         alliance.saveData();
-        routing.startRoute(caravan, false);
+        routing.startRoute(new ActiveCaravanRoute(route, shipment.supplies(), shipment.cargo(), sender.getId()), false);
         destination.getRegionalWarTracker().addContribution(sender, "supplies_sent", shipment.total());
-        alliance.sendMessage(FMessage.WAR_CHEST_DISPATCHED.message(sender.getName(), shipment.describe(), route.start().getRegion().getName(), destination.getName()));
+        alliance.sendMessage(FMessage.WAR_CHEST_DISPATCHED.message(sender.getName(), shipment.describe(), route.start().getName(), destination.getName()));
         return Result.SENT;
     }
 
@@ -348,11 +356,17 @@ public final class SupplyDispatcher {
                 continue;
             }
             WarRegion destination = getDestination(faction);
-            if (destination == null || routing.findSupplyRoute(destination, faction.getAlliance()) == null) {
+            CaravanRoutePlanner.Status route = destination == null ? CaravanRoutePlanner.Status.NONE
+                    : routing.findSupplyRoute(destination, faction.getAlliance()).status();
+            if (route == CaravanRoutePlanner.Status.NONE) {
                 Region lost = plugin.getRegionManager().getRegionById(order.getDestinationRegionId());
                 order.setDestinationRegionId(-1);
                 faction.sendMessage(FMessage.WAR_MUSTER_DESTINATION_LOST.message(lost == null ? "?" : lost.getName()));
                 faction.saveData();
+                continue;
+            }
+            if (route != CaravanRoutePlanner.Status.FOUND) {
+                // Leaves as soon as the way is known
                 continue;
             }
             // The timer restarts even when nothing leaves, so a full depot is checked once per interval.

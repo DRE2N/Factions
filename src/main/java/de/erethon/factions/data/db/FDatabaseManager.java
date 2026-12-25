@@ -191,14 +191,6 @@ public class FDatabaseManager extends EDatabaseManager {
                 """);
 
             handle.execute("""
-                CREATE TABLE IF NOT EXISTS f_caravan_routes (
-                    route_id TEXT PRIMARY KEY,
-                    state TEXT NOT NULL DEFAULT '',
-                    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
-                )
-                """);
-
-            handle.execute("""
                 CREATE TABLE IF NOT EXISTS f_active_caravan_routes (
                     route_id TEXT PRIMARY KEY,
                     state TEXT NOT NULL DEFAULT '',
@@ -304,24 +296,6 @@ public class FDatabaseManager extends EDatabaseManager {
                 .map((rs, ctx) -> java.util.Map.entry(rs.getObject("player_uuid", UUID.class), rs.getString("state")))
                 .forEach(entry -> states.put(entry.getKey(), entry.getValue())));
         return states;
-    }
-
-    public Optional<String> loadCaravanRoutesState() {
-        awaitReady();
-        return jdbi.withHandle(handle -> handle.createQuery("SELECT state FROM f_caravan_routes WHERE route_id = 'routes'")
-                .mapTo(String.class)
-                .findOne());
-    }
-
-    public void saveCaravanRoutesState(String state) {
-        awaitReady();
-        jdbi.useHandle(handle -> handle.createUpdate("""
-                INSERT INTO f_caravan_routes (route_id, state, updated_at)
-                VALUES ('routes', :state, NOW())
-                ON CONFLICT (route_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()
-                """)
-                .bind("state", state)
-                .execute());
     }
 
     public Optional<String> loadActiveCaravanRoutesState() {

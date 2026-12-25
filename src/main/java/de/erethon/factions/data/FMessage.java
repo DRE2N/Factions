@@ -323,6 +323,8 @@ public enum FMessage implements Message {
     WAR_MUSTER_DESTINATION_LOST("war.muster.destinationLost"),
     WAR_MUSTER_NO_DESTINATION("war.muster.noDestination"),
     WAR_MUSTER_NO_ROUTE("war.muster.noRoute"),
+    WAR_MUSTER_ROUTE_SEARCHING("war.muster.routeSearching"),
+    WAR_MUSTER_ROUTE_UNAVAILABLE("war.muster.routeUnavailable"),
     WAR_MUSTER_NOTHING_TO_SEND("war.muster.nothingToSend"),
     WAR_MUSTER_NO_PERMISSION("war.muster.noPermission"),
     WAR_CHEST_DAILY_CAP("war.chest.dailyCap"),

@@ -15,7 +15,9 @@ import de.erethon.factions.poll.Poll;
 import de.erethon.factions.poll.PollContainer;
 import de.erethon.factions.region.ClaimableRegion;
 import de.erethon.factions.region.Region;
+import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.RegionStructure;
+import de.erethon.factions.region.RegionType;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.util.FLogger;
@@ -232,6 +234,20 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     }
 
     /* Getters and setters */
+
+    /** @return the largest city of the alliance, null if it has none */
+    public @Nullable Region getCapital() {
+        Region capital = null;
+        for (RegionCache cache : plugin.getRegionManager()) {
+            for (Region region : cache) {
+                if (region.getType() == RegionType.ALLIANCE_CITY && region.getAlliance() == this
+                        && (capital == null || region.getChunks().size() > capital.getChunks().size())) {
+                    capital = region;
+                }
+            }
+        }
+        return capital;
+    }
 
     public @NotNull Set<Region> getCoreRegions() {
         return coreRegions;

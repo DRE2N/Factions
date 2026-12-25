@@ -4,6 +4,7 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.entity.Relation;
 import de.erethon.factions.player.FPlayer;
+import de.erethon.factions.region.RoadMap;
 import de.erethon.factions.util.FLogger;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -47,7 +48,7 @@ public class CaravanCarrier extends Ravager {
     private boolean hasSpawnedReinforcements = false;
     private ActiveCaravanRoute route;
     private CaravanRouting routing;
-    private CaravanRouteNode lastTargetNode;
+    private RoadMap.Point lastTargetNode;
     private double bestDistanceToTarget = Double.MAX_VALUE;
     private int ticksWithoutRouteProgress = 0;
     private Display.ItemDisplay bannerDisplay;
@@ -134,10 +135,10 @@ public class CaravanCarrier extends Ravager {
     }
 
     private void updateRouteTarget(boolean force) {
-        if (route == null || routing == null || route.route().nodes().length == 0 || route.isAtEnd()) {
+        if (route == null || routing == null || !route.hasWay() || route.isAtEnd()) {
             return;
         }
-        CaravanRouteNode node = route.nextNode();
+        RoadMap.Point node = route.nextNode();
         if (isAtNode(node)) {
             routing.onVisualReachedNextNode(route, this);
             if (isRemoved() || route == null || route.isAtEnd()) {
@@ -150,7 +151,7 @@ public class CaravanCarrier extends Ravager {
             checkStuck(node);
             return;
         }
-        getNavigation().moveTo(node.x() + 0.5, node.y(), node.z() + 0.5, ROUTE_SPEED);
+        getNavigation().moveTo(node.x() + 0.5, groundAt(node), node.z() + 0.5, ROUTE_SPEED);
         if (!node.equals(lastTargetNode)) {
             bestDistanceToTarget = distanceSquaredToNode(node);
             ticksWithoutRouteProgress = 0;
@@ -163,11 +164,11 @@ public class CaravanCarrier extends Ravager {
         return getNavigation().isDone() || getNavigation().getPath() == null;
     }
 
-    private boolean isAtNode(CaravanRouteNode node) {
+    private boolean isAtNode(RoadMap.Point node) {
         return distanceSquaredToNode(node) <= NODE_REACHED_DISTANCE * NODE_REACHED_DISTANCE;
     }
 
-    private void checkStuck(CaravanRouteNode node) {
+    private void checkStuck(RoadMap.Point node) {
         double distance = distanceSquaredToNode(node);
         if (distance + STUCK_PROGRESS_EPSILON < bestDistanceToTarget) {
             bestDistanceToTarget = distance;
@@ -179,13 +180,17 @@ public class CaravanCarrier extends Ravager {
             return;
         }
         getNavigation().stop();
-        setPos(node.x() + 0.5, node.y(), node.z() + 0.5);
+        setPos(node.x() + 0.5, groundAt(node), node.z() + 0.5);
         bestDistanceToTarget = 0;
         ticksWithoutRouteProgress = 0;
         routing.onVisualReachedNextNode(route, this);
     }
 
-    private double distanceSquaredToNode(CaravanRouteNode node) {
+    private double groundAt(RoadMap.Point node) {
+        return CaravanRouting.groundAt(level().getWorld(), node, getY());
+    }
+
+    private double distanceSquaredToNode(RoadMap.Point node) {
         double dx = getX() - (node.x() + 0.5);
         double dz = getZ() - (node.z() + 0.5);
         return dx * dx + dz * dz;
@@ -306,7 +311,7 @@ public class CaravanCarrier extends Ravager {
 
         @Override
         public boolean canUse() {
-            return route != null && routing != null && route.route().nodes().length > 0;
+            return route != null && routing != null && route.hasWay();
         }
 
         @Override

@@ -1,6 +1,5 @@
 package de.erethon.factions.war.entities.caravans;
 
-import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -8,24 +7,33 @@ import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.util.FBroadcastUtil;
+import de.erethon.factions.util.FLogger;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionStructure;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.region.RegionCache;
+import de.erethon.factions.region.LazyChunk;
+import de.erethon.factions.region.RoadMap;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.war.LogisticsConfig;
 import de.erethon.factions.war.WarScoreType;
+import de.erethon.factions.war.structure.WarCastleStructure;
+import org.bukkit.Bukkit;
+import org.bukkit.HeightMap;
+import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,51 +42,27 @@ import java.util.Set;
 public class CaravanRouting implements Listener {
 
     private static final int TIME_BETWEEN_NODES = 20 * 60;
-    private static final int MAX_NODE_DISTANCE = 16;
+    /** The road map prepares itself right after the server started. */
+    private static final int START_DELAY = 20 * 5;
 
     private final Factions plugin = Factions.get();
 
     private final Set<ActiveCaravanRoute> activeRoutes = new HashSet<>();
-    private final Map<RegionStructure, Set<CaravanRoute>> byStart = new HashMap<>();
     private final Map<CaravanChunkPos, ActiveCaravanRoute> chunksPosToRoutes = new HashMap<>();
     private final Map<ActiveCaravanRoute, UUID> realCaravanIds = new HashMap<>();
+    private final CaravanRoutePlanner planner;
+    /** Where caravans start and end in a region. */
+    private final Map<Region, RoadMap.Point> stops = new HashMap<>();
 
     public CaravanRouting() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        plugin.getServer().getScheduler().scheduleSyncRepeatingTask(plugin, this::updateRoutes, 0, TIME_BETWEEN_NODES);
-        loadRoutesFromFile();
+        planner = new CaravanRoutePlanner(() -> Bukkit.getServicesManager().load(RoadMap.class), task -> {
+            if (plugin.isEnabled()) {
+                Bukkit.getScheduler().runTask(plugin, task);
+            }
+        }, System::currentTimeMillis, FLogger.WARN::log);
+        plugin.getServer().getScheduler().scheduleSyncRepeatingTask(plugin, this::updateRoutes, START_DELAY, TIME_BETWEEN_NODES);
         loadActiveRoutesFromDatabase();
-    }
-
-    public void addRoute(CaravanRoute route) {
-        route = normalizeRoute(route);
-        if (!byStart.containsKey(route.start())) {
-            byStart.put(route.start(), new HashSet<>());
-        }
-        byStart.get(route.start()).add(route);
-    }
-
-    public void removeRoute(CaravanRoute route) {
-        byStart.get(route.start()).remove(route);
-    }
-
-    public CaravanRoute replaceRoute(CaravanRoute oldRoute, CaravanRoute newRoute) {
-        Set<CaravanRoute> routes = byStart.get(oldRoute.start());
-        if (routes == null || !routes.remove(oldRoute)) {
-            return null;
-        }
-        newRoute = normalizeRoute(newRoute);
-        routes.add(newRoute);
-        return newRoute;
-    }
-
-    public CaravanRoute replaceRouteRaw(CaravanRoute oldRoute, CaravanRoute newRoute) {
-        Set<CaravanRoute> routes = byStart.get(oldRoute.start());
-        if (routes == null || !routes.remove(oldRoute)) {
-            return null;
-        }
-        routes.add(newRoute);
-        return newRoute;
     }
 
     public void addActiveRoute(ActiveCaravanRoute route) {
@@ -98,66 +82,46 @@ public class CaravanRouting implements Listener {
         saveActiveRoutesToDatabase();
     }
 
-    public Set<CaravanRoute> getRoutes(RegionStructure start) {
-        return byStart.get(start);
+    /** Finds the route a supply caravan takes from the capital of the alliance to the destination. */
+    public @NotNull SupplyRoute findSupplyRoute(@NotNull WarRegion destination, @NotNull Alliance alliance) {
+        Region capital = alliance.getCapital();
+        return capital == null ? SupplyRoute.NONE : findRoute(capital, destination);
     }
 
-    public ActiveCaravanRoute newRouteFromStartToFinish(RegionStructure start, RegionStructure finish, int supplies) {
-        return newRouteFromStartToFinish(start, finish, supplies, Map.of(), -1);
+    /** Finds the way between two regions, no matter who holds them. */
+    public @NotNull SupplyRoute findRoute(@NotNull Region start, @NotNull WarRegion end) {
+        RoadMap.Point from = getStop(start), to = getStop(end);
+        if (from == null || to == null || start == end || !start.getWorldId().equals(end.getWorldId())) {
+            return SupplyRoute.NONE;
+        }
+        CaravanRoutePlanner.Way way = planner.find(start.getWorldId(), from, to);
+        return new SupplyRoute(way.status(), way.status() == CaravanRoutePlanner.Status.FOUND ? new CaravanRoute(start, end, way.nodes()) : null);
     }
 
-    /**
-     * Finds the route a supply caravan takes to the destination. Town goods are mustered in the
-     * alliance capital, so a route starting in a capital held by the alliance wins; content only has
-     * to draw one route per capital and front. Routes from other friendly regions are a fallback for
-     * a lost capital or a front without a capital route. Shorter routes win within each group.
-     */
-    public CaravanRoute findSupplyRoute(WarRegion destination, Alliance alliance) {
-        CaravanRoute best = null;
-        boolean bestFromCapital = false;
-        for (Set<CaravanRoute> routes : byStart.values()) {
-            for (CaravanRoute route : routes) {
-                if (route.nodes().length == 0 || route.end().getRegion() != destination) {
-                    continue;
-                }
-                Region start = route.start().getRegion();
-                if (start == destination || start.getAlliance() != alliance) {
-                    continue;
-                }
-                boolean fromCapital = start.getType() == de.erethon.factions.region.RegionType.CAPITAL;
-                if (best == null || (fromCapital && !bestFromCapital)
-                        || (fromCapital == bestFromCapital && route.nodes().length < best.nodes().length)) {
-                    best = route;
-                    bestFromCapital = fromCapital;
-                }
+    /** @return the castle of the region, else another structure, else its middle. Null if it is empty */
+    private @Nullable RoadMap.Point getStop(@NotNull Region region) {
+        return stops.computeIfAbsent(region, CaravanRouting::findStop);
+    }
+
+    private static @Nullable RoadMap.Point findStop(Region region) {
+        if (region instanceof WarRegion warRegion) {
+            RegionStructure structure = warRegion.getStructures().values().stream()
+                    .min(Comparator.comparing((RegionStructure other) -> !(other instanceof WarCastleStructure)).thenComparing(RegionStructure::getName))
+                    .orElse(null);
+            if (structure != null) {
+                io.papermc.paper.math.Position center = structure.getCenterPosition();
+                return new RoadMap.Point(center.blockX(), center.blockZ());
             }
         }
-        return best;
-    }
-
-    public ActiveCaravanRoute newRouteFromStartToFinish(RegionStructure start, RegionStructure finish, int supplies, Map<Resource, Integer> cargo, int senderFactionId) {
-        Set<CaravanRoute> routes = byStart.get(start);
-        if (routes == null) {
-            Factions.log("No caravan routes from " + start + " found");
-            return null;
-        }
-        for (CaravanRoute route : routes) {
-            if (route.end().equals(finish)) {
-                if (route.nodes().length == 0) {
-                    Factions.log("Caravan route from " + start + " to " + finish + " has no nodes");
-                    return null;
-                }
-                return new ActiveCaravanRoute(route, route.nodes()[0], supplies, cargo, senderFactionId);
-            }
-        }
-        Factions.log("No caravan route from " + start + " to " + finish + " found");
-        return null;
+        double x = region.getChunks().stream().mapToInt(LazyChunk::getX).average().orElse(0);
+        double z = region.getChunks().stream().mapToInt(LazyChunk::getZ).average().orElse(0);
+        // The middle of a bent region may be outside of it
+        return region.getChunks().stream().min(Comparator.comparingDouble(chunk -> Math.hypot(chunk.getX() - x, chunk.getZ() - z)))
+                .map(chunk -> new RoadMap.Point(chunk.getX() * 16 + 8, chunk.getZ() * 16 + 8)).orElse(null);
     }
 
     public void onCaravanArrived(ActiveCaravanRoute route) {
-        if (!(route.route().end().getRegion() instanceof WarRegion warRegion)) {
-            return;
-        }
+        WarRegion warRegion = route.route().end();
         RegionalWarTracker tracker = warRegion.getRegionalWarTracker();
         Faction sender = plugin.getFactionCache().getById(route.senderFactionId());
         Faction contributor = sender != null ? sender : tracker.getOperatingFaction();
@@ -202,7 +166,7 @@ public class CaravanRouting implements Listener {
         }
         realCaravanIds.remove(route);
         saveActiveRoutesToDatabase();
-        String destination = route.route().end().getRegion().getName();
+        String destination = route.route().end().getName();
         Factions.log("Caravan to " + destination + " was destroyed. Lost cargo: " + route.cargo() + ", supplies: " + route.supplies());
         FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_DESTROYED, destination);
     }
@@ -225,7 +189,7 @@ public class CaravanRouting implements Listener {
         realCaravanIds.remove(route);
         saveActiveRoutesToDatabase();
         LogisticsConfig config = plugin.getLogisticsConfig();
-        String destination = route.route().end().getRegion().getName();
+        String destination = route.route().end().getName();
         if (plugin.getCurrentWarPhase().isInfluencingScoring() && config.getRaidWarScore() > 0) {
             plugin.getWar().getScore().add(raiders, config.getRaidWarScore(), WarScoreType.CARAVAN_RAID);
         }
@@ -283,7 +247,8 @@ public class CaravanRouting implements Listener {
 
     /** Players of the caravan's alliance close to the carrier when it arrives count as its escort. */
     private void rewardEscorts(ActiveCaravanRoute route, CaravanCarrier carrier) {
-        if (!(route.route().end().getRegion() instanceof WarRegion warRegion) || warRegion.getAlliance() == null) {
+        WarRegion warRegion = route.route().end();
+        if (warRegion.getAlliance() == null) {
             return;
         }
         LogisticsConfig config = plugin.getLogisticsConfig();
@@ -316,38 +281,78 @@ public class CaravanRouting implements Listener {
     // We process routes every x seconds, so they "move" through the world
     // Even when they are not in loaded chunks
     private void updateRoutes() {
-        Iterator<ActiveCaravanRoute> iterator = activeRoutes.iterator();
-        while (iterator.hasNext()) {
-            ActiveCaravanRoute route = iterator.next();
+        stops.clear();
+        boolean anyActive = !activeRoutes.isEmpty();
+        for (ActiveCaravanRoute route : List.copyOf(activeRoutes)) {
             discardStaleVisual(route);
             if (hasRealCaravan(route)) {
                 continue;
             }
-            CaravanRouteNode[] nodes = route.route().nodes();
-            if (nodes.length == 0) {
-                continue;
-            }
-            if (route.isAtEnd()) {
+            if (!route.hasWay()) {
+                findWayFor(route);
+            } else if (route.isAtEnd()) {
                 onCaravanArrived(route);
-                iterator.remove();
+                activeRoutes.remove(route);
                 discardVisual(route);
-                saveActiveRoutesToDatabase();
-                continue;
+            } else {
+                route.advance();
             }
-            route.advance();
+        }
+        if (anyActive) {
             saveActiveRoutesToDatabase();
         }
         // Keep a map of chunk positions to routes. If one of those chunks gets loaded, spawn in the real NPC caravan
         chunksPosToRoutes.clear();
-        for (ActiveCaravanRoute route : activeRoutes) {
-            CaravanRouteNode currentNode = route.currentNode();
+        for (ActiveCaravanRoute route : List.copyOf(activeRoutes)) {
+            if (!route.hasWay()) {
+                continue;
+            }
+            RoadMap.Point currentNode = route.currentNode();
             int chunkX = currentNode.x() >> 4;
             int chunkZ = currentNode.z() >> 4;
             chunksPosToRoutes.put(new CaravanChunkPos(chunkX, chunkZ), route);
-            if (route.route().start().getRegion().getWorld().isChunkLoaded(chunkX, chunkZ) && !hasRealCaravan(route)) {
+            if (route.route().start().getWorld().isChunkLoaded(chunkX, chunkZ) && !hasRealCaravan(route)) {
                 spawnRealCaravan(route);
             }
         }
+        // So that factions do not have to wait for the search when they send one
+        for (RegionCache cache : plugin.getRegionManager()) {
+            for (Region region : cache) {
+                if (region instanceof WarRegion warRegion && warRegion.getAlliance() != null) {
+                    findSupplyRoute(warRegion, warRegion.getAlliance());
+                }
+            }
+        }
+    }
+
+    /** Caravans that were on the road before routes were planned automatically start again. */
+    private void findWayFor(ActiveCaravanRoute caravan) {
+        CaravanRoute old = caravan.route();
+        SupplyRoute found = findRoute(old.start(), old.end());
+        if (found.route() != null) {
+            caravan.depart(found.route());
+            return;
+        }
+        if (found.status() != CaravanRoutePlanner.Status.NONE) {
+            return;
+        }
+        activeRoutes.remove(caravan);
+        Faction sender = plugin.getFactionCache().getById(caravan.senderFactionId());
+        Alliance alliance = sender != null ? sender.getAlliance() : old.start().getAlliance();
+        if (alliance != null) {
+            caravan.cargo().forEach(alliance.getWarChest()::add);
+            alliance.getWarChest().add(null, caravan.supplies());
+            alliance.saveData();
+        }
+        FLogger.WAR.log("There is no way for the caravan from " + old.start().getName() + " to " + old.end().getName()
+                + ". Its goods went back to " + (alliance == null ? "nobody" : "the war chest of " + alliance.getName())
+                + ": " + caravan.cargo() + ", supplies: " + caravan.supplies());
+    }
+
+    /** @return the height to stand on, or the other one where the world is not loaded */
+    static double groundAt(@NotNull World world, @NotNull RoadMap.Point node, double other) {
+        return world.isChunkLoaded(node.x() >> 4, node.z() >> 4)
+                ? world.getHighestBlockYAt(node.x(), node.z(), HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1 : other;
     }
 
     // If a chunk gets loaded, check if there is a caravan route that goes through it
@@ -367,14 +372,16 @@ public class CaravanRouting implements Listener {
     }
 
     public void spawnRealCaravan(ActiveCaravanRoute route) {
-        if (route.route().start().getRegion().getAlliance() == null) {
+        if (route.route().start().getAlliance() == null) {
             Factions.log("Cannot spawn caravan for route from " + route.route().start().getName() + ": start region has no alliance");
             return;
         }
         discardVisual(route);
-        CaravanRouteNode node = route.currentNode();
-        CaravanCarrier carrier = new CaravanCarrier(route.route().start().getRegion().getWorld(), node.x() + 0.5, node.y(), node.z() + 0.5, route.route().start().getRegion().getAlliance(), route, this);
-        ((CraftWorld) route.route().start().getRegion().getWorld()).getHandle().addFreshEntity(carrier);
+        RoadMap.Point node = route.currentNode();
+        World world = route.route().start().getWorld();
+        double y = world.getHighestBlockYAt(node.x(), node.z(), HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1;
+        CaravanCarrier carrier = new CaravanCarrier(world, node.x() + 0.5, y, node.z() + 0.5, route.route().start().getAlliance(), route, this);
+        ((CraftWorld) world).getHandle().addFreshEntity(carrier);
         carrier.startVisuals();
         realCaravanIds.put(route, carrier.getUUID());
     }
@@ -410,7 +417,7 @@ public class CaravanRouting implements Listener {
         if (uuid == null) {
             return false;
         }
-        return ((CraftWorld) route.route().start().getRegion().getWorld()).getHandle().getEntity(uuid) instanceof CaravanCarrier;
+        return ((CraftWorld) route.route().start().getWorld()).getHandle().getEntity(uuid) instanceof CaravanCarrier;
     }
 
     private void discardStaleVisual(ActiveCaravanRoute route) {
@@ -424,89 +431,13 @@ public class CaravanRouting implements Listener {
         if (uuid == null) {
             return;
         }
-        net.minecraft.world.entity.Entity entity = ((CraftWorld) route.route().start().getRegion().getWorld()).getHandle().getEntity(uuid);
+        net.minecraft.world.entity.Entity entity = ((CraftWorld) route.route().start().getWorld()).getHandle().getEntity(uuid);
         if (entity != null) {
             if (entity instanceof CaravanCarrier carrier) {
                 carrier.discardVisuals();
             }
             entity.discard();
         }
-    }
-
-    private void loadRoutesFromFile() {
-        YamlConfiguration cfg = new YamlConfiguration();
-        plugin.getDatabaseManager().loadCaravanRoutesState().ifPresent(state -> {
-            try {
-                cfg.loadFromString(state);
-            } catch (Exception e) {
-                Factions.log("Failed to load caravan routes from database");
-                e.printStackTrace();
-            }
-        });
-        if (!cfg.contains("routes")) {
-            return;
-        }
-        for (String start : cfg.getConfigurationSection("routes").getKeys(false)) {
-            int startRegionId = parseRouteRegionId(start);
-            if (startRegionId < 0) {
-                Factions.log("Could not parse start region " + start + " for caravan route");
-                continue;
-            }
-            Region startRegion = plugin.getRegionManager().getRegionById(startRegionId);
-            if (startRegion == null || !(startRegion instanceof WarRegion warStartRegion)) {
-                Factions.log("Could not find region " + start + " for caravan route");
-                continue;
-            }
-            for (String end : cfg.getConfigurationSection("routes." + start).getKeys(false)) {
-                if ("startStructure".equals(end)) {
-                    continue;
-                }
-                String routePath = "routes." + start + "." + end;
-                if (!cfg.isConfigurationSection(routePath)) {
-                    continue;
-                }
-                RegionStructure startStructure = warStartRegion.getStructure(cfg.getString(routePath + ".startStructure"));
-                if (startStructure == null) {
-                    Factions.log("Could not find start structure " + cfg.getString(routePath + ".startStructure") + " for caravan route");
-                    continue;
-                }
-                int endRegionId = parseRouteRegionId(end);
-                if (endRegionId < 0) {
-                    Factions.log("Could not parse end region " + end + " for caravan route");
-                    continue;
-                }
-                Region endRegion = plugin.getRegionManager().getRegionById(endRegionId);
-                if (endRegion == null || !(endRegion instanceof WarRegion warEndRegion)) {
-                    Factions.log("Could not find region " + end + " for caravan route");
-                    continue;
-                }
-                RegionStructure endStructure = warEndRegion.getStructure(cfg.getString(routePath + ".endStructure"));
-                if (endStructure == null) {
-                    Factions.log("Could not find end structure " + cfg.getString(routePath + ".endStructure") + " for caravan route");
-                    continue;
-                }
-                CaravanRoute route = new CaravanRoute(startStructure, endStructure, deserializeNodes(cfg.getString(routePath + ".nodes", "")));
-                addRoute(route);
-            }
-        }
-        saveRoutesToFile();
-
-    }
-
-    public void saveRoutesToFile() {
-        YamlConfiguration cfg = new YamlConfiguration();
-        for (Map.Entry<RegionStructure, Set<CaravanRoute>> entry : byStart.entrySet()) {
-            for (CaravanRoute route : entry.getValue()) {
-                String startRegion = String.valueOf(route.start().getRegion().getId());
-                String endRegion = String.valueOf(route.end().getRegion().getId());
-                String startStructure = route.start().getName();
-                String endStructure = route.end().getName();
-                cfg.set("routes." + startRegion + "." + endRegion + ".startStructure", startStructure);
-                cfg.set("routes." + startRegion + "." + endRegion + ".endStructure", endStructure);
-                cfg.set("routes." + startRegion + "." + endRegion + ".nodes", serializeNodes(route.nodes()));
-            }
-        }
-        plugin.getDatabaseManager().saveCaravanRoutesState(cfg.saveToString());
     }
 
     private void loadActiveRoutesFromDatabase() {
@@ -519,45 +450,14 @@ public class CaravanRouting implements Listener {
                 e.printStackTrace();
             }
         });
-        if (!cfg.contains("active")) {
-            return;
-        }
-        for (String key : cfg.getConfigurationSection("active").getKeys(false)) {
-            int startRegionId = cfg.getInt("active." + key + ".startRegion", -1);
-            int endRegionId = cfg.getInt("active." + key + ".endRegion", -1);
-            String startStructureName = cfg.getString("active." + key + ".startStructure");
-            String endStructureName = cfg.getString("active." + key + ".endStructure");
-            int currentNodeIndex = cfg.getInt("active." + key + ".currentNodeIndex", 0);
-            int supplies = cfg.getInt("active." + key + ".supplies", 0);
-            int senderFactionId = cfg.getInt("active." + key + ".senderFaction", -1);
-            Map<Resource, Integer> cargo = new EnumMap<>(Resource.class);
-            org.bukkit.configuration.ConfigurationSection cargoSection = cfg.getConfigurationSection("active." + key + ".cargo");
-            if (cargoSection != null) {
-                for (String resourceId : cargoSection.getKeys(false)) {
-                    Resource resource = Resource.getById(resourceId);
-                    if (resource != null) {
-                        cargo.put(resource, cargoSection.getInt(resourceId));
-                    }
-                }
-            }
-            Region startRegion = plugin.getRegionManager().getRegionById(startRegionId);
-            Region endRegion = plugin.getRegionManager().getRegionById(endRegionId);
-            if (!(startRegion instanceof WarRegion warStart) || !(endRegion instanceof WarRegion warEnd)) {
+        for (SavedCaravan saved : SavedCaravan.readAll(cfg)) {
+            Region start = plugin.getRegionManager().getRegionById(saved.startRegion());
+            if (start == null || !(plugin.getRegionManager().getRegionById(saved.endRegion()) instanceof WarRegion end)) {
+                FLogger.WAR.log("Dropped a caravan from region " + saved.startRegion() + " to " + saved.endRegion() + ", which are not there any more.");
                 continue;
             }
-            RegionStructure start = warStart.getStructure(startStructureName);
-            RegionStructure end = warEnd.getStructure(endStructureName);
-            if (start == null || end == null) {
-                continue;
-            }
-            ActiveCaravanRoute active = newRouteFromStartToFinish(start, end, supplies, cargo, senderFactionId);
-            if (active == null) {
-                continue;
-            }
-            while (active.currentNodeIndex() < currentNodeIndex && !active.isAtEnd()) {
-                active.advance();
-            }
-            activeRoutes.add(active);
+            activeRoutes.add(new ActiveCaravanRoute(new CaravanRoute(start, end, saved.nodes()), saved.currentNodeIndex(),
+                    saved.supplies(), saved.cargo(), saved.senderFaction()));
         }
     }
 
@@ -565,93 +465,9 @@ public class CaravanRouting implements Listener {
         YamlConfiguration cfg = new YamlConfiguration();
         int i = 0;
         for (ActiveCaravanRoute route : activeRoutes) {
-            String path = "active." + i++;
-            cfg.set(path + ".startRegion", route.route().start().getRegion().getId());
-            cfg.set(path + ".endRegion", route.route().end().getRegion().getId());
-            cfg.set(path + ".startStructure", route.route().start().getName());
-            cfg.set(path + ".endStructure", route.route().end().getName());
-            cfg.set(path + ".currentNodeIndex", route.currentNodeIndex());
-            cfg.set(path + ".supplies", route.supplies());
-            cfg.set(path + ".senderFaction", route.senderFactionId());
-            route.cargo().forEach((resource, amount) -> cfg.set(path + ".cargo." + resource.getId(), amount));
+            new SavedCaravan(route.route().start().getId(), route.route().end().getId(), route.route().nodes(), route.currentNodeIndex(),
+                    route.supplies(), route.cargo(), route.senderFactionId()).write(cfg.createSection("active." + i++));
         }
         plugin.getDatabaseManager().saveActiveCaravanRoutesState(cfg.saveToString());
     }
-
-    private static CaravanRouteNode[] deserializeNodes(String nodes) {
-        if (nodes == null || nodes.isBlank()) {
-            return new CaravanRouteNode[0];
-        }
-        String[] nodeStrings = nodes.split(";");
-        CaravanRouteNode[] deserialized = new CaravanRouteNode[nodeStrings.length];
-        for (int i = 0; i < nodeStrings.length; i++) {
-            String[] parts = nodeStrings[i].split(",");
-            deserialized[i] = new CaravanRouteNode(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
-        }
-        return deserialized;
-    }
-
-    private static String serializeNodes(CaravanRouteNode[] nodes) {
-        StringBuilder serialized = new StringBuilder();
-        for (CaravanRouteNode node : nodes) {
-            if (!serialized.isEmpty()) {
-                serialized.append(";");
-            }
-            serialized.append(node.x()).append(",").append(node.y()).append(",").append(node.z());
-        }
-        return serialized.toString();
-    }
-
-    private CaravanRoute normalizeRoute(CaravanRoute route) {
-        org.bukkit.World world = route.start().getRegion().getWorld();
-        CaravanRouteNode[] sourceNodes = route.nodes();
-        if (sourceNodes.length == 0) {
-            sourceNodes = new CaravanRouteNode[] {
-                    node(route.start().getCenterPosition()),
-                    node(route.end().getCenterPosition())
-            };
-        }
-        List<CaravanRouteNode> normalized = new ArrayList<>();
-        CaravanRouteNode previous = normalizeNode(world, sourceNodes[0].x(), sourceNodes[0].z());
-        normalized.add(previous);
-        for (int i = 1; i < sourceNodes.length; i++) {
-            CaravanRouteNode target = normalizeNode(world, sourceNodes[i].x(), sourceNodes[i].z());
-            int dx = target.x() - previous.x();
-            int dz = target.z() - previous.z();
-            int steps = Math.max(1, (int) Math.ceil(Math.sqrt(dx * dx + dz * dz) / MAX_NODE_DISTANCE));
-            for (int step = 1; step <= steps; step++) {
-                double factor = step / (double) steps;
-                int x = (int) Math.round(previous.x() + dx * factor);
-                int z = (int) Math.round(previous.z() + dz * factor);
-                addNodeIfDistinct(normalized, normalizeNode(world, x, z));
-            }
-            previous = target;
-        }
-        return new CaravanRoute(route.start(), route.end(), normalized.toArray(CaravanRouteNode[]::new));
-    }
-
-    private CaravanRouteNode node(io.papermc.paper.math.Position position) {
-        return new CaravanRouteNode(position.blockX(), position.blockY(), position.blockZ());
-    }
-
-    private CaravanRouteNode normalizeNode(org.bukkit.World world, int x, int z) {
-        return new CaravanRouteNode(x, world.getHighestBlockYAt(x, z) + 1, z);
-    }
-
-    private void addNodeIfDistinct(List<CaravanRouteNode> nodes, CaravanRouteNode node) {
-        if (!nodes.isEmpty() && nodes.get(nodes.size() - 1).equals(node)) {
-            return;
-        }
-        nodes.add(node);
-    }
-
-    private static int parseRouteRegionId(String raw) {
-        try {
-            return Integer.parseInt(raw);
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-
 }

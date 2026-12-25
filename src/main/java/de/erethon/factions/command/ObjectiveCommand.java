@@ -17,7 +17,9 @@ import de.erethon.factions.war.WarUpgradeConfig;
 import de.erethon.factions.war.entities.caravans.ActiveCaravanRoute;
 import de.erethon.factions.war.logistics.SupplyDispatcher;
 import de.erethon.factions.war.entities.caravans.CaravanRoute;
+import de.erethon.factions.war.entities.caravans.CaravanRoutePlanner;
 import de.erethon.factions.war.entities.caravans.CaravanRouting;
+import de.erethon.factions.war.entities.caravans.SupplyRoute;
 import de.erethon.factions.war.structure.CrystalWarStructure;
 import de.erethon.factions.war.structure.WarCastleStructure;
 import net.kyori.adventure.text.Component;
@@ -167,8 +169,11 @@ public class ObjectiveCommand extends FCommand {
 
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         CaravanRouting routing = plugin.getWar().getCaravanRouting();
-        CaravanRoute route = routing.findSupplyRoute(region, faction.getAlliance());
-        assure(route != null, FMessage.ERROR_WAR_OBJECTIVE_NO_SUPPLY_ROUTE, region.getName());
+        SupplyRoute found = routing.findSupplyRoute(region, faction.getAlliance());
+        assure(found.status() != CaravanRoutePlanner.Status.NONE, FMessage.ERROR_WAR_OBJECTIVE_NO_SUPPLY_ROUTE, region.getName());
+        assure(found.status() != CaravanRoutePlanner.Status.SEARCHING, FMessage.WAR_MUSTER_ROUTE_SEARCHING);
+        assure(found.route() != null, FMessage.WAR_MUSTER_ROUTE_UNAVAILABLE);
+        CaravanRoute route = found.route();
 
         SupplyDispatcher dispatcher = plugin.getWar().getSupplyDispatcher();
         int space = dispatcher.getRoom(region, resource);
@@ -181,16 +186,16 @@ public class ObjectiveCommand extends FCommand {
             int available = dispatcher.getRationStock(faction);
             assure(available >= amount, FMessage.ERROR_WAR_OBJECTIVE_NOT_ENOUGH_STOCK, String.valueOf(available), cargoName);
             dispatcher.takeRations(storage, amount);
-            caravan = routing.newRouteFromStartToFinish(route.start(), route.end(), amount, Map.of(), faction.getId());
+            caravan = new ActiveCaravanRoute(route, amount, Map.of(), faction.getId());
         } else {
             int available = storage.getResource(resource);
             assure(available >= amount, FMessage.ERROR_WAR_OBJECTIVE_NOT_ENOUGH_STOCK, String.valueOf(available), cargoName);
             storage.removeResource(resource, amount);
-            caravan = routing.newRouteFromStartToFinish(route.start(), route.end(), 0, Map.of(resource, amount), faction.getId());
+            caravan = new ActiveCaravanRoute(route, 0, Map.of(resource, amount), faction.getId());
         }
         routing.startRoute(caravan, false);
         tracker.addContribution(faction, "supplies_sent", amount);
-        sender.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(amount + " " + cargoName, route.start().getRegion().getName(), region.getName()));
+        sender.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(amount + " " + cargoName, route.start().getName(), region.getName()));
     }
 
     private void repair(CommandSender sender, WarRegion region) {

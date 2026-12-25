@@ -150,6 +150,8 @@ public final class FactionWarUi {
                 switch (dispatcher.sendMusterNow(faction)) {
                     case NO_DESTINATION -> click.sendMessage(FMessage.WAR_MUSTER_NO_DESTINATION.message());
                     case NO_ROUTE -> click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
+                    case ROUTE_SEARCHING -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_SEARCHING.message());
+                    case ROUTE_UNAVAILABLE -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_UNAVAILABLE.message());
                     case NOTHING_TO_SEND -> click.sendMessage(FMessage.WAR_MUSTER_NOTHING_TO_SEND.message());
                     case SENT -> {
                     }
@@ -164,9 +166,23 @@ public final class FactionWarUi {
         if (destination == null || !faction.getMusterOrder().hasCargo()) {
             return ui.tr(player, "muster_idle");
         }
+        Component problem = routeProblem(player, plan);
+        if (problem != null) {
+            return problem;
+        }
         long minutes = (plugin.getWar().getSupplyDispatcher().getTimeUntilNextDispatch(faction) + 59_999) / 60_000;
         Component amount = Component.text(plan.total(), plan.total() >= plugin.getLogisticsConfig().getMinCargoPerCaravan() ? SEA : NamedTextColor.RED);
         return minutes <= 0 ? ui.tr(player, "muster_due", amount) : ui.tr(player, "muster_next", Component.text(minutes), amount);
+    }
+
+    /** @return why no caravan can leave, null if its way is known */
+    private Component routeProblem(Player player, SupplyDispatcher.Shipment plan) {
+        return switch (plan.route().status()) {
+            case FOUND -> null;
+            case SEARCHING -> ui.tr(player, "muster_route_searching");
+            case UNAVAILABLE -> ui.tr(player, "muster_route_unavailable");
+            case NONE -> ui.tr(player, "muster_route_none");
+        };
     }
 
     /** Repair supplies first (as {@code null}), then the goods upgrades ask for. */
@@ -261,7 +277,8 @@ public final class FactionWarUi {
         SupplyDispatcher.Shipment plan = dispatcher.planChest(alliance, destination);
         ui.put(page, "detail_1", destination == null ? ui.tr(player, "muster_no_front")
                 : ui.tr(player, "muster_front", Component.text(destination.getName())));
-        ui.put(page, "detail_2", ui.tr(player, "chest_next_load", Component.text(plan.total())));
+        Component problem = destination == null ? null : routeProblem(player, plan);
+        ui.put(page, "detail_2", problem != null ? problem : ui.tr(player, "chest_next_load", Component.text(plan.total())));
         ui.put(page, "detail_note", canSend ? ui.tr(player, "chest_leader_note") : canDonate ? ui.tr(player, "chest_mod_note") : ui.tr(player, "muster_read_only"));
         page.hover("chest:note", ui.tr(player, "chest_help", Component.text(plugin.getLogisticsConfig().getMaxCargoPerCaravan())));
 
@@ -290,6 +307,8 @@ public final class FactionWarUi {
                 switch (dispatcher.sendChest(faction, alliance)) {
                     case NO_DESTINATION -> click.sendMessage(FMessage.WAR_MUSTER_NO_DESTINATION.message());
                     case NO_ROUTE -> click.sendMessage(FMessage.WAR_MUSTER_NO_ROUTE.message());
+                    case ROUTE_SEARCHING -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_SEARCHING.message());
+                    case ROUTE_UNAVAILABLE -> click.sendMessage(FMessage.WAR_MUSTER_ROUTE_UNAVAILABLE.message());
                     case NOTHING_TO_SEND -> click.sendMessage(FMessage.WAR_CHEST_EMPTY.message());
                     case SENT -> {
                     }
