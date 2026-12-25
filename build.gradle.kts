@@ -27,7 +27,7 @@ dependencies {
     compileOnly("de.erethon.rhea:Rhea:0.1.0-SNAPSHOT")
     // Erethon dependencies
     paperweight.devBundle("de.erethon.papyrus", papyrusVersion) { isChanging = true }
-    compileOnly("de.erethon.aergia:Aergia:1.0.1")
+    compileOnly("de.erethon.aergia:Aergia:1.0.2-SNAPSHOT")
     compileOnly("de.erethon.hephaestus:Hephaestus:26.4.1-SNAPSHOT")
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
     compileOnly("de.erethon.tyche:Tyche:1.0-SNAPSHOT")
