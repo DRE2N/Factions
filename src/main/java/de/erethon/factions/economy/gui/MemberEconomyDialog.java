@@ -90,8 +90,8 @@ public final class MemberEconomyDialog {
                     clicker -> CharterDialog.show(clicker, faction)));
         }
         if (faction.getAlliance() != null) {
-            buttons.add(FDialogFactory.button(Component.text(de ? "Kriegsvorräte ansehen" : "View war supplies"), null,
-                    clicker -> FactionEconomyUi.get().war().showChest(clicker, faction, 0, 0)));
+            buttons.add(FDialogFactory.button(Component.text(de ? "Krieg" : "War"), null,
+                    clicker -> FactionEconomyUi.get().war().open(clicker)));
         }
         FDialogFactory.showMultiAction(player, Component.text(faction.getName() + (de ? " – Wirtschaft" : " – Economy")), body, buttons);
     }

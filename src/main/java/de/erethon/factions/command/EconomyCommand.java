@@ -25,11 +25,11 @@ public class EconomyCommand extends FCommand {
         FPlayer fPlayer = getFPlayer(player);
         Faction faction = getFaction(fPlayer);
         if (args.length > 1 && args[1].equalsIgnoreCase("war")) {
-            FactionEconomyUi.get().war().showLogistics(player, faction, 0, 0);
+            FactionEconomyUi.get().war().open(player);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("front")) {
-            FactionEconomyUi.get().war().chooseDepot(player, faction);
+            FactionEconomyUi.get().war().open(player);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("chest")) {
-            FactionEconomyUi.get().war().showChest(player, faction, 0, 0);
+            FactionEconomyUi.get().war().showChest(player);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("charter")) {
             de.erethon.factions.economy.gui.CharterDialog.show(player, faction);
         } else if (args.length > 1 && args[1].equalsIgnoreCase("full")) {

@@ -32,6 +32,15 @@ public interface RegionMap {
     }
 
     /**
+     * Shows a player the way to a place in the world they are in.
+     *
+     * @return false if there is no way to show it right now
+     */
+    default boolean navigate(@NotNull Player player, int x, int z, @NotNull Component name) {
+        return false;
+    }
+
+    /**
      * Takes the map and the minimap away from a player who is somewhere they do not show, such as in a dungeon. Lasts
      * until it is given back or the player leaves the server.
      */

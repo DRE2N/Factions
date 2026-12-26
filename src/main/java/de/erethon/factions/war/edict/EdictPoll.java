@@ -52,7 +52,7 @@ public class EdictPoll extends AlliancePoll<String> {
     public void show(@NotNull Player player) {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         if (fPlayer.hasFaction()) {
-            FactionEconomyUi.get().war().showEdicts(player, fPlayer.getFaction(), 0, 0);
+            FactionEconomyUi.get().war().showEdicts(player);
         } else {
             super.show(player);
         }

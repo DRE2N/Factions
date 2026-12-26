@@ -5,8 +5,8 @@ html, body { margin: 0; background: transparent; }
 #rhea-page { position: relative; width: 700px; height: 360px; overflow: hidden; color: #f1ece2;
   font: 14px/17px Alegreya, sans-serif; background: url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
 /* Painted strokes fill their box and live text is centred by the box, not by offsets. */
-.nav, .card, .todo, .tier, .hint, .entry, .filters > div, .list-row, .option-list > div, .share-grid > div, .upgrade-grid > div,
-.detail-button, .site-settings, .footer, .war-tabs > div, .pager > [data-rhea-action] {
+.nav, .card, .todo, .tier, .hint, .entry, .filters > div, .list-row, .option-list > div,
+.detail-button, .site-settings, .pager > [data-rhea-action] {
   cursor: pointer; background: center / 100% 100% no-repeat; }
 
 header > * { position: absolute; }
@@ -26,8 +26,6 @@ aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; d
 .view.selected { display: block; }
 .view-heading { position: absolute; left: 4px; top: 1px; width: 670px; height: 26px; color: #fff;
   font-size: 20px; line-height: 25px; font-weight: 700; }
-.footer { position: absolute; right: 14px; bottom: 7px; width: 108px; height: 26px; background-image: url('assets/paint-button-quiet.png'); }
-.footer span { position: absolute; left: 3px; right: 6px; top: 0; height: 24px; text-align: center; align-content: center; }
 
 /* A list and its selected detail stay visible together. */
 .list-head { position: absolute; left: 4px; top: 31px; width: 223px; height: 18px; font-weight: 700; }
@@ -62,33 +60,6 @@ aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; d
 .option-list { position: absolute; left: 8px; top: 63px; width: 414px; }
 .option-list > div { position: relative; height: 25px; margin-bottom: 2px; background-image: url('assets/paint-option.png'); }
 .option-list span { position: absolute; left: 11px; top: 0; width: 378px; height: 23px; align-content: center; }
-
-/* War: muster orders and front depots share one list-and-panel layout. */
-/* The war pages are a window of their own: their tabs take the place of the ledger's. */
-#rhea-page[data-rhea-selected~="logistics"] aside, #rhea-page[data-rhea-selected~="chest"] aside, #rhea-page[data-rhea-selected~="effort"] aside,
-#rhea-page[data-rhea-selected~="edicts"] aside, #rhea-page[data-rhea-selected~="front"] aside { display: none; }
-.war-tabs { position: absolute; left: 0; top: -33px; width: 488px; height: 25px; display: flex; gap: 2px; }
-.war-tabs > div { position: relative; width: 96px; height: 25px; background-image: url('assets/paint-chip.png'); }
-.war-tabs > div.selected { background-image: url('assets/paint-chip-on.png'); }
-.war-tabs span { position: absolute; left: 2px; right: 4px; top: 0; height: 23px; text-align: center; align-content: center; font-size: 13px; line-height: 16px; }
-.share-heading { position: absolute; left: 11px; top: 54px; width: 405px; height: 17px; }
-.share-grid, .upgrade-grid { position: absolute; left: 8px; width: 418px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 4px; }
-.share-grid { top: 73px; }
-.share-grid > div, .upgrade-grid > div { position: relative; height: 25px; background-image: url('assets/paint-option-half.png'); }
-.share-grid span, .upgrade-grid span { position: absolute; left: 10px; top: 0; width: 188px; height: 23px; align-content: center; font-size: 13px; line-height: 16px; }
-.muster-line { position: absolute; left: 11px; top: 146px; width: 405px; height: 18px; font-size: 13px; }
-.muster-line.first { top: 128px; }
-.logistics .muster-note { width: 150px; }
-.front .detail-stat span { display: block; height: 18px; }
-.depot-meter { position: absolute; left: 11px; top: 53px; width: 403px; height: 9px; background: #0b0f11; }
-.depot-line { position: absolute; left: 11px; top: 63px; width: 405px; height: 18px; font-size: 13px; }
-.upgrade-heading { position: absolute; left: 11px; top: 81px; width: 405px; height: 17px; }
-/* 27px rows on the 9px glyph grid keep each upgrade button on its own rows. */
-.upgrade-grid { top: 99px; }
-.front .front-note { width: 410px; bottom: 2px; }
-/* What came of the last click, between the pager and the refresh button. */
-.notice { position: absolute; left: 244px; top: 240px; width: 314px; height: 29px; }
-.notice span { display: block; width: 314px; height: 29px; align-content: center; font-size: 13px; line-height: 14px; }
 
 /* Icons and meters are filled in by the plugin. */
 .ic { position: absolute; width: 21px; height: 21px; }

@@ -108,7 +108,7 @@ public class ObjectiveCommand extends FCommand {
         FPlayer fPlayer = getFPlayer(sender);
         if (args.length < 3) {
             if (sender instanceof Player player && fPlayer.getFaction() != null && fPlayer.getAlliance() == region.getAlliance()) {
-                de.erethon.factions.economy.gui.FactionEconomyUi.get().war().showFront(player, fPlayer.getFaction(), 0, region);
+                de.erethon.factions.economy.gui.FactionEconomyUi.get().war().showFront(player, region);
             } else {
                 listUpgrades(sender, fPlayer, region);
             }

@@ -178,7 +178,7 @@ public final class FactionMenus {
         }
         if (member) {
             put(page, "war_button", tr(player, "button.war"));
-            page.action("profile:war", clicker -> FactionEconomyUi.get().war().showLogistics(clicker, faction, 0, 0));
+            page.action("profile:war", clicker -> FactionEconomyUi.get().war().open(clicker));
             page.hover("profile:war", tr(player, "button.warHover"));
         }
         page.show(player);

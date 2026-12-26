@@ -35,9 +35,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
-/** The town's economy: overview, citizens, goods and buildings. All numbers are read again when a page opens. */
+/** The town's economy: overview, citizens, goods and buildings. The pages keep themselves up to date while they are open. */
 public final class FactionEconomyUi {
     private static FactionEconomyUi instance;
     static final TextColor COPPER = TextColor.color(0xF0C878);
@@ -54,7 +55,8 @@ public final class FactionEconomyUi {
     /** Tabs of the window share one step on the way back, as do the war pages. The others are steps of their own. */
     private static final List<String> PAGES = List.of("overview", "population", "resources", "good", "buildings-town", "buildings-ready",
             "buildings-all", "site", "settings");
-    private static final List<String> WAR_PAGES = List.of("logistics", "chest", "effort", "edicts", "front");
+    private static final List<String> WAR_PAGES = List.of("war-map", "war-map-officer", "war-region", "war-region-officer",
+            "war-score", "war-score-officer", "war-alliance", "war-alliance-officer", "war-edicts", "war-edicts-officer", "war-front", "war-supply", "war-chest");
 
     private final Rhea rhea;
     private final Map<String, RheaTemplate> templates = new HashMap<>();
@@ -173,30 +175,30 @@ public final class FactionEconomyUi {
     }
 
     Rhea.DialogBuilder page(Player player, Faction faction, String id, Consumer<Player> refresh) {
-        Rhea.DialogBuilder page = shell(player, faction, id, "header", refresh);
+        Rhea.DialogBuilder page = shell(player, Component.text(faction.getName()), id, "header");
         for (String tab : List.of("overview", "population", "resources", "buildings")) put(page, "nav_" + tab, tr(player, "nav_" + tab));
         page.action("go:overview", click -> showOverview(click, faction));
         page.action("go:population", click -> showPopulation(click, faction, null));
         page.action("go:resources", click -> showResources(click, faction, null));
         page.action("go:buildings", click -> buildings.showCatalog(click, faction));
-        page.route(List.of("good", "site", "settings").contains(id) ? id : "economy", refresh);
+        page.route(List.of("good", "site", "settings").contains(id) ? id : "economy", refresh).live();
         return page;
     }
 
     /** The war pages are a window of their own with their own tabs. */
-    Rhea.DialogBuilder warPage(Player player, Faction faction, String id, String title, Consumer<Player> refresh) {
-        Rhea.DialogBuilder page = shell(player, faction, id, "war_header", refresh);
-        put(page, "view_title", tr(player, title));
-        page.route("war", refresh);
-        return page;
+    Rhea.DialogBuilder warPage(Player player, String id, Component subtitle, Consumer<Player> refresh) {
+        return shell(player, subtitle, id, "war_header").route("war", refresh).live();
     }
 
-    private Rhea.DialogBuilder shell(Player player, Faction faction, String id, String header, Consumer<Player> refresh) {
+    /** @return the areas on the map of the war window, as "war:" with the ID of the region */
+    Set<String> warAreas() {
+        return Set.copyOf(templates.get("war-map").actions());
+    }
+
+    private Rhea.DialogBuilder shell(Player player, Component subtitle, String id, String header) {
         Rhea.DialogBuilder page = rhea.dialog(templates.get(id), tr(player, header), tr(player, "close"));
         put(page, "header", tr(player, header));
-        put(page, "faction", Component.text(faction.getName()));
-        put(page, "refresh_label", tr(player, "refresh"));
-        page.action("refresh", refresh);
+        put(page, "faction", subtitle);
         return page;
     }
 

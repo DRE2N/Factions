@@ -1,0 +1,192 @@
+/* The war window. It shares the paint, header, tabs and text sizes of the economy window. */
+#rhea-page:not([data-rhea-selected~="officer"]) .officer, #rhea-page[data-rhea-selected~="officer"] .player { display: none; }
+aside .nav { flex: 1; width: auto; }
+.nav [data-rhea-slot] { width: 92px; }
+.view > *, .view > .player > *, .view > .officer > * { position: absolute; }
+.view > .player:not([class*=" "]), .view > .officer:not([class*=" "]) { position: static; }
+.btn, .chip, .fight, .order, .vote, .switch { cursor: pointer; background: center / 100% 100% no-repeat; }
+.btn { height: 28px; }
+.btn.main { background-image: url('assets/paint-button.png'); font-weight: 700; }
+.btn.quiet { background-image: url('assets/paint-button-quiet.png'); }
+.btn span { position: absolute; left: 4px; right: 7px; top: 0; height: 26px; text-align: center; align-content: center; }
+.chip { height: 26px; background-image: url('assets/paint-chip.png'); }
+.chip span { position: absolute; left: 3px; right: 5px; top: 0; height: 24px; text-align: center; align-content: center; font-weight: 700; }
+.note { height: 29px; }
+.note span { display: block; height: 29px; align-content: center; font-size: 13px; line-height: 14px; }
+.note.beside { left: 140px; top: 240px; width: 536px; }
+.note.wide { left: 4px; top: 240px; width: 672px; }
+.note.left { left: 4px; top: 240px; width: 520px; }
+.mark { left: 0; top: 0; width: 100%; height: 3px; background: none; }
+
+/* The map stays in place while the right side changes. */
+.map { left: 0; top: 0; width: 300px; height: 269px; background: url('assets/war-map.png') 0 0 / 100% 100%; }
+.side { left: 308px; width: 370px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.phase { top: 0; height: 50px; background-image: url('assets/paint-panel-wide.png'); }
+.phase > * { position: absolute; }
+.phase .phase-icon { left: 14px; top: 13px; width: 24px; height: 24px; }
+.phase-title { left: 48px; top: 3px; width: 186px; height: 22px; font-size: 18px; line-height: 21px; font-weight: 700; }
+.phase-note { left: 48px; top: 26px; width: 186px; height: 18px; font-size: 13px; line-height: 17px; color: #c3c9c8; }
+.phase-next { left: 238px; top: 4px; width: 118px; height: 18px; font-size: 13px; line-height: 17px; text-align: right; color: #c3c9c8; }
+.phase-time { left: 238px; top: 23px; width: 118px; height: 21px; font-size: 17px; line-height: 20px; font-weight: 700; text-align: right; }
+.ranking { top: 56px; height: 94px; }
+.rank-heading { left: 322px; top: 60px; width: 150px; }
+.rank-label { top: 62px; width: 60px; height: 16px; font-size: 12px; line-height: 15px; text-align: right; color: #b9c2c2; }
+.rank-points { left: 540px; } .rank-regions { left: 606px; }
+.rank { left: 318px; width: 352px; height: 20px; }
+.rank-0 { top: 81px; } .rank-1 { top: 103px; } .rank-2 { top: 125px; }
+.rank .ic { left: 4px; top: 2px; width: 16px; height: 16px; }
+.rank > [data-rhea-slot] { position: absolute; top: 0; height: 19px; line-height: 18px; }
+.rank-name { left: 28px; width: 112px; } .rank-bar { left: 144px; top: 8px; width: 80px; height: 5px; }
+.rank-score { left: 230px; width: 52px; text-align: right; font-weight: 700; } .rank-count { left: 288px; width: 60px; text-align: right; }
+.fights-heading { left: 312px; top: 152px; width: 366px; height: 19px; }
+.fights-heading span { height: 19px; font-size: 14px; line-height: 17px; font-weight: 700; }
+.fight { left: 308px; width: 370px; height: 32px; background-image: url('assets/paint-todo.png'); }
+.fight-0 { top: 173px; } .fight-1 { top: 207px; }
+.fight .ic { left: 12px; top: 7px; width: 17px; height: 17px; }
+.fight > [data-rhea-slot] { position: absolute; top: 0; height: 30px; align-content: center; }
+.fight-name { left: 40px; width: 122px; font-weight: 700; } .fight-detail { left: 166px; width: 122px; font-size: 13px; color: #c3c9c8; }
+.fight-value { left: 290px; width: 50px; text-align: right; font-weight: 700; }
+.fight .fight-next { left: 344px; top: 8px; width: 15px; height: 15px; }
+.nearest { left: 308px; top: 242px; width: 196px; }
+
+.region-name { left: 50px; top: 2px; width: 188px; height: 24px; font-size: 19px; line-height: 23px; font-weight: 700; }
+.region-sub { left: 50px; top: 27px; width: 306px; height: 18px; font-size: 13px; line-height: 17px; color: #c3c9c8; }
+.region-state { left: 240px; top: 4px; width: 116px; height: 20px; font-size: 15px; line-height: 19px; font-weight: 700; text-align: right; }
+.capture { top: 56px; height: 126px; } .facts { top: 188px; height: 48px; }
+.capture-heading { left: 322px; top: 60px; width: 200px; }
+.capture-name, .capture-value { height: 18px; line-height: 17px; }
+.capture-name { left: 322px; width: 104px; } .capture-value { left: 616px; width: 50px; text-align: right; font-weight: 700; }
+.capture-0 { top: 80px; } .capture-1 { top: 99px; } .capture-2 { top: 118px; }
+.capture-bar { left: 430px; width: 180px; }
+.capture-bar-0 { top: 86px; } .capture-bar-1 { top: 105px; } .capture-bar-2 { top: 124px; }
+.pair-label, .pair-value { height: 18px; line-height: 17px; }
+.pair-label { left: 322px; width: 118px; color: #c3c9c8; } .pair-value { left: 444px; width: 222px; text-align: right; font-weight: 700; }
+.p-crystals { top: 139px; } .p-value { top: 158px; } .p-command { top: 192px; } .p-waypoint { top: 212px; }
+.depot-panel { top: 56px; height: 80px; }
+.o-capture { top: 59px; } .o-supplies { top: 78px; } .o-crystals { top: 97px; } .o-command { top: 116px; }
+.pair-value.o-capture, .pair-value.o-supplies { left: 586px; width: 80px; }
+.o-bar { left: 444px; width: 136px; } .o-capture-bar { top: 65px; } .o-supplies-bar { top: 84px; }
+.orders-heading { left: 312px; top: 137px; width: 362px; }
+.order { width: 183px; height: 34px; background-image: url('assets/paint-option-half.png'); }
+.order-0, .order-2 { left: 308px; } .order-1, .order-3 { left: 494px; } .order-0, .order-1 { top: 167px; } .order-2, .order-3 { top: 204px; }
+.order .ic { left: 10px; top: 8px; width: 17px; height: 17px; }
+.order span { position: absolute; left: 33px; top: 0; width: 144px; height: 32px; align-content: center; font-size: 13px; line-height: 16px; font-weight: 700; }
+.way { left: 308px; top: 242px; width: 120px; } .overview-button { left: 434px; top: 242px; width: 110px; }
+
+.half { top: 0; width: 336px; height: 150px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.half-left { left: 0; } .half-right { left: 342px; }
+.half-heading { left: 14px; top: 5px; width: 140px; } .half-heading.right { left: 356px; }
+.war-score .rank-label { top: 7px; } .today-label { left: 180px; } .total-label { left: 262px; }
+.standing { left: 8px; width: 320px; height: 36px; } .standing-0 { top: 28px; } .standing-1 { top: 67px; } .standing-2 { top: 106px; }
+.standing .ic { left: 6px; top: 6px; width: 20px; height: 20px; }
+.standing > [data-rhea-slot] { position: absolute; top: 1px; height: 21px; line-height: 20px; }
+.standing-name { left: 36px; width: 130px; font-size: 16px; } .standing-today { left: 170px; width: 62px; text-align: right; font-weight: 700; }
+.standing-total { left: 240px; width: 74px; text-align: right; font-size: 17px; font-weight: 700; } .standing-bar { left: 36px; top: 26px; width: 278px; }
+.plan { left: 350px; width: 320px; height: 22px; } .plan-0 { top: 30px; } .plan-1 { top: 58px; } .plan-2 { top: 86px; } .plan-3 { top: 114px; }
+.plan .ic { left: 6px; top: 2px; width: 18px; height: 18px; }
+.plan > [data-rhea-slot] { position: absolute; top: 1px; height: 19px; line-height: 18px; }
+.plan-name { left: 34px; width: 136px; } .plan-time { left: 172px; width: 142px; text-align: right; font-size: 13px; color: #c3c9c8; }
+.titles-heading { left: 4px; top: 153px; width: 300px; }
+.title { top: 174px; width: 166px; height: 60px; background: #1c2529; }
+.title-0 { left: 0; } .title-1 { left: 171px; } .title-2 { left: 341px; } .title-3 { left: 512px; }
+.title .ic { left: 10px; top: 9px; width: 20px; height: 20px; }
+.title > [data-rhea-slot] { position: absolute; left: 38px; width: 122px; height: 16px; font-size: 12px; line-height: 15px; }
+.title > .title-track { top: 1px; height: 15px; color: #b9c2c2; } .title > .title-name { top: 17px; height: 18px; font-size: 14px; line-height: 17px; font-weight: 700; }
+.title-points { top: 36px; } .title-bar { left: 10px; top: 53px; width: 146px; height: 4px; }
+.bottom-left { left: 0; top: 241px; width: 130px; }
+
+.effort { left: 0; top: 0; width: 678px; height: 92px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.effort-heading { left: 14px; top: 5px; width: 250px; } .effort-next { left: 360px; top: 5px; width: 302px; height: 18px; text-align: right; font-weight: 700; }
+.stage { top: 28px; width: 212px; height: 58px; } .stage-0 { left: 14px; } .stage-1 { left: 232px; } .stage-2 { left: 450px; }
+.stage .ic { left: 0; top: 14px; width: 18px; height: 18px; } .stage-bar { left: 0; top: 2px; width: 212px; }
+.stage > [data-rhea-slot] { position: absolute; left: 26px; width: 184px; }
+.stage-name { top: 13px; height: 18px; font-weight: 700; } .stage-bonus { top: 32px; height: 17px; font-size: 13px; line-height: 16px; color: #b9c2c2; }
+.goal { top: 98px; width: 80px; height: 86px; background: #1c2529; }
+.goal-0 { left: 0; } .goal-1 { left: 84px; } .goal-2 { left: 168px; } .goal-3 { left: 252px; } .goal-4 { left: 336px; }
+.goal .ic { left: 27px; top: 8px; width: 26px; height: 26px; }
+.goal > [data-rhea-slot] { position: absolute; left: 2px; width: 76px; height: 16px; font-size: 13px; line-height: 15px; text-align: center; }
+.goal-name { top: 37px; } .goal-value { top: 53px; font-weight: 700; } .goal-bar { left: 8px; top: 74px; width: 64px; height: 5px; }
+.donate-heading { left: 4px; top: 188px; width: 150px; height: 18px; font-weight: 700; }
+.donate-note { left: 158px; top: 188px; width: 258px; height: 18px; font-size: 13px; line-height: 17px; color: #c3c9c8; }
+.chip-0, .chip-1, .chip-2, .chip-3 { top: 209px; width: 80px; } .chip-0 { left: 0; } .chip-1 { left: 84px; } .chip-2 { left: 168px; } .chip-3 { left: 252px; }
+.more-goals, .more-goods { background: none; }
+.more-goals { left: 336px; top: 209px; width: 80px; }
+.bonus { left: 0; top: 190px; width: 330px; height: 46px; background: #1c2529; }
+.bonus-heading { display: none; }
+.bonus-label, .bonus-value { width: 100px; height: 17px; } .bonus-label { top: 194px; font-size: 12px; line-height: 15px; color: #b9c2c2; } .bonus-value { top: 212px; font-weight: 700; }
+.bonus-0 { left: 10px; } .bonus-1 { left: 120px; } .bonus-2 { left: 228px; }
+.realm { left: 422px; top: 98px; width: 256px; height: 139px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.realm-heading { left: 436px; top: 103px; width: 200px; }
+.realm-icon { left: 436px; width: 18px; height: 18px; } .realm-text { left: 462px; width: 204px; height: 18px; }
+.realm-0 { top: 128px; } .realm-1 { top: 152px; } .realm-2 { top: 176px; }
+.realm-button { left: 552px; top: 202px; width: 116px; }
+
+.throne { left: 0; top: 0; width: 678px; height: 40px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.throne-icon { left: 13px; top: 10px; width: 20px; height: 20px; }
+.throne-name { left: 42px; top: 8px; width: 290px; height: 22px; font-size: 16px; line-height: 21px; font-weight: 700; }
+.throne-poll { left: 340px; top: 10px; width: 322px; height: 18px; font-size: 13px; line-height: 17px; text-align: right; }
+.edict { width: 336px; height: 60px; background: url('assets/paint-entry.png') center / 100% 100% no-repeat; }
+.edict-0, .edict-2, .edict-4 { left: 0; } .edict-1, .edict-3, .edict-5 { left: 342px; }
+.edict-0, .edict-1 { top: 46px; } .edict-2, .edict-3 { top: 110px; } .edict-4, .edict-5 { top: 174px; }
+.edict > * { position: absolute; } .edict-text { left: 0; top: 2px; width: 230px; height: 56px; }
+.edict .ic { left: 13px; top: 13px; width: 26px; height: 26px; }
+.edict-text > [data-rhea-slot] { position: absolute; left: 50px; width: 178px; }
+.edict-name { top: 1px; height: 19px; font-size: 15px; line-height: 18px; font-weight: 700; } .edict-effect { top: 20px; height: 17px; font-size: 13px; line-height: 16px; }
+.edict-target { top: 37px; height: 16px; font-size: 12px; line-height: 15px; color: #b9c2c2; }
+.edict-state { left: 236px; top: 5px; width: 88px; height: 17px; font-size: 12px; line-height: 15px; text-align: right; font-weight: 700; }
+.vote { left: 236px; top: 26px; width: 88px; height: 26px; }
+.vote span { position: absolute; left: 0; right: 0; top: 0; height: 24px; text-align: right; align-content: center; font-size: 13px; line-height: 16px; }
+.page-prev { left: 528px; top: 241px; width: 36px; } .page-next { left: 606px; top: 241px; width: 36px; }
+.page-number { left: 566px; top: 241px; width: 38px; height: 24px; text-align: center; align-content: center; }
+
+.front-head { left: 0; top: 0; width: 678px; height: 48px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.front-icon { left: 13px; top: 9px; width: 28px; height: 28px; }
+.front-name { left: 56px; top: 1px; width: 300px; height: 24px; font-size: 20px; line-height: 23px; font-weight: 700; }
+.front-sub { left: 56px; top: 26px; width: 350px; height: 18px; font-size: 13px; line-height: 17px; color: #c3c9c8; }
+.front-state { left: 410px; top: 13px; width: 124px; height: 20px; font-size: 15px; line-height: 19px; font-weight: 700; text-align: right; }
+.front-way { left: 546px; top: 10px; width: 122px; }
+.depot, .upgrades { top: 54px; height: 183px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.depot { left: 0; width: 250px; } .upgrades { left: 256px; width: 422px; }
+.depot-heading { left: 12px; top: 59px; width: 220px; } .upgrades-heading { left: 268px; top: 59px; width: 300px; }
+.depot-label { left: 12px; top: 81px; width: 132px; height: 18px; font-size: 13px; line-height: 17px; }
+.depot-value { left: 148px; top: 81px; width: 88px; height: 18px; font-size: 13px; line-height: 17px; font-weight: 700; text-align: right; }
+.depot-bar { left: 12px; top: 102px; width: 224px; }
+.stock, .upgrade { height: 43px; background: #1c2529; }
+.stock { width: 72px; } .stock-0, .stock-3 { left: 12px; } .stock-1, .stock-4 { left: 88px; } .stock-2, .stock-5 { left: 164px; }
+.stock-0, .stock-1, .stock-2 { top: 114px; } .stock-3, .stock-4, .stock-5 { top: 161px; }
+.stock .ic { left: 26px; top: 4px; width: 20px; height: 20px; }
+.stock-count { position: absolute; left: 0; top: 24px; width: 72px; height: 18px; font-size: 13px; line-height: 17px; font-weight: 700; text-align: center; }
+.depot-room { left: 12px; top: 210px; width: 226px; height: 16px; font-size: 12px; line-height: 15px; color: #b9c2c2; }
+.upgrade { width: 130px; } .upgrade-0, .upgrade-3 { left: 268px; } .upgrade-1, .upgrade-4 { left: 402px; } .upgrade-2, .upgrade-5 { left: 536px; }
+.upgrade-0, .upgrade-1, .upgrade-2 { top: 82px; } .upgrade-3, .upgrade-4, .upgrade-5 { top: 129px; }
+.upgrade .ic { left: 8px; top: 11px; width: 22px; height: 22px; }
+.upgrade-name { position: absolute; left: 36px; top: 5px; width: 92px; height: 17px; font-size: 12px; line-height: 15px; } .upgrade-level { left: 38px; top: 29px; width: 80px; height: 5px; background: none; }
+.chosen-name { left: 268px; top: 180px; width: 240px; height: 19px; font-size: 15px; line-height: 18px; font-weight: 700; }
+.cost-icon { top: 206px; width: 17px; height: 17px; } .cost-text { top: 206px; height: 18px; width: 62px; font-size: 13px; line-height: 17px; font-weight: 700; }
+.cost-icon.cost-0 { left: 268px; } .cost-icon.cost-1 { left: 352px; } .cost-icon.cost-2 { left: 436px; }
+.cost-text.cost-0 { left: 288px; } .cost-text.cost-1 { left: 372px; } .cost-text.cost-2 { left: 456px; }
+.buy { left: 526px; top: 200px; width: 142px; } .buy span { font-size: 13px; line-height: 16px; }
+.to-map { left: 0; top: 241px; width: 96px; } .to-supply { left: 102px; top: 241px; width: 110px; }
+.front-note { left: 222px; top: 240px; width: 454px; }
+
+.switch { top: 2px; width: 122px; height: 25px; background-image: url('assets/paint-filter.png'); } .switch.selected { background-image: url('assets/paint-filter-on.png'); }
+.switch-0 { left: 0; } .switch-1 { left: 128px; } .switch span { position: absolute; left: 4px; right: 6px; top: 0; height: 23px; text-align: center; align-content: center; }
+.flow { left: 0; top: 32px; width: 678px; height: 62px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.flow-from-icon, .flow-cart, .flow-to-icon { top: 48px; width: 28px; height: 28px; } .flow-from-icon { left: 16px; } .flow-cart { left: 218px; } .flow-to-icon { left: 404px; }
+.flow-from, .flow-load, .flow-to { top: 40px; height: 21px; font-size: 15px; line-height: 19px; font-weight: 700; }
+.flow-from-sub, .flow-load-sub, .flow-to-sub { top: 63px; height: 18px; font-size: 13px; line-height: 17px; color: #c3c9c8; }
+.flow-from, .flow-from-sub { left: 54px; width: 128px; } .flow-load, .flow-load-sub { left: 256px; width: 118px; } .flow-to, .flow-to-sub { left: 440px; width: 110px; }
+.flow-arrow { top: 53px; width: 18px; height: 18px; } .flow-arrow-0 { left: 188px; } .flow-arrow-1 { left: 378px; }
+.flow-change { left: 554px; top: 48px; width: 114px; }
+.goods-heading { left: 4px; top: 98px; width: 400px; } .more-goods { left: 598px; top: 4px; width: 80px; }
+.good { top: 120px; width: 93px; background: #1c2529; } .war-supply .good { height: 113px; } .war-chest .good { height: 80px; }
+.good-0 { left: 0; } .good-1 { left: 97px; } .good-2 { left: 194px; } .good-3 { left: 291px; } .good-4 { left: 388px; } .good-5 { left: 485px; } .good-6 { left: 582px; }
+.good .ic { left: 33px; top: 8px; width: 27px; height: 27px; }
+.good > [data-rhea-slot] { position: absolute; left: 1px; width: 91px; text-align: center; }
+.good-name { top: 38px; height: 16px; font-size: 13px; line-height: 16px; } .good-share { top: 56px; height: 21px; font-size: 17px; line-height: 20px; font-weight: 700; }
+.good-steps { left: 13px; top: 82px; width: 67px; height: 5px; background: none; } .good-stock { top: 92px; height: 16px; font-size: 12px; line-height: 15px; color: #b9c2c2; }
+.good-amount { top: 54px; height: 17px; line-height: 16px; font-weight: 700; } .good-bar { left: 9px; top: 73px; width: 75px; height: 4px; }
+.war-chest .donate-heading { top: 208px; width: 170px; } .war-chest .donate-note { left: 176px; top: 208px; width: 170px; }
+.war-chest .chip-0, .war-chest .chip-1, .war-chest .chip-2, .war-chest .chip-3 { top: 205px; width: 78px; }
+.war-chest .chip-0 { left: 352px; } .war-chest .chip-1 { left: 434px; } .war-chest .chip-2 { left: 516px; } .war-chest .chip-3 { left: 598px; }
+.send { left: 538px; top: 241px; width: 140px; }
