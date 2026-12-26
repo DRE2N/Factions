@@ -42,6 +42,7 @@ public class BuildingTagManager {
      * Creates default configuration if it doesn't exist.
      */
     public void load() {
+        Map<String, FSetTag> previous = new HashMap<>(tags);
         tags.clear();
 
         if (!configFile.exists()) {
@@ -84,6 +85,9 @@ public class BuildingTagManager {
                 for (String materialName : materialNames) {
                     Material material = Material.getMaterial(materialName.toUpperCase());
                     if (material != null) {
+                        if (!material.isBlock()) {
+                            FLogger.WARN.log("Material '" + materialName + "' in building tag '" + tagName + "' is an item and can never be placed. Crops are called CARROTS, POTATOES and BEETROOTS.");
+                        }
                         materials.add(material);
                     } else {
                         FLogger.WARN.log("Unknown material '" + materialName + "' in building tag '" + tagName + "'");
@@ -108,7 +112,12 @@ public class BuildingTagManager {
                 FLogger.WARN.log("Building tag '" + tagName + "' has no valid materials");
             }
 
-            FSetTag tag = new FSetTag(tagName.toUpperCase(), materials);
+            FSetTag tag = previous.get(tagName.toUpperCase());
+            if (tag == null) {
+                tag = new FSetTag(tagName.toUpperCase(), materials);
+            } else {
+                tag.setMaterials(materials);
+            }
             tags.put(tagName.toUpperCase(), tag);
             FLogger.DEBUG.log("Loaded building tag '" + tagName + "' with " + materials.size() + " materials");
         }

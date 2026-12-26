@@ -15,7 +15,7 @@ import java.util.Set;
 public class FSetTag {
 
     private final String name;
-    private final Set<Material> materials;
+    private Set<Material> materials;
 
     /**
      * Creates a new building tag.
@@ -46,6 +46,11 @@ public class FSetTag {
     @NotNull
     public Set<Material> getMaterials() {
         return Collections.unmodifiableSet(materials);
+    }
+
+    /** Replaces the materials. Buildings keep a reference to their tags, so a reload has to change the existing ones. */
+    void setMaterials(@NotNull Set<Material> materials) {
+        this.materials = materials;
     }
 
     /**
