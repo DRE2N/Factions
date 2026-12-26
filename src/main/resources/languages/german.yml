@@ -991,11 +991,11 @@ war:
   muster:
     destinationLost: "<yellow>Karawanen erreichen <gold><arg:0></gold> nicht mehr. Dein Musterungsbefehl ruht, bis du mit <green>/war</green> eine neue Front wählst."
     noDestination: "<red>Wähle zuerst eine Front für deinen Musterungsbefehl."
-    noRoute: "<red>Keine Karawanenroute führt von deiner Hauptstadt zu dieser Front."
+    noRoute: "<red>Keine Karawanenroute von der Hauptstadt zu dieser Front."
     routeSearching: "<yellow>Deine Späher planen noch den Weg zu dieser Front. Versuche es gleich noch einmal."
     routeUnavailable: "<red>Gerade findet keine Karawane ihren Weg. Deine Waren bleiben, wo sie sind. Versuche es später noch einmal."
     nothingToSend: "<yellow>Nichts zu senden: Lege Anteile für vorrätige Waren fest, oder das Frontdepot ist voll."
-    noPermission: "<red>Nur Fraktionsmoderatoren können den Musterungsbefehl ändern."
+    noPermission: "<red>Nur Moderatoren können den Musterungsbefehl ändern."
   caravan:
     arrivedCargo: "<green>Eine Karawane hat <gold><arg:0></gold> an das Frontdepot von <gold><arg:1></gold> geliefert."
     depotFull: "<yellow><gold><arg:0></gold> Waren passten nicht mehr ins volle Depot von <gold><arg:1></gold> und gingen verloren."
@@ -1013,7 +1013,7 @@ war:
     empty: "<yellow>Die Kriegskasse hat nichts, wofür im Frontdepot Platz ist."
     full: "<yellow>Die Kriegskasse deiner Allianz ist voll."
     noDonatePermission: "<red>Nur Anführer und Moderatoren einer Fraktion können Stadtgüter in die Kriegskasse geben."
-    noSendPermission: "<red>Nur Fraktionsanführer können die Kriegskasse an die Front schicken."
+    noSendPermission: "<red>Nur Anführer können die Kriegskasse verschicken."
     nothingDonated: "<yellow>Nichts zu geben: Deine Stadt hat nichts davon, oder die Kriegskasse ist voll."
     supplied: "<green>+<gold><arg:0> <arg:1></gold> für die Kriegskasse von <gold><arg:2></gold>."
   effort:

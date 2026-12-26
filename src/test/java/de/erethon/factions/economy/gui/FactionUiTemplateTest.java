@@ -61,10 +61,14 @@ class FactionUiTemplateTest {
         for (String id : WAR) {
             RheaTemplate template = template(id);
             boolean officer = WAR.indexOf(id) >= 5;
-            for (String slot : List.of("header", "faction", "nav_map", "nav_score", "nav_alliance", "nav_edicts", "notice")) {
+            for (String slot : List.of("header", "faction", "nav_map", "nav_score", "nav_alliance", "nav_edicts")) {
                 assertNotNull(template.slot(slot), id + ": " + slot);
             }
-            assertTrue(template.actions().contains("war:notice"), id);
+            // Members have nothing to click on the page of a region that could be refused
+            if (!id.equals("war-region")) {
+                assertNotNull(template.slot("notice"), id);
+                assertTrue(template.actions().contains("war:notice"), id);
+            }
             assertEquals(officer, template.actions().contains("go:supply"), id);
             assertFalse(template.actions().contains("go:population"), id);
             assertFalse(template.actions().contains("refresh"), id);
@@ -84,8 +88,10 @@ class FactionUiTemplateTest {
         assertFalse(template("war-alliance").actions().contains("donate:0"));
         for (String id : List.of("war-map", "war-map-officer", "war-region", "war-region-officer")) {
             RheaTemplate template = template(id);
-            assertEquals(36, template.actions().stream().filter(action -> action.matches("war:\\d+")).count(), id);
-            for (int region = 0; region < 36; region++) assertNotNull(template.area("war:" + region).marker(), id + ": " + region);
+            // The areas have the IDs of the regions, which are not consecutive
+            List<String> regions = template.actions().stream().filter(action -> action.matches("war:\\d+")).toList();
+            assertEquals(36, regions.size(), id);
+            for (String region : regions) assertNotNull(template.area(region).marker(), id + ": " + region);
         }
     }
 
