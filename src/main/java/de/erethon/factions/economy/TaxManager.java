@@ -8,80 +8,132 @@ import de.erethon.factions.faction.Faction;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitTask;
+import org.jetbrains.annotations.NotNull;
 
+import java.io.File;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @author Fyreum
  */
 public class TaxManager {
 
-    final Factions plugin = Factions.get();
-    private BukkitTask factionTaxTask;
+    private static final long CHECK_TICKS = 20L * 60;
+    private static final String LAST_PAYDAY = "lastPayday";
 
+    final Factions plugin = Factions.get();
+    private final File stateFile = new File(plugin.getDataFolder(), "payday-state.yml");
+    private BukkitTask factionTaxTask;
+    private LocalDate lastPayday;
+
+    /** Checks every minute, so neither lag nor a restart at noon can skip a day. */
     public void runFactionTaxTask() {
         if (factionTaxTask != null) {
             factionTaxTask.cancel();
         }
-        if (factionTaxTask == null) { // Only run it when its actually triggered by the scheduler
+        String saved = YamlConfiguration.loadConfiguration(stateFile).getString(LAST_PAYDAY);
+        try {
+            lastPayday = saved == null ? null : LocalDate.parse(saved);
+        } catch (DateTimeParseException e) {
+            FLogger.ERROR.log("Invalid date in " + stateFile.getName() + ": " + saved);
+        }
+        if (lastPayday == null) { // Nobody pays for the time before the first payday
+            setLastPayday(latestPayday(FUtil.getDateTime()));
+        }
+        // Run this on the main thread, as effects might spawn entities, access blocks, etc.
+        factionTaxTask = Bukkit.getScheduler().runTaskTimer(plugin, this::checkPayday, CHECK_TICKS, CHECK_TICKS);
+    }
+
+    private void checkPayday() {
+        LocalDate latest = latestPayday(FUtil.getDateTime());
+        if (!latest.isAfter(lastPayday)) {
             return;
         }
+        // Saved first, so nobody pays twice if the server stops in between. Days without a server are not made up for.
+        setLastPayday(latest);
         taxFactions();
-        ZonedDateTime now = FUtil.getDateTime();
-        ZonedDateTime taxTime = FUtil.getNoonDateTime();
-        if (now.isAfter(taxTime)) {
-            taxTime = taxTime.plusDays(1);
+    }
+
+    /** @return the day of the last 12:00h that has passed */
+    static @NotNull LocalDate latestPayday(@NotNull ZonedDateTime now) {
+        return now.toLocalTime().isBefore(LocalTime.NOON) ? now.toLocalDate().minusDays(1) : now.toLocalDate();
+    }
+
+    private void setLastPayday(LocalDate day) {
+        lastPayday = day;
+        YamlConfiguration state = new YamlConfiguration();
+        state.set(LAST_PAYDAY, day.toString());
+        try {
+            state.save(stateFile);
+        } catch (IOException e) {
+            FLogger.ERROR.log("Could not save " + stateFile.getName() + ": " + e.getMessage());
         }
-        long delay = taxTime.toInstant().toEpochMilli() - now.toInstant().toEpochMilli();
-        factionTaxTask = Bukkit.getScheduler().runTaskLater(plugin, this::runFactionTaxTask, delay); // Run this on the main thread, as effects might spawn entities, access blocks, etc.
     }
 
     // This method is called each day at 12:00h.
     public void taxFactions() {
-        for (Faction faction : plugin.getFactionCache()) {
-            if (!faction.hasAlliance()) {
-                FLogger.ECONOMY.log("Faction " + faction.getName() + " has no alliance, skipped.");
-                continue;
+        List<Faction> factions = new ArrayList<>(); // A copy, because factions with too much debt are disbanded
+        plugin.getFactionCache().forEach(factions::add);
+        for (Faction faction : factions) {
+            try {
+                taxFaction(faction);
+            } catch (RuntimeException e) {
+                FLogger.ERROR.log("Payday of faction '" + faction.getId() + "' failed: " + e);
+                e.printStackTrace();
             }
-            Alliance alliance = faction.getAlliance();
-            FAccount fAccount = faction.getFAccount();
-            faction.getEconomy().doEconomyCalculations();
-            double amount = Math.round(faction.calculateRegionTaxes());
+        }
+    }
 
-            if (amount <= 0) {
-                continue;
-            }
-            if (fAccount.getBalance(FEconomy.TAX_CURRENCY) > 0 && faction.getCurrentTaxDebt() > 0) {
-                if (fAccount.canAfford(faction.getCurrentTaxDebt())) {
-                    fAccount.withdraw(faction.getCurrentTaxDebt(), FEconomy.TAX_CURRENCY, "Pay off tax debt for " + alliance.getName(), alliance.getUniqueId());
-                    FLogger.ECONOMY.log("Faction '" + faction.getId() + "' paid off all their debt of " + faction.getCurrentTaxDebt());
-                    faction.setCurrentTaxDebt(0);
-                } else {
-                    faction.removeCurrentTaxDebt(fAccount.getBalance(FEconomy.TAX_CURRENCY));
-                    FLogger.ECONOMY.log("Faction '" + faction.getId() + "' partially paid off their debt of " + fAccount.getBalance(FEconomy.TAX_CURRENCY) + ": Missing " + faction.getCurrentTaxDebt());
-                    fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
-                }
-            }
-            if (fAccount.canAfford(amount)) {
-                fAccount.withdraw(amount, FEconomy.TAX_CURRENCY, "Alliance taxes for " + alliance.getName(), alliance.getUniqueId());
-                double imperial = plugin.getEdictService().getImperialTaxShare(alliance, amount);
-                alliance.getFAccount().deposit((amount - imperial) * plugin.getFConfig().getTaxConversionRate(), FEconomy.TAX_CURRENCY, "Taxes from " + faction.getName(), faction.getUniqueId());
-                plugin.getEdictService().payTreasury(imperial * plugin.getFConfig().getTaxConversionRate(), "Imperial tax from " + faction.getName(), faction.getUniqueId());
-                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
-                faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(fAccount.getFormatted(amount)));
-                continue;
-            }
-            double missingAmount = amount - fAccount.getBalance(FEconomy.TAX_CURRENCY);
-            alliance.getFAccount().deposit(fAccount.getBalance(FEconomy.TAX_CURRENCY), FEconomy.TAX_CURRENCY, "Partial taxes from " + faction.getName(), faction.getUniqueId());
-            fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
-            faction.addCurrentTaxDebt(missingAmount);
-            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was not able to pay the taxed amount of " + amount + ": Missing " + missingAmount);
-            alliance.sendMessage(FMessage.ALLIANCE_INFO_FACTION_CANNOT_AFFORD_DAILY_TAXES.message());
+    private void taxFaction(Faction faction) {
+        if (!faction.hasAlliance()) {
+            FLogger.ECONOMY.log("Faction " + faction.getName() + " has no alliance, skipped.");
+            return;
+        }
+        Alliance alliance = faction.getAlliance();
+        FAccount fAccount = faction.getFAccount();
+        faction.getEconomy().doEconomyCalculations();
+        double amount = Math.round(faction.calculateRegionTaxes());
 
-            if (faction.getCurrentTaxDebt() > plugin.getFConfig().getMaximumFactionDebts().get(faction.getLevel())) {
-                faction.disband(FactionDisbandEvent.Reason.TOO_MUCH_TAX_DEBT);
+        if (amount <= 0) {
+            return;
+        }
+        if (fAccount.getBalance(FEconomy.TAX_CURRENCY) > 0 && faction.getCurrentTaxDebt() > 0) {
+            if (fAccount.canAfford(faction.getCurrentTaxDebt())) {
+                fAccount.withdraw(faction.getCurrentTaxDebt(), FEconomy.TAX_CURRENCY, "Pay off tax debt for " + alliance.getName(), alliance.getUniqueId());
+                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' paid off all their debt of " + faction.getCurrentTaxDebt());
+                faction.setCurrentTaxDebt(0);
+            } else {
+                faction.removeCurrentTaxDebt(fAccount.getBalance(FEconomy.TAX_CURRENCY));
+                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' partially paid off their debt of " + fAccount.getBalance(FEconomy.TAX_CURRENCY) + ": Missing " + faction.getCurrentTaxDebt());
+                fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
             }
+        }
+        if (fAccount.canAfford(amount)) {
+            fAccount.withdraw(amount, FEconomy.TAX_CURRENCY, "Alliance taxes for " + alliance.getName(), alliance.getUniqueId());
+            double imperial = plugin.getEdictService().getImperialTaxShare(alliance, amount);
+            alliance.getFAccount().deposit((amount - imperial) * plugin.getFConfig().getTaxConversionRate(), FEconomy.TAX_CURRENCY, "Taxes from " + faction.getName(), faction.getUniqueId());
+            plugin.getEdictService().payTreasury(imperial * plugin.getFConfig().getTaxConversionRate(), "Imperial tax from " + faction.getName(), faction.getUniqueId());
+            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
+            faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(fAccount.getFormatted(amount)));
+            return;
+        }
+        double missingAmount = amount - fAccount.getBalance(FEconomy.TAX_CURRENCY);
+        alliance.getFAccount().deposit(fAccount.getBalance(FEconomy.TAX_CURRENCY), FEconomy.TAX_CURRENCY, "Partial taxes from " + faction.getName(), faction.getUniqueId());
+        fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
+        faction.addCurrentTaxDebt(missingAmount);
+        FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was not able to pay the taxed amount of " + amount + ": Missing " + missingAmount);
+        alliance.sendMessage(FMessage.ALLIANCE_INFO_FACTION_CANNOT_AFFORD_DAILY_TAXES.message());
+
+        if (faction.getCurrentTaxDebt() > plugin.getFConfig().getMaximumFactionDebts().get(faction.getLevel())) {
+            faction.disband(FactionDisbandEvent.Reason.TOO_MUCH_TAX_DEBT);
         }
     }
 
