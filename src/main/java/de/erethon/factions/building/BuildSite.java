@@ -111,6 +111,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
     private final Set<Position> chestPositions = new HashSet<>();
     private final HashMap<String, String> additionalData = new HashMap<>();
 
+    private static final int PANEL_LINE_WIDTH = 1000;
     private UUID progressHoloUUID = null;
     private UUID panelTextUUID = null;
     private UUID hologramInteractionUUID = null;
@@ -188,6 +189,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
         }
         progressHolo = panel;
         panelText = text;
+        removeStrayPanels();
         BuildSitePanel.Rendered rendered = BuildSitePanel.render(getPanelContent());
         stylePanel(panel, 0);
         panel.text(rendered.panel());
@@ -213,13 +215,34 @@ public class BuildSite extends YamlConfiguration implements Listener {
                 entity.remove();
             }
         }
+        if (interactive != null && isLoaded(interactive)) {
+            removeStrayPanels();
+        }
         progressHolo = null;
         panelText = null;
         hologramInteraction = null;
     }
 
+    /** Panels nobody owns anymore would keep showing an old state of this site, such as the building before an upgrade. */
+    private void removeStrayPanels() {
+        for (Entity entity : interactive.getChunk().getEntities()) {
+            if (entity instanceof TextDisplay display && display.getLineWidth() == PANEL_LINE_WIDTH
+                    && !display.getUniqueId().equals(progressHoloUUID) && !display.getUniqueId().equals(panelTextUUID)
+                    && isPanelPosition(interactive, display.getLocation())) {
+                display.remove();
+            }
+        }
+    }
+
+    /** Panels are exactly above the interactive position, up to the lift of buildings with chests. */
+    static boolean isPanelPosition(@NotNull Location interactive, @NotNull Location location) {
+        double lift = location.getY() - interactive.getY();
+        return Math.abs(location.getX() - interactive.getX()) < 0.01 && Math.abs(location.getZ() - interactive.getZ()) < 0.01
+                && lift > -0.01 && lift < hologramLift(true) + 0.01;
+    }
+
     private @Nullable TextDisplay findDisplay(@Nullable UUID id) {
-        return id != null && Bukkit.getEntity(id) instanceof TextDisplay display && display.isValid() ? display : null;
+        return id != null && Bukkit.getEntity(id) instanceof TextDisplay display && !display.isDead() ? display : null;
     }
 
     /** @param lift distance towards the viewer, in blocks */
@@ -230,7 +253,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
         display.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         display.setShadowed(false);
         display.setSeeThrough(false);
-        display.setLineWidth(1000);
+        display.setLineWidth(PANEL_LINE_WIDTH);
         display.setBrightness(new Display.Brightness(15, 15));
         // A billboard display turns its own z axis towards the camera, so +z is in front.
         display.setTransformation(new Transformation(new Vector3f(0, 0, lift), new AxisAngle4f(),
