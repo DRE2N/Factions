@@ -6,14 +6,18 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * @author Fyreum
@@ -26,6 +30,7 @@ public class RegionHttpServer extends Thread {
     public static final String MAPDATA_PATH = "/v1/mapdata"; // Combined map data for all claimed or war regions, for easy map rendering
 
     private final RegionServerCache cache;
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private HttpServer server;
 
     public RegionHttpServer() {
@@ -40,7 +45,9 @@ public class RegionHttpServer extends Thread {
             server.createContext(MARKERS_PATH, this::handleMarkers);
             server.createContext(PLAYER_POSITION_PATH, this::handlePlayerPosition);
             server.createContext(MAPDATA_PATH, this::handleMapData);
-            server.setExecutor(null);
+            new WebApi(this).register(server);
+            // Profiles wait for the database, which must not hold up the map.
+            server.setExecutor(executor);
             server.start();
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to create HttpServer: " + e.getMessage());
@@ -48,7 +55,10 @@ public class RegionHttpServer extends Thread {
     }
 
     public void stopServer() {
-        server.stop(0);
+        if (server != null) {
+            server.stop(0);
+        }
+        executor.shutdownNow();
     }
 
     public void handleRegions(HttpExchange exchange) throws IOException {
@@ -59,7 +69,7 @@ public class RegionHttpServer extends Thread {
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
-        if (!authenticateRequest(queryParams)) {
+        if (!authenticateRequest(exchange, queryParams)) {
             respondNotAuthenticated(exchange);
             return;
         }
@@ -141,7 +151,7 @@ public class RegionHttpServer extends Thread {
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
-        if (!authenticateRequest(queryParams)) {
+        if (!authenticateRequest(exchange, queryParams)) {
             respondNotAuthenticated(exchange);
             return;
         }
@@ -158,7 +168,7 @@ public class RegionHttpServer extends Thread {
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
-        if (!authenticateRequest(queryParams)) {
+        if (!authenticateRequest(exchange, queryParams)) {
             respondNotAuthenticated(exchange);
             return;
         }
@@ -203,7 +213,7 @@ public class RegionHttpServer extends Thread {
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
-        if (!authenticateRequest(queryParams)) {
+        if (!authenticateRequest(exchange, queryParams)) {
             respondNotAuthenticated(exchange);
             return;
         }
@@ -215,12 +225,20 @@ public class RegionHttpServer extends Thread {
         os.close();
     }
 
-    private Map<String, String> decodeQueryParams(HttpExchange exchange) {
-        Map<String, String> queryParams = new HashMap<>();
-        String[] pairs = exchange.getRequestURI().getQuery().split("&");
+    @NotNull Map<String, String> decodeQueryParams(@NotNull HttpExchange exchange) {
+        return parseQuery(exchange.getRequestURI().getRawQuery());
+    }
 
-        for (String pair : pairs) {
+    static @NotNull Map<String, String> parseQuery(@Nullable String query) {
+        Map<String, String> queryParams = new HashMap<>();
+        if (query == null) {
+            return queryParams;
+        }
+        for (String pair : query.split("&")) {
             int idx = pair.indexOf("=");
+            if (idx < 1) {
+                continue;
+            }
             queryParams.put(
                     URLDecoder.decode(pair.substring(0, idx), StandardCharsets.UTF_8),
                     URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.UTF_8)
@@ -229,9 +247,12 @@ public class RegionHttpServer extends Thread {
         return queryParams;
     }
 
-    private boolean authenticateRequest(Map<String, String> queryParams) {
-        String authToken = queryParams.get("auth_token");
-        return authToken != null && authToken.equals(Factions.get().getFConfig().getWebAuthToken());
+    /** The token comes as "Authorization: Bearer" or, as before, as a parameter. */
+    boolean authenticateRequest(@NotNull HttpExchange exchange, @NotNull Map<String, String> queryParams) {
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        String authToken = header != null && header.startsWith("Bearer ") ? header.substring(7) : queryParams.get("auth_token");
+        return authToken != null && MessageDigest.isEqual(authToken.getBytes(StandardCharsets.UTF_8),
+                Factions.get().getFConfig().getWebAuthToken().getBytes(StandardCharsets.UTF_8));
     }
 
     /* Getters */
