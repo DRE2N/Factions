@@ -6,86 +6,161 @@
   <aside>
     <div class="nav" data-rhea-action="go:overview" data-rhea-selected="overview"><img src="assets/icon-compass.svg" alt=""><span data-rhea-slot="nav_overview"></span></div>
     <div class="nav" data-rhea-action="go:population" data-rhea-selected="population"><img src="assets/icon-castle.svg" alt=""><span data-rhea-slot="nav_population"></span></div>
-    <div class="nav" data-rhea-action="go:resources" data-rhea-selected="resources"><img src="assets/icon-wheat.svg" alt=""><span data-rhea-slot="nav_resources"></span></div>
-    <div class="nav" data-rhea-action="go:buildings" data-rhea-selected="buildings building-detail site settings"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="nav_buildings"></span></div>
-    <div class="nav" data-rhea-action="go:war" data-rhea-selected="logistics front chest effort edicts"><img src="assets/icon-sign.svg" alt=""><span data-rhea-slot="nav_war"></span></div>
-    <div class="nav-rule"></div><div class="nav-hint" data-rhea-slot="nav_hint"></div>
+    <div class="nav" data-rhea-action="go:resources" data-rhea-selected="resources good"><img src="assets/icon-wheat.svg" alt=""><span data-rhea-slot="nav_resources"></span></div>
+    <div class="nav" data-rhea-action="go:buildings" data-rhea-selected="buildings site settings"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="nav_buildings"></span></div>
   </aside>
 
   <section class="view overview" data-rhea-selected="overview">
-    <div class="view-heading" data-rhea-slot="view_title"></div>
-    <div class="card card-a" data-rhea-action="card:population"><img src="assets/icon-castle.svg" alt=""><div class="card-kicker" data-rhea-slot="card_a_title"></div><div class="card-value" data-rhea-slot="card_a_value"></div><div class="card-note" data-rhea-slot="card_a_note"></div></div>
-    <div class="card card-b" data-rhea-action="card:resources"><img src="assets/icon-wheat.svg" alt=""><div class="card-kicker" data-rhea-slot="card_b_title"></div><div class="card-value" data-rhea-slot="card_b_value"></div><div class="card-note" data-rhea-slot="card_b_note"></div></div>
-    <div class="card card-d" data-rhea-action="card:buildings"><img src="assets/icon-build.svg" alt=""><div class="card-kicker" data-rhea-slot="card_d_title"></div><div class="card-value" data-rhea-slot="card_d_value"></div><div class="card-note" data-rhea-slot="card_d_note"></div></div>
-    <div class="overview-foot" data-rhea-action="overview:warning"><span data-rhea-slot="overview_status"></span></div>
-    <div class="overview-graph-label" data-rhea-slot="overview_graph_label"></div>
-    <div class="overview-graph" data-rhea-bars="overview_history" data-rhea-points="14"></div>
+    <div class="card card-people" data-rhea-action="card:people"><div class="ic " data-rhea-icon="card_people"></div><div class="card-kicker" data-rhea-slot="card_people_title"></div><div class="card-value" data-rhea-slot="card_people_value"></div><div class="bar card-meter" data-rhea-meter="people"></div></div>
+    <div class="card card-mood" data-rhea-action="card:mood"><div class="ic " data-rhea-icon="card_mood"></div><div class="card-kicker" data-rhea-slot="card_mood_title"></div><div class="card-value" data-rhea-slot="card_mood_value"></div><div class="bar card-meter" data-rhea-meter="mood"></div></div>
+    <div class="card card-payday" data-rhea-action="card:payday"><div class="ic " data-rhea-icon="card_payday"></div><div class="card-kicker" data-rhea-slot="card_payday_title"></div><div class="card-value" data-rhea-slot="card_payday_value"></div><div class="card-note" data-rhea-slot="card_payday_note"></div></div>
+    <div class="heading todo-heading" data-rhea-slot="todo_heading"></div>
+    <div class="todo todo-0" data-rhea-action="todo:0"><div class="ic " data-rhea-icon="todo_0"></div><div class="todo-title" data-rhea-slot="todo_title_0"></div><div class="todo-sub" data-rhea-slot="todo_sub_0"></div><div class="ic todo-next" data-rhea-icon="todo_next_0"></div></div>
+    <div class="todo todo-1" data-rhea-action="todo:1"><div class="ic " data-rhea-icon="todo_1"></div><div class="todo-title" data-rhea-slot="todo_title_1"></div><div class="todo-sub" data-rhea-slot="todo_sub_1"></div><div class="ic todo-next" data-rhea-icon="todo_next_1"></div></div>
+    <div class="todo todo-2" data-rhea-action="todo:2"><div class="ic " data-rhea-icon="todo_2"></div><div class="todo-title" data-rhea-slot="todo_title_2"></div><div class="todo-sub" data-rhea-slot="todo_sub_2"></div><div class="ic todo-next" data-rhea-icon="todo_next_2"></div></div>
+    <div class="heading trend-heading" data-rhea-slot="trend_heading"></div>
+    <div class="trend-panel"></div><div class="trend" data-rhea-bars="trend" data-rhea-points="14"></div>
   </section>
 
   <section class="view population" data-rhea-selected="population">
-    <div class="view-heading" data-rhea-slot="view_title"></div>
-    <div class="list-head" data-rhea-slot="list_heading"></div>
-    <div class="list">
-      <div class="list-row" data-rhea-action="tier:0"><span data-rhea-slot="row_0"></span></div>
-      <div class="list-row" data-rhea-action="tier:1"><span data-rhea-slot="row_1"></span></div>
-      <div class="list-row" data-rhea-action="tier:2"><span data-rhea-slot="row_2"></span></div>
-      <div class="list-row" data-rhea-action="tier:3"><span data-rhea-slot="row_3"></span></div>
-      <div class="list-row" data-rhea-action="tier:4"><span data-rhea-slot="row_4"></span></div>
-    </div>
-    <div class="right-panel">
+    <div class="tier tier-0" data-rhea-action="tier:0"><div class="ic " data-rhea-icon="tier_0"></div><div class="tier-name" data-rhea-slot="tier_name_0"></div><div class="tier-count" data-rhea-slot="tier_count_0"></div><div class="bar tier-mood" data-rhea-meter="tier_mood_0"></div><div class="bar tier-mark" data-rhea-meter="tier_mark_0"></div></div>
+    <div class="tier tier-1" data-rhea-action="tier:1"><div class="ic " data-rhea-icon="tier_1"></div><div class="tier-name" data-rhea-slot="tier_name_1"></div><div class="tier-count" data-rhea-slot="tier_count_1"></div><div class="bar tier-mood" data-rhea-meter="tier_mood_1"></div><div class="bar tier-mark" data-rhea-meter="tier_mark_1"></div></div>
+    <div class="tier tier-2" data-rhea-action="tier:2"><div class="ic " data-rhea-icon="tier_2"></div><div class="tier-name" data-rhea-slot="tier_name_2"></div><div class="tier-count" data-rhea-slot="tier_count_2"></div><div class="bar tier-mood" data-rhea-meter="tier_mood_2"></div><div class="bar tier-mark" data-rhea-meter="tier_mark_2"></div></div>
+    <div class="tier tier-3" data-rhea-action="tier:3"><div class="ic " data-rhea-icon="tier_3"></div><div class="tier-name" data-rhea-slot="tier_name_3"></div><div class="tier-count" data-rhea-slot="tier_count_3"></div><div class="bar tier-mood" data-rhea-meter="tier_mood_3"></div><div class="bar tier-mark" data-rhea-meter="tier_mark_3"></div></div>
+    <div class="tier tier-4" data-rhea-action="tier:4"><div class="ic " data-rhea-icon="tier_4"></div><div class="tier-name" data-rhea-slot="tier_name_4"></div><div class="tier-count" data-rhea-slot="tier_count_4"></div><div class="bar tier-mood" data-rhea-meter="tier_mood_4"></div><div class="bar tier-mark" data-rhea-meter="tier_mark_4"></div></div>
+    <div class="tier-panel">
       <div class="detail-title" data-rhea-slot="detail_title"></div>
-      <div class="detail-stat" data-rhea-slot="detail_0"></div>
-      <div class="housing-meter" data-rhea-meter="housing"></div>
-      <div class="detail-stat second" data-rhea-slot="detail_1"></div>
-      <div class="meter-label" data-rhea-slot="meter_label"></div><div class="meter-track" data-rhea-meter="happiness"></div>
-      <div class="small-heading" data-rhea-slot="subheading"></div>
-      <div class="needs">
-        <div data-rhea-action="need:0"><span data-rhea-slot="detail_2"></span></div>
-        <div data-rhea-action="need:1"><span data-rhea-slot="detail_3"></span></div>
-        <div data-rhea-action="need:2"><span data-rhea-slot="detail_4"></span></div>
+      <div class="ic housing-icon" data-rhea-icon="housing_icon"></div><div class="housing-label" data-rhea-slot="housing_label"></div><div class="bar housing-bar" data-rhea-meter="housing"></div>
+      <div class="mood" data-rhea-action="tier:mood"><div class="ic " data-rhea-icon="mood_icon"></div><div class="mood-label" data-rhea-slot="mood_label"></div><div class="bar mood-bar" data-rhea-meter="happiness"></div></div>
+      <div class="heading needs-heading" data-rhea-slot="subheading"></div>
+      <div class="need-grid">
+        <div class="need" data-rhea-action="need:0"><div class="ic " data-rhea-icon="need_0"></div><div class="need-name" data-rhea-slot="need_name_0"></div><div class="need-value" data-rhea-slot="need_value_0"></div><div class="bar " data-rhea-meter="need_meter_0"></div></div>
+        <div class="need" data-rhea-action="need:1"><div class="ic " data-rhea-icon="need_1"></div><div class="need-name" data-rhea-slot="need_name_1"></div><div class="need-value" data-rhea-slot="need_value_1"></div><div class="bar " data-rhea-meter="need_meter_1"></div></div>
+        <div class="need" data-rhea-action="need:2"><div class="ic " data-rhea-icon="need_2"></div><div class="need-name" data-rhea-slot="need_name_2"></div><div class="need-value" data-rhea-slot="need_value_2"></div><div class="bar " data-rhea-meter="need_meter_2"></div></div>
+        <div class="need" data-rhea-action="need:3"><div class="ic " data-rhea-icon="need_3"></div><div class="need-name" data-rhea-slot="need_name_3"></div><div class="need-value" data-rhea-slot="need_value_3"></div><div class="bar " data-rhea-meter="need_meter_3"></div></div>
+        <div class="need" data-rhea-action="need:4"><div class="ic " data-rhea-icon="need_4"></div><div class="need-name" data-rhea-slot="need_name_4"></div><div class="need-value" data-rhea-slot="need_value_4"></div><div class="bar " data-rhea-meter="need_meter_4"></div></div>
+        <div class="need" data-rhea-action="need:5"><div class="ic " data-rhea-icon="need_5"></div><div class="need-name" data-rhea-slot="need_name_5"></div><div class="need-value" data-rhea-slot="need_value_5"></div><div class="bar " data-rhea-meter="need_meter_5"></div></div>
+        <div class="need" data-rhea-action="need:6"><div class="ic " data-rhea-icon="need_6"></div><div class="need-name" data-rhea-slot="need_name_6"></div><div class="need-value" data-rhea-slot="need_value_6"></div><div class="bar " data-rhea-meter="need_meter_6"></div></div>
+        <div class="need" data-rhea-action="need:7"><div class="ic " data-rhea-icon="need_7"></div><div class="need-name" data-rhea-slot="need_name_7"></div><div class="need-value" data-rhea-slot="need_value_7"></div><div class="bar " data-rhea-meter="need_meter_7"></div></div>
       </div>
-      <div class="detail-note" data-rhea-action="needs:next"><span data-rhea-slot="detail_note"></span></div>
     </div>
+    <div class="hint" data-rhea-action="tier:outlook"><div class="ic " data-rhea-icon="outlook_icon"></div><div class="hint-text" data-rhea-slot="outlook"></div></div>
   </section>
 
   <section class="view resources" data-rhea-selected="resources">
-    <div class="view-heading" data-rhea-slot="view_title"></div>
-    <div class="list-head" data-rhea-slot="list_heading"></div>
-    <div class="list">
-      <div class="list-row" data-rhea-action="resource:0"><span data-rhea-slot="row_0"></span></div>
-      <div class="list-row" data-rhea-action="resource:1"><span data-rhea-slot="row_1"></span></div>
-      <div class="list-row" data-rhea-action="resource:2"><span data-rhea-slot="row_2"></span></div>
-      <div class="list-row" data-rhea-action="resource:3"><span data-rhea-slot="row_3"></span></div>
-      <div class="list-row" data-rhea-action="resource:4"><span data-rhea-slot="row_4"></span></div>
+    <div class="goods">
+      <div class="good" data-rhea-action="resource:0"><div class="bar good-mark" data-rhea-meter="good_mark_0"></div><div class="ic " data-rhea-icon="good_0"></div><div class="bar good-meter" data-rhea-meter="good_meter_0"></div></div>
+      <div class="good" data-rhea-action="resource:1"><div class="bar good-mark" data-rhea-meter="good_mark_1"></div><div class="ic " data-rhea-icon="good_1"></div><div class="bar good-meter" data-rhea-meter="good_meter_1"></div></div>
+      <div class="good" data-rhea-action="resource:2"><div class="bar good-mark" data-rhea-meter="good_mark_2"></div><div class="ic " data-rhea-icon="good_2"></div><div class="bar good-meter" data-rhea-meter="good_meter_2"></div></div>
+      <div class="good" data-rhea-action="resource:3"><div class="bar good-mark" data-rhea-meter="good_mark_3"></div><div class="ic " data-rhea-icon="good_3"></div><div class="bar good-meter" data-rhea-meter="good_meter_3"></div></div>
+      <div class="good" data-rhea-action="resource:4"><div class="bar good-mark" data-rhea-meter="good_mark_4"></div><div class="ic " data-rhea-icon="good_4"></div><div class="bar good-meter" data-rhea-meter="good_meter_4"></div></div>
+      <div class="good" data-rhea-action="resource:5"><div class="bar good-mark" data-rhea-meter="good_mark_5"></div><div class="ic " data-rhea-icon="good_5"></div><div class="bar good-meter" data-rhea-meter="good_meter_5"></div></div>
+      <div class="good" data-rhea-action="resource:6"><div class="bar good-mark" data-rhea-meter="good_mark_6"></div><div class="ic " data-rhea-icon="good_6"></div><div class="bar good-meter" data-rhea-meter="good_meter_6"></div></div>
+      <div class="good" data-rhea-action="resource:7"><div class="bar good-mark" data-rhea-meter="good_mark_7"></div><div class="ic " data-rhea-icon="good_7"></div><div class="bar good-meter" data-rhea-meter="good_meter_7"></div></div>
+      <div class="good" data-rhea-action="resource:8"><div class="bar good-mark" data-rhea-meter="good_mark_8"></div><div class="ic " data-rhea-icon="good_8"></div><div class="bar good-meter" data-rhea-meter="good_meter_8"></div></div>
+      <div class="good" data-rhea-action="resource:9"><div class="bar good-mark" data-rhea-meter="good_mark_9"></div><div class="ic " data-rhea-icon="good_9"></div><div class="bar good-meter" data-rhea-meter="good_meter_9"></div></div>
+      <div class="good" data-rhea-action="resource:10"><div class="bar good-mark" data-rhea-meter="good_mark_10"></div><div class="ic " data-rhea-icon="good_10"></div><div class="bar good-meter" data-rhea-meter="good_meter_10"></div></div>
+      <div class="good" data-rhea-action="resource:11"><div class="bar good-mark" data-rhea-meter="good_mark_11"></div><div class="ic " data-rhea-icon="good_11"></div><div class="bar good-meter" data-rhea-meter="good_meter_11"></div></div>
+      <div class="good" data-rhea-action="resource:12"><div class="bar good-mark" data-rhea-meter="good_mark_12"></div><div class="ic " data-rhea-icon="good_12"></div><div class="bar good-meter" data-rhea-meter="good_meter_12"></div></div>
+      <div class="good" data-rhea-action="resource:13"><div class="bar good-mark" data-rhea-meter="good_mark_13"></div><div class="ic " data-rhea-icon="good_13"></div><div class="bar good-meter" data-rhea-meter="good_meter_13"></div></div>
+      <div class="good" data-rhea-action="resource:14"><div class="bar good-mark" data-rhea-meter="good_mark_14"></div><div class="ic " data-rhea-icon="good_14"></div><div class="bar good-meter" data-rhea-meter="good_meter_14"></div></div>
+      <div class="good" data-rhea-action="resource:15"><div class="bar good-mark" data-rhea-meter="good_mark_15"></div><div class="ic " data-rhea-icon="good_15"></div><div class="bar good-meter" data-rhea-meter="good_meter_15"></div></div>
+      <div class="good" data-rhea-action="resource:16"><div class="bar good-mark" data-rhea-meter="good_mark_16"></div><div class="ic " data-rhea-icon="good_16"></div><div class="bar good-meter" data-rhea-meter="good_meter_16"></div></div>
+      <div class="good" data-rhea-action="resource:17"><div class="bar good-mark" data-rhea-meter="good_mark_17"></div><div class="ic " data-rhea-icon="good_17"></div><div class="bar good-meter" data-rhea-meter="good_meter_17"></div></div>
+      <div class="good" data-rhea-action="resource:18"><div class="bar good-mark" data-rhea-meter="good_mark_18"></div><div class="ic " data-rhea-icon="good_18"></div><div class="bar good-meter" data-rhea-meter="good_meter_18"></div></div>
+      <div class="good" data-rhea-action="resource:19"><div class="bar good-mark" data-rhea-meter="good_mark_19"></div><div class="ic " data-rhea-icon="good_19"></div><div class="bar good-meter" data-rhea-meter="good_meter_19"></div></div>
+      <div class="good" data-rhea-action="resource:20"><div class="bar good-mark" data-rhea-meter="good_mark_20"></div><div class="ic " data-rhea-icon="good_20"></div><div class="bar good-meter" data-rhea-meter="good_meter_20"></div></div>
+      <div class="good" data-rhea-action="resource:21"><div class="bar good-mark" data-rhea-meter="good_mark_21"></div><div class="ic " data-rhea-icon="good_21"></div><div class="bar good-meter" data-rhea-meter="good_meter_21"></div></div>
+      <div class="good" data-rhea-action="resource:22"><div class="bar good-mark" data-rhea-meter="good_mark_22"></div><div class="ic " data-rhea-icon="good_22"></div><div class="bar good-meter" data-rhea-meter="good_meter_22"></div></div>
+      <div class="good" data-rhea-action="resource:23"><div class="bar good-mark" data-rhea-meter="good_mark_23"></div><div class="ic " data-rhea-icon="good_23"></div><div class="bar good-meter" data-rhea-meter="good_meter_23"></div></div>
+      <div class="good" data-rhea-action="resource:24"><div class="bar good-mark" data-rhea-meter="good_mark_24"></div><div class="ic " data-rhea-icon="good_24"></div><div class="bar good-meter" data-rhea-meter="good_meter_24"></div></div>
+      <div class="good" data-rhea-action="resource:25"><div class="bar good-mark" data-rhea-meter="good_mark_25"></div><div class="ic " data-rhea-icon="good_25"></div><div class="bar good-meter" data-rhea-meter="good_meter_25"></div></div>
+      <div class="good" data-rhea-action="resource:26"><div class="bar good-mark" data-rhea-meter="good_mark_26"></div><div class="ic " data-rhea-icon="good_26"></div><div class="bar good-meter" data-rhea-meter="good_meter_26"></div></div>
+      <div class="good" data-rhea-action="resource:27"><div class="bar good-mark" data-rhea-meter="good_mark_27"></div><div class="ic " data-rhea-icon="good_27"></div><div class="bar good-meter" data-rhea-meter="good_meter_27"></div></div>
+      <div class="good" data-rhea-action="resource:28"><div class="bar good-mark" data-rhea-meter="good_mark_28"></div><div class="ic " data-rhea-icon="good_28"></div><div class="bar good-meter" data-rhea-meter="good_meter_28"></div></div>
+      <div class="good" data-rhea-action="resource:29"><div class="bar good-mark" data-rhea-meter="good_mark_29"></div><div class="ic " data-rhea-icon="good_29"></div><div class="bar good-meter" data-rhea-meter="good_meter_29"></div></div>
+      <div class="good" data-rhea-action="resource:30"><div class="bar good-mark" data-rhea-meter="good_mark_30"></div><div class="ic " data-rhea-icon="good_30"></div><div class="bar good-meter" data-rhea-meter="good_meter_30"></div></div>
+      <div class="good" data-rhea-action="resource:31"><div class="bar good-mark" data-rhea-meter="good_mark_31"></div><div class="ic " data-rhea-icon="good_31"></div><div class="bar good-meter" data-rhea-meter="good_meter_31"></div></div>
+      <div class="good" data-rhea-action="resource:32"><div class="bar good-mark" data-rhea-meter="good_mark_32"></div><div class="ic " data-rhea-icon="good_32"></div><div class="bar good-meter" data-rhea-meter="good_meter_32"></div></div>
+      <div class="good" data-rhea-action="resource:33"><div class="bar good-mark" data-rhea-meter="good_mark_33"></div><div class="ic " data-rhea-icon="good_33"></div><div class="bar good-meter" data-rhea-meter="good_meter_33"></div></div>
+      <div class="good" data-rhea-action="resource:34"><div class="bar good-mark" data-rhea-meter="good_mark_34"></div><div class="ic " data-rhea-icon="good_34"></div><div class="bar good-meter" data-rhea-meter="good_meter_34"></div></div>
     </div>
-    <div class="pager"><div data-rhea-action="page:prev"><span data-rhea-slot="page_prev"></span></div><div data-rhea-slot="page_number"></div><div data-rhea-action="page:next"><span data-rhea-slot="page_next"></span></div></div>
+    <div class="legend"><i class="short"></i><div data-rhea-slot="legend_short"></div><i class="full"></i><div data-rhea-slot="legend_full"></div><i class="fine"></i><div data-rhea-slot="legend_fine"></div></div>
     <div class="right-panel">
-      <div class="detail-title" data-rhea-slot="detail_title"></div>
-      <div class="detail-stat" data-rhea-slot="detail_0"></div>
-      <div class="meter-track storage" data-rhea-meter="storage"></div>
-      <div class="resource-facts">
-        <div data-rhea-slot="detail_1"></div><div data-rhea-slot="detail_2"></div>
-        <div data-rhea-slot="detail_3"></div><div data-rhea-slot="detail_4"></div>
-      </div>
+      <div class="ic good-icon" data-rhea-icon="detail_icon"></div><div class="detail-title" data-rhea-slot="detail_title"></div><div class="good-status" data-rhea-slot="detail_status"></div>
+      <div class="line-label stock-label" data-rhea-slot="stock_label"></div><div class="line-value stock-value" data-rhea-slot="stock_value"></div><div class="bar stock-bar" data-rhea-meter="storage"></div>
+      <div class="line-label made-label" data-rhea-slot="made_label"></div><div class="bar flow-bar made-bar" data-rhea-meter="made"></div><div class="line-value made-value" data-rhea-slot="made_value"></div>
+      <div class="line-label used-label" data-rhea-slot="used_label"></div><div class="bar flow-bar used-bar" data-rhea-meter="used"></div><div class="line-value used-value" data-rhea-slot="used_value"></div>
       <div class="chart" data-rhea-bars="history" data-rhea-points="14"></div>
-      <div class="chart-caption" data-rhea-slot="detail_note"></div>
+      <div class="chart-caption" data-rhea-slot="chart_caption"></div>
+      <div class="detail-button" data-rhea-action="good:flow"><span data-rhea-slot="button"></span></div>
     </div>
+  </section>
+
+  <section class="view good-page" data-rhea-selected="good">
+    <div class="good-head"><div class="ic good-icon" data-rhea-icon="detail_icon"></div><div class="detail-title" data-rhea-slot="detail_title"></div><div class="good-status" data-rhea-slot="detail_status"></div>
+      <div class="line-label stock-label" data-rhea-slot="stock_label"></div><div class="line-value stock-value" data-rhea-slot="stock_value"></div><div class="bar stock-bar" data-rhea-meter="storage"></div></div>
+    <div class="column makers"><div class="heading column-heading" data-rhea-slot="makers_heading"></div><div class="column-total" data-rhea-slot="makers_total"></div><div class="trades">
+      <div class="trade" data-rhea-action="maker:0"><div class="ic " data-rhea-icon="maker_0"></div><div class="trade-name" data-rhea-slot="maker_name_0"></div><div class="trade-value" data-rhea-slot="maker_value_0"></div></div>
+      <div class="trade" data-rhea-action="maker:1"><div class="ic " data-rhea-icon="maker_1"></div><div class="trade-name" data-rhea-slot="maker_name_1"></div><div class="trade-value" data-rhea-slot="maker_value_1"></div></div>
+      <div class="trade" data-rhea-action="maker:2"><div class="ic " data-rhea-icon="maker_2"></div><div class="trade-name" data-rhea-slot="maker_name_2"></div><div class="trade-value" data-rhea-slot="maker_value_2"></div></div>
+      <div class="trade" data-rhea-action="maker:3"><div class="ic " data-rhea-icon="maker_3"></div><div class="trade-name" data-rhea-slot="maker_name_3"></div><div class="trade-value" data-rhea-slot="maker_value_3"></div></div>
+      <div class="trade" data-rhea-action="maker:4"><div class="ic " data-rhea-icon="maker_4"></div><div class="trade-name" data-rhea-slot="maker_name_4"></div><div class="trade-value" data-rhea-slot="maker_value_4"></div></div>
+      <div class="trade" data-rhea-action="maker:5"><div class="ic " data-rhea-icon="maker_5"></div><div class="trade-name" data-rhea-slot="maker_name_5"></div><div class="trade-value" data-rhea-slot="maker_value_5"></div></div>
+    </div></div>
+    <div class="column factors"><div class="heading column-heading" data-rhea-slot="factors_heading"></div>
+      <div class="factor factor-0" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_0"></div><div class="factor-value" data-rhea-slot="factor_value_0"></div></div>
+      <div class="factor factor-1" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_1"></div><div class="factor-value" data-rhea-slot="factor_value_1"></div></div>
+      <div class="factor factor-2" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_2"></div><div class="factor-value" data-rhea-slot="factor_value_2"></div></div>
+      <div class="factor factor-3" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_3"></div><div class="factor-value" data-rhea-slot="factor_value_3"></div></div>
+      <div class="factor factor-4" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_4"></div><div class="factor-value" data-rhea-slot="factor_value_4"></div></div>
+      <div class="factor factor-5" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_5"></div><div class="factor-value" data-rhea-slot="factor_value_5"></div></div>
+      <div class="factor factor-6" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_6"></div><div class="factor-value" data-rhea-slot="factor_value_6"></div></div>
+      <div class="factor factor-7" data-rhea-group><div class="factor-name" data-rhea-slot="factor_name_7"></div><div class="factor-value" data-rhea-slot="factor_value_7"></div></div>
+    </div>
+    <div class="column users"><div class="heading column-heading" data-rhea-slot="users_heading"></div><div class="column-total" data-rhea-slot="users_total"></div><div class="trades">
+      <div class="trade" data-rhea-action="user:0"><div class="ic " data-rhea-icon="user_0"></div><div class="trade-name" data-rhea-slot="user_name_0"></div><div class="trade-value" data-rhea-slot="user_value_0"></div></div>
+      <div class="trade" data-rhea-action="user:1"><div class="ic " data-rhea-icon="user_1"></div><div class="trade-name" data-rhea-slot="user_name_1"></div><div class="trade-value" data-rhea-slot="user_value_1"></div></div>
+      <div class="trade" data-rhea-action="user:2"><div class="ic " data-rhea-icon="user_2"></div><div class="trade-name" data-rhea-slot="user_name_2"></div><div class="trade-value" data-rhea-slot="user_value_2"></div></div>
+      <div class="trade" data-rhea-action="user:3"><div class="ic " data-rhea-icon="user_3"></div><div class="trade-name" data-rhea-slot="user_name_3"></div><div class="trade-value" data-rhea-slot="user_value_3"></div></div>
+      <div class="trade" data-rhea-action="user:4"><div class="ic " data-rhea-icon="user_4"></div><div class="trade-name" data-rhea-slot="user_name_4"></div><div class="trade-value" data-rhea-slot="user_value_4"></div></div>
+      <div class="trade" data-rhea-action="user:5"><div class="ic " data-rhea-icon="user_5"></div><div class="trade-name" data-rhea-slot="user_name_5"></div><div class="trade-value" data-rhea-slot="user_value_5"></div></div>
+    </div></div>
+    <div class="all-goods" data-rhea-action="goods:all"><span data-rhea-slot="all_goods"></span></div>
   </section>
 
   <section class="view buildings" data-rhea-selected="buildings">
-    <div class="view-heading" data-rhea-slot="view_title"></div><div class="list-head" data-rhea-slot="list_heading"></div>
-    <div class="list">
-      <div class="list-row" data-rhea-action="building:0"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="row_0"></span></div><div class="list-row" data-rhea-action="building:1"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="row_1"></span></div><div class="list-row" data-rhea-action="building:2"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="row_2"></span></div><div class="list-row" data-rhea-action="building:3"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="row_3"></span></div><div class="list-row" data-rhea-action="building:4"><img src="assets/icon-build.svg" alt=""><span data-rhea-slot="row_4"></span></div>
-    </div><div class="pager"><div data-rhea-action="page:prev"><span data-rhea-slot="page_prev"></span></div><div data-rhea-slot="page_number"></div><div data-rhea-action="page:next"><span data-rhea-slot="page_next"></span></div></div>
-    <div class="right-panel"><img class="detail-icon" src="assets/icon-build.svg" alt=""><div class="detail-title" data-rhea-slot="detail_title"></div><div class="detail-copy" data-rhea-slot="detail_0"></div><div class="small-heading building-heading" data-rhea-slot="subheading"></div><div class="building-notes" data-rhea-slot="detail_1"></div><div class="detail-note" data-rhea-slot="detail_note"></div><div class="detail-button" data-rhea-action="building:details"><span data-rhea-slot="button"></span></div></div>
-  </section>
-
-  <section class="view building-detail" data-rhea-selected="building-detail">
-    <div class="view-heading" data-rhea-slot="view_title"></div><div class="wide-panel"><div class="detail-title" data-rhea-slot="detail_title"></div><div class="wide-copy" data-rhea-slot="detail_0"></div><div class="wide-columns"><div class="wide-col"><div class="small-heading" data-rhea-slot="requirements_label"></div><div data-rhea-slot="requirements"></div></div><div class="wide-col"><div class="small-heading" data-rhea-slot="effects_label"></div><div data-rhea-slot="effects"></div></div></div><div class="chain-strip"><div class="chain-good" data-rhea-action="detail:input"><span data-rhea-slot="chain_input"></span></div><div class="chain-arrow">›</div><img src="assets/icon-build.svg" alt=""><div class="chain-arrow">›</div><div class="chain-good" data-rhea-action="detail:output"><span data-rhea-slot="chain_output"></span></div><div class="chain-state" data-rhea-slot="chain_state"></div></div><div class="wide-note" data-rhea-action="details:next"><span data-rhea-slot="detail_note"></span></div><div class="detail-button" data-rhea-action="building:place"><span data-rhea-slot="button"></span></div></div>
+    <div class="filters"><div data-rhea-action="filter:town" data-rhea-selected="town"><div data-rhea-slot="filter_town"></div></div><div data-rhea-action="filter:ready" data-rhea-selected="ready"><div data-rhea-slot="filter_ready"></div></div><div data-rhea-action="filter:all" data-rhea-selected="all"><div data-rhea-slot="filter_all"></div></div></div>
+    <div class="entries">
+      <div class="entry" data-rhea-action="building:0"><div class="ic " data-rhea-icon="entry_0"></div><div class="entry-name" data-rhea-slot="entry_name_0"></div><div class="entry-note" data-rhea-slot="entry_note_0"></div></div>
+      <div class="entry" data-rhea-action="building:1"><div class="ic " data-rhea-icon="entry_1"></div><div class="entry-name" data-rhea-slot="entry_name_1"></div><div class="entry-note" data-rhea-slot="entry_note_1"></div></div>
+      <div class="entry" data-rhea-action="building:2"><div class="ic " data-rhea-icon="entry_2"></div><div class="entry-name" data-rhea-slot="entry_name_2"></div><div class="entry-note" data-rhea-slot="entry_note_2"></div></div>
+      <div class="entry" data-rhea-action="building:3"><div class="ic " data-rhea-icon="entry_3"></div><div class="entry-name" data-rhea-slot="entry_name_3"></div><div class="entry-note" data-rhea-slot="entry_note_3"></div></div>
+      <div class="entry" data-rhea-action="building:4"><div class="ic " data-rhea-icon="entry_4"></div><div class="entry-name" data-rhea-slot="entry_name_4"></div><div class="entry-note" data-rhea-slot="entry_note_4"></div></div>
+    </div>
+    <div class="pager"><div data-rhea-action="page:prev"><span data-rhea-slot="page_prev"></span></div><div data-rhea-slot="page_number"></div><div data-rhea-action="page:next"><span data-rhea-slot="page_next"></span></div></div>
+    <div class="right-panel">
+      <div class="detail-title" data-rhea-slot="detail_title"></div><div class="building-copy" data-rhea-slot="description"></div>
+      <div class="flow flow-in" data-rhea-action="flow:in"><div class="ic " data-rhea-icon="flow_in"></div><div class="flow-name" data-rhea-slot="flow_in_name"></div><div class="flow-value" data-rhea-slot="flow_in_value"></div></div><div class="flow flow-mid" data-rhea-action="flow:mid"><div class="ic " data-rhea-icon="flow_mid"></div><div class="flow-name" data-rhea-slot="flow_mid_name"></div><div class="flow-value" data-rhea-slot="flow_mid_value"></div></div><div class="flow flow-out" data-rhea-action="flow:out"><div class="ic " data-rhea-icon="flow_out"></div><div class="flow-name" data-rhea-slot="flow_out_name"></div><div class="flow-value" data-rhea-slot="flow_out_value"></div></div><img class="arrow arrow-1" src="icons/right.svg" alt=""><img class="arrow arrow-2" src="icons/right.svg" alt="">
+      <div class="heading cost-heading" data-rhea-selected="ready all" data-rhea-slot="subheading"></div>
+      <div class="town-effects" data-rhea-selected="town" data-rhea-slot="effects"></div>
+      <div class="costs" data-rhea-selected="ready all"><div class="cost" data-rhea-action="cost:0"><div class="ic " data-rhea-icon="cost_0"></div><div data-rhea-slot="cost_value_0"></div></div><div class="cost" data-rhea-action="cost:1"><div class="ic " data-rhea-icon="cost_1"></div><div data-rhea-slot="cost_value_1"></div></div><div class="cost" data-rhea-action="cost:2"><div class="ic " data-rhea-icon="cost_2"></div><div data-rhea-slot="cost_value_2"></div></div><div class="cost" data-rhea-action="cost:3"><div class="ic " data-rhea-icon="cost_3"></div><div data-rhea-slot="cost_value_3"></div></div></div>
+      <div class="ic state-icon" data-rhea-icon="state_icon"></div><div class="state-text" data-rhea-slot="state"></div>
+      <div class="detail-button" data-rhea-action="building:open"><span data-rhea-slot="button"></span></div>
+    </div>
   </section>
 
   <section class="view site" data-rhea-selected="site">
-    <div class="view-heading" data-rhea-slot="view_title"></div><div class="wide-panel"><div class="detail-title" data-rhea-slot="detail_title"></div><div class="site-stats"><div data-rhea-slot="detail_0"></div><div data-rhea-slot="detail_1"></div><div data-rhea-slot="detail_2"></div><div data-rhea-slot="detail_3"></div></div><div class="site-meter" data-rhea-meter="progress"></div><div class="wide-columns site-columns"><div class="wide-col"><div class="small-heading" data-rhea-slot="requirements_label"></div><div data-rhea-slot="requirements"></div></div><div class="wide-col"><div class="small-heading" data-rhea-slot="effects_label"></div><div data-rhea-slot="effects"></div></div></div><div class="wide-note" data-rhea-slot="detail_note"></div><div class="site-settings" data-rhea-action="site:settings"><span data-rhea-slot="settings_button"></span></div><div class="detail-button" data-rhea-action="site:upgrade"><span data-rhea-slot="button"></span></div></div>
+    <div class="wide-panel">
+      <div class="detail-title" data-rhea-slot="detail_title"></div><div class="site-state" data-rhea-slot="site_state"></div>
+      <div class="flow flow-in" data-rhea-action="flow:in"><div class="ic " data-rhea-icon="flow_in"></div><div class="flow-name" data-rhea-slot="flow_in_name"></div><div class="flow-value" data-rhea-slot="flow_in_value"></div></div><div class="flow flow-mid" data-rhea-action="flow:mid"><div class="ic " data-rhea-icon="flow_mid"></div><div class="flow-name" data-rhea-slot="flow_mid_name"></div><div class="flow-value" data-rhea-slot="flow_mid_value"></div></div><div class="flow flow-out" data-rhea-action="flow:out"><div class="ic " data-rhea-icon="flow_out"></div><div class="flow-name" data-rhea-slot="flow_out_name"></div><div class="flow-value" data-rhea-slot="flow_out_value"></div></div><img class="arrow arrow-1" src="icons/right.svg" alt=""><img class="arrow arrow-2" src="icons/right.svg" alt="">
+      <div class="chests"><div class="heading chests-label" data-rhea-slot="chests_label"></div><div class="chest-in" data-rhea-slot="chest_in_label"></div><div class="bar chest-in-bar" data-rhea-meter="chest_in"></div><div class="chest-out" data-rhea-slot="chest_out_label"></div><div class="bar chest-out-bar" data-rhea-meter="chest_out"></div></div>
+      <div class="problem" data-rhea-action="site:problems"><div class="ic " data-rhea-icon="problem_icon"></div><div class="problem-title" data-rhea-slot="problem"></div><div class="problem-note" data-rhea-slot="problem_note"></div></div>
+      <div class="heading progress-label" data-rhea-slot="progress_label"></div><div class="progress-note" data-rhea-slot="progress_note"></div><div class="bar progress-bar" data-rhea-meter="progress"></div>
+      <div class="site-effects" data-rhea-action="site:effects"><div data-rhea-slot="effects"></div></div>
+      <div class="site-settings" data-rhea-action="site:settings"><span data-rhea-slot="settings_button"></span></div>
+      <div class="detail-button" data-rhea-action="site:upgrade"><span data-rhea-slot="button"></span></div>
+    </div>
   </section>
 
   <section class="view settings" data-rhea-selected="settings">

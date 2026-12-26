@@ -39,6 +39,7 @@ public final class FactionMenus {
     private final Factions plugin = Factions.get();
     private final Rhea rhea = new Rhea(plugin);
     private final RheaTemplate profile = template("faction-profile");
+    private final RheaTemplate profileMember = template("faction-profile-member");
     private final RheaTemplate profilePlain = template("faction-profile-plain");
     private final RheaTemplate list = template("faction-list");
 
@@ -113,7 +114,8 @@ public final class FactionMenus {
         FPlayer viewer = plugin.getFPlayerCache().getByPlayer(player);
         Locale locale = player.locale();
         MainAction main = mainAction(player, viewer, faction);
-        Rhea.DialogBuilder page = rhea.dialog(main == null ? profilePlain : profile, tr(player, "window"), tr(player, "close"));
+        boolean member = viewer != null && faction.isMember(viewer);
+        Rhea.DialogBuilder page = rhea.dialog(main == null ? profilePlain : member ? profileMember : profile, tr(player, "window"), tr(player, "close"));
         Consumer<Player> reopen = clicker -> showProfile(clicker, faction, memberPage);
         page.route("faction-profile:" + faction.getId(), reopen);
 
@@ -173,6 +175,11 @@ public final class FactionMenus {
             put(page, "main_button", tr(player, main.label()));
             page.action("profile:main", main.action());
             page.hover("profile:main", tr(player, main.label() + "Hover", Component.text(faction.getName())));
+        }
+        if (member) {
+            put(page, "war_button", tr(player, "button.war"));
+            page.action("profile:war", clicker -> FactionEconomyUi.get().war().showLogistics(clicker, faction, 0, 0));
+            page.hover("profile:war", tr(player, "button.warHover"));
         }
         page.show(player);
     }

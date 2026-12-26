@@ -40,7 +40,7 @@ public class EntityDependentResourceProduction extends ResourceProduction {
             if (entityCount > maximumCountedEntities) {
                 break;
             }
-            double amount = count * entry.getValue();
+            double amount = count * entry.getValue() * site.getInputShare();
             for (Map.Entry<Resource, Integer> material : production.entrySet()) {
                 toBeAdded.put(material.getKey(), amount);
             }

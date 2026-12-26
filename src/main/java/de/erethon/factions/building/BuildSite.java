@@ -93,7 +93,8 @@ public class BuildSite extends YamlConfiguration implements Listener {
     private boolean active;
     private boolean hasTicket = false;
     private boolean isBusy = false;
-    private boolean resourceInputsAvailable = true;
+    /** How much of its resource inputs the site got this payday, from 0 to 1. */
+    private double inputShare = 1;
     private boolean upgradeReady = false;
     private boolean upgradeInProgress = false;
     private String upgradeTargetBuilding;
@@ -1580,7 +1581,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
         if (!active) {
             return;
         }
-        resourceInputsAvailable = true;
+        inputShare = 1;
         for (BuildingEffect effect : buildingEffects) {
             effect.onPrePayday();
         }
@@ -1595,12 +1596,17 @@ public class BuildSite extends YamlConfiguration implements Listener {
         }
     }
 
-    public void setResourceInputsAvailable(boolean resourceInputsAvailable) {
-        this.resourceInputsAvailable = resourceInputsAvailable;
+    /** Production is scaled by the scarcest input. */
+    public void limitInputShare(double share) {
+        inputShare = Math.min(inputShare, share);
+    }
+
+    public double getInputShare() {
+        return inputShare;
     }
 
     public boolean hasResourceInputsAvailable() {
-        return resourceInputsAvailable;
+        return inputShare > 0;
     }
 
     public void onBlockBreakInRegion(FPlayer player, Block block, Cancellable event) {

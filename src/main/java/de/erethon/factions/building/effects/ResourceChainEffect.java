@@ -14,4 +14,9 @@ public interface ResourceChainEffect {
     default @NotNull Map<Resource, Integer> getConsumedResources() {
         return Map.of();
     }
+
+    /** What was really taken from the storage at the last payday. */
+    default @NotNull Map<Resource, Integer> getUsedResources() {
+        return Map.of();
+    }
 }

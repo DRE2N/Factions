@@ -8,16 +8,19 @@ import de.erethon.factions.economy.resource.Resource;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 public class ResourceConsumption extends BuildingEffect implements ResourceChainEffect {
 
     private final Map<Resource, Integer> consumption = new HashMap<>();
     private final boolean shouldDisableBuilding;
-    private boolean buildingIsDisabled = false;
+    private final Map<Resource, Integer> used = new EnumMap<>(Resource.class);
+    private double share = 1;
 
     public ResourceConsumption(@NotNull BuildingEffectData data, BuildSite site) {
         super(data, site);
@@ -34,26 +37,35 @@ public class ResourceConsumption extends BuildingEffect implements ResourceChain
     }
 
     private void consume() {
-        boolean canAfford = true;
-        for (HashMap.Entry<Resource, Integer> entry : consumption.entrySet()) {
-            if (!faction.getStorage().canAfford(entry.getKey(), entry.getValue())) {
-                canAfford = false;
-                continue;
+        used.clear();
+        double before = share;
+        share = share(consumption, faction.getStorage()::getResource, shouldDisableBuilding);
+        site.limitInputShare(share);
+        for (Map.Entry<Resource, Integer> entry : consumption.entrySet()) {
+            int amount = amount(entry.getValue(), share);
+            if (amount > 0 && faction.getStorage().removeResource(entry.getKey(), amount)) {
+                used.put(entry.getKey(), amount);
             }
         }
-        if (!canAfford) {
-            if (shouldDisableBuilding) {
-                site.setResourceInputsAvailable(false);
-                buildingIsDisabled = true;
-            }
+        if (share < 1 || share != before) {
             site.updateHolo();
-            return;
         }
-        for (HashMap.Entry<Resource, Integer> entry : consumption.entrySet()) {
-            faction.getStorage().removeResource(entry.getKey(), entry.getValue());
+    }
+
+    /** The part of the needed goods that is there, set by the scarcest one. Nothing if the building needs all of them. */
+    static double share(@NotNull Map<Resource, Integer> needed, @NotNull ToIntFunction<Resource> stock, boolean needsAll) {
+        double share = 1;
+        for (Map.Entry<Resource, Integer> entry : needed.entrySet()) {
+            if (entry.getValue() > 0) {
+                share = Math.min(share, Math.max(0, stock.applyAsInt(entry.getKey())) / (double) entry.getValue());
+            }
         }
-        site.setResourceInputsAvailable(true);
-        buildingIsDisabled = false;
+        return needsAll && share < 1 ? 0 : share;
+    }
+
+    /** Rounds up, but not because of the inaccuracy of the share. */
+    static int amount(int needed, double share) {
+        return (int) Math.ceil(needed * share - 1e-6);
     }
 
     @Override
@@ -62,9 +74,18 @@ public class ResourceConsumption extends BuildingEffect implements ResourceChain
     }
 
     @Override
+    public @NotNull Map<Resource, Integer> getUsedResources() {
+        return Map.copyOf(used);
+    }
+
+    @Override
     public @NotNull List<Component> getStatusLines() {
-        if (!buildingIsDisabled) {
+        if (share >= 1) {
             return List.of();
+        }
+        if (share > 0) {
+            return List.of(Component.translatable("factions.building.storage.resource_input_partial",
+                    Component.text(Math.max(1, (int) (share * 100)))));
         }
         return List.of(Component.translatable("factions.building.storage.resource_input_missing"));
     }
@@ -74,9 +95,7 @@ public class ResourceConsumption extends BuildingEffect implements ResourceChain
         List<Component> lines = new java.util.ArrayList<>();
         lines.add(Component.translatable("factions.building.effect.resource_consumption",
                 Component.text(formatResources(consumption))));
-        if (buildingIsDisabled) {
-            lines.addAll(getStatusLines());
-        }
+        lines.addAll(getStatusLines());
         return lines;
     }
 

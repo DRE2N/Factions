@@ -5,7 +5,7 @@ html, body { margin: 0; background: transparent; }
 #rhea-page { position: relative; width: 700px; height: 360px; overflow: hidden; color: #f1ece2;
   font: 14px/17px Alegreya, sans-serif; background: url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
 /* Painted strokes fill their box; live text is centred by the box, not by offsets. */
-.members > div, .member-pager > [data-rhea-action], .list-button, .main-button, .filters > div, .row,
+.members > div, .member-pager > [data-rhea-action], .list-button, .main-button, .war-button, .filters > div, .row,
 .pager > [data-rhea-action] { cursor: pointer; background: center / 100% 100% no-repeat; }
 
 header > * { position: absolute; }
@@ -49,11 +49,12 @@ header::before { content: ''; position: absolute; left: 76px; top: 3px; width: 4
 .member-pager [data-rhea-action] span, .member-pager [data-rhea-action] > span { position: absolute; left: 2px; right: 5px; top: 0; height: 24px;
   text-align: center; align-content: center; }
 
-.list-button, .main-button { position: absolute; top: 324px; width: 170px; height: 29px; }
+.list-button, .main-button, .war-button { position: absolute; top: 324px; width: 170px; height: 29px; }
 .list-button { left: 14px; background-image: url('assets/paint-button-quiet.png'); }
 .main-button { display: none; right: 14px; background-image: url('assets/paint-button.png'); }
-.main-button.selected { display: block; }
-.list-button span, .main-button span { position: absolute; left: 4px; right: 7px; top: 0; height: 27px; font-size: 15px; line-height: 18px;
+.war-button { display: none; right: 190px; background-image: url('assets/paint-button-quiet.png'); }
+.main-button.selected, .war-button.selected { display: block; }
+.list-button span, .main-button span, .war-button span { position: absolute; left: 4px; right: 7px; top: 0; height: 27px; font-size: 15px; line-height: 18px;
   text-align: center; align-content: center; font-weight: 700; }
 
 /* List */

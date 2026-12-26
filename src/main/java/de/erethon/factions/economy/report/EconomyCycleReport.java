@@ -13,6 +13,7 @@ import java.util.Map;
 public class EconomyCycleReport {
 
     private final Map<Resource, ResourceFlowReport> resources = new EnumMap<>(Resource.class);
+    private final Map<Resource, ResourceOriginReport> origins = new EnumMap<>(Resource.class);
     private final Map<PopulationLevel, PopulationLevelReport> population = new EnumMap<>(PopulationLevel.class);
     private final Map<String, BuildingUnlockReport> buildings = new HashMap<>();
     private final List<ProductionChainReport> productionChains = new ArrayList<>();
@@ -22,6 +23,11 @@ public class EconomyCycleReport {
 
     public @NotNull Map<Resource, ResourceFlowReport> resources() {
         return resources;
+    }
+
+    /** Only has the goods that something was made of. */
+    public @NotNull Map<Resource, ResourceOriginReport> origins() {
+        return origins;
     }
 
     public @NotNull Map<PopulationLevel, PopulationLevelReport> population() {

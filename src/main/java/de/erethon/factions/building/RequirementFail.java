@@ -22,4 +22,12 @@ public enum RequirementFail {
         return translationKey;
     }
 
+    /** If standing or aiming somewhere else can solve this. */
+    public boolean dependsOnPlace() {
+        return switch (this) {
+            case NOT_IN_REGION, TOO_CLOSE_TO_BORDER, OVERLAPPING_BUILDING, WRONG_REGION_TYPE -> true;
+            default -> false;
+        };
+    }
+
 }

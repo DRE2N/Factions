@@ -138,7 +138,7 @@ val compileRhea by tasks.registering(Exec::class) {
 val verifyRhea by tasks.registering(Exec::class) {
     dependsOn(compileRhea)
     workingDir = rheaCompilerDir
-    commandLine("node", "verify.mjs", rheaOutput.get().asFile.absolutePath, "24")
+    commandLine("node", "verify.mjs", rheaOutput.get().asFile.absolutePath, "27")
 }
 
 tasks.processResources {

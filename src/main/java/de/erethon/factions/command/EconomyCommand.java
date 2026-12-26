@@ -16,7 +16,7 @@ public class EconomyCommand extends FCommand {
         setMinMaxArgs(0, 1);
         setPlayerCommand(true);
         setFUsage("economy [full|war|front|chest|charter]");
-        setDescription("Opens the faction ledger");
+        setDescription("Opens the town administration");
     }
 
     @Override

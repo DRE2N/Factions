@@ -19,9 +19,10 @@ public class AddHappiness extends BuildingEffect {
         super(data, site);
         HashMap<PopulationLevel, Double> levels = new HashMap<>();
         for (String level : data.getConfig().getConfigurationSection("levels").getKeys(false)) {
-            levels.put(PopulationLevel.valueOf(level.toUpperCase(Locale.ROOT)), data.getConfig().getDouble("levels." + level));
+            // Written in percent, while happiness goes from 0 to 1
+            levels.put(PopulationLevel.valueOf(level.toUpperCase(Locale.ROOT)), data.getConfig().getDouble("levels." + level) / 100);
         }
-        modifier = new HappinessModifier(data.getConfig().getString("name") + site.getBuilding().getId(), Component.translatable("factions.buildings.building." + site.getBuilding().getId() + ".name"), levels);
+        modifier = new HappinessModifier(data.getConfig().getString("name") + site.getBuilding().getId(), Component.translatable("factions.building.buildings." + site.getBuilding().getId() + ".name"), levels);
     }
 
     @Override

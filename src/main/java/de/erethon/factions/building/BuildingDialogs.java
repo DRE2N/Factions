@@ -35,7 +35,7 @@ public final class BuildingDialogs {
             actions.add(FDialogFactory.closingButton(
                     Component.translatable("factions.building.dialog.button.place"),
                     Component.translatable("factions.building.dialog.button.place_tooltip"),
-                    clicked -> new BuildSitePlacer(building, fPlayer, region, faction)));
+                    clicked -> new BuildSitePlacer(building, fPlayer, faction)));
         }
         actions.add(FDialogFactory.button(
                 Component.translatable("factions.building.dialog.button.requirements"),

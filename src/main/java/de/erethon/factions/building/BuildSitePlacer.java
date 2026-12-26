@@ -1,7 +1,6 @@
 package de.erethon.factions.building;
 
 import de.erethon.factions.Factions;
-import de.erethon.factions.data.FMessage;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.ClaimableRegion;
@@ -20,8 +19,11 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class BuildSitePlacer implements Listener {
@@ -32,16 +34,17 @@ public class BuildSitePlacer implements Listener {
 
     private final Building building;
     private final FPlayer player;
-    private final Region region;
     private final Faction faction;
 
-    public BuildSitePlacer(Building building, FPlayer player, Region region, Faction faction) {
+    /**
+     * Starts place mode. The player may stand anywhere: the preview shows if the building fits where they aim,
+     * and a click only places it if every requirement is met there.
+     */
+    public BuildSitePlacer(Building building, FPlayer player, Faction faction) {
         this.building = building;
         this.player = player;
-        this.region = region;
         this.faction = faction;
-        if (building == null || region == null || faction == null || player.getPlayer() == null) {
-            player.sendMessage(FMessage.ERROR_REGION_NOT_FOUND.message());
+        if (building == null || faction == null || player.getPlayer() == null) {
             return;
         }
         BuildSitePlacer previous = ACTIVE.put(player.getUniqueId(), this);
@@ -63,11 +66,14 @@ public class BuildSitePlacer implements Listener {
         }
         Block targetBlock = event.getPlayer().getTargetBlockExact(RANGE);
         if (targetBlock == null) return;
-        boolean isAllowed = building.checkRequirements(player.getPlayer(), faction, targetBlock.getLocation()).isEmpty();
+        Set<RequirementFail> fails = building.checkRequirements(player.getPlayer(), faction, targetBlock.getLocation());
+        boolean isAllowed = fails.isEmpty();
         building.displayFrame(player.getPlayer(), targetBlock.getLocation(), isAllowed);
         event.getPlayer().sendActionBar(isAllowed
                 ? Component.translatable("factions.building.place.actionbar.allowed")
-                : Component.translatable("factions.building.place.actionbar.blocked"));
+                : Component.translatable("factions.building.place.actionbar.blocked",
+                        // The first one is the root of the others: outside the own region, nearly everything fails.
+                        Component.translatable("factions.rhea.blocked_" + Collections.min(fails).name().toLowerCase(Locale.ROOT))));
     }
 
     @EventHandler

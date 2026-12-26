@@ -67,6 +67,11 @@ public class TaxManager {
         return now.toLocalTime().isBefore(LocalTime.NOON) ? now.toLocalDate().minusDays(1) : now.toLocalDate();
     }
 
+    /** @return the next 12:00h */
+    public static @NotNull ZonedDateTime nextPayday(@NotNull ZonedDateTime now) {
+        return latestPayday(now).plusDays(1).atTime(LocalTime.NOON).atZone(now.getZone());
+    }
+
     private void setLastPayday(LocalDate day) {
         lastPayday = day;
         YamlConfiguration state = new YamlConfiguration();

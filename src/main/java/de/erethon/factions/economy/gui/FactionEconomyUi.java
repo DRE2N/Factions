@@ -1,19 +1,21 @@
 package de.erethon.factions.economy.gui;
 
 import de.erethon.factions.Factions;
+import de.erethon.factions.building.BuildSite;
+import de.erethon.factions.building.BuildSiteState;
 import de.erethon.factions.building.Building;
 import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.economy.EconomyHistory;
+import de.erethon.factions.economy.TaxManager;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.report.EconomyCycleReport;
-import de.erethon.factions.economy.report.PopulationLevelReport;
-import de.erethon.factions.economy.report.ProductionChainReport;
-import de.erethon.factions.economy.report.ResourceFlowReport;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
+import de.erethon.factions.util.FUtil;
 import de.erethon.rhea.Rhea;
 import de.erethon.rhea.RheaTemplate;
+import de.erethon.rhea.RheaTip;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.TranslatableComponent;
@@ -22,36 +24,52 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 
+import java.text.NumberFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
-/** Player-facing economy pages. All numbers are read again when a page opens. */
+/** The town's economy: overview, citizens, goods and buildings. All numbers are read again when a page opens. */
 public final class FactionEconomyUi {
     private static FactionEconomyUi instance;
     static final TextColor COPPER = TextColor.color(0xF0C878);
     static final TextColor SEA = TextColor.color(0x86C4C4);
+    static final TextColor RED = TextColor.color(0xF07A6A);
+    static final TextColor SOFT = TextColor.color(0xB9C2C2);
+    static final TextColor DIM = TextColor.color(0x7F8B8D);
+    private static final TextColor TRACK = TextColor.color(0x0B0F11);
+    /** The shares of the five groups of citizens, from beggars to nobles. */
+    private static final List<TextColor> TIERS = List.of(DIM, TextColor.color(0x8FB573), SEA, COPPER, TextColor.color(0xC79BD6));
+    private static final int DAYS = 14;
+    private static final int TODOS = 3;
+
+    /** Tabs of the window share one step on the way back, as do the war pages. The others are steps of their own. */
+    private static final List<String> PAGES = List.of("overview", "population", "resources", "good", "buildings-town", "buildings-ready",
+            "buildings-all", "site", "settings");
+    private static final List<String> WAR_PAGES = List.of("logistics", "chest", "effort", "edicts", "front");
 
     private final Rhea rhea;
-    /** Pages about one thing. The others are tabs of the ledger and share one step on the way back. */
-    private static final Set<String> SUB_PAGES = Set.of("building-detail", "site", "settings");
     private final Map<String, RheaTemplate> templates = new HashMap<>();
-    private final FactionBuildingUi buildings;
+    private final FactionCitizenUi citizens = new FactionCitizenUi(this);
+    private final FactionGoodsUi goods = new FactionGoodsUi(this);
+    private final FactionGoodFlowUi flows = new FactionGoodFlowUi(this);
+    private final FactionBuildingUi buildings = new FactionBuildingUi(this);
     private final FactionWarUi war;
 
     private FactionEconomyUi() {
         Factions plugin = Factions.get();
         rhea = new Rhea(plugin);
-        for (String id : List.of("overview", "population", "resources", "buildings", "building-detail", "site", "settings", "logistics", "chest", "effort", "edicts", "front")) {
+        for (List<String> pages : List.of(PAGES, WAR_PAGES)) for (String id : pages) {
             templates.put(id, RheaTemplate.read(plugin, "rhea/templates/" + id + ".json"));
         }
-        buildings = new FactionBuildingUi(this);
         war = new FactionWarUi(this);
     }
 
@@ -60,15 +78,11 @@ public final class FactionEconomyUi {
         return instance;
     }
 
-    public FactionBuildingUi buildings() {
-        return buildings;
-    }
+    public FactionBuildingUi buildings() { return buildings; }
 
-    public FactionWarUi war() {
-        return war;
-    }
+    public FactionWarUi war() { return war; }
 
-    Rhea rhea() { return rhea; }
+    FactionGoodsUi goods() { return goods; }
 
     Component tr(Player player, String key, Component... args) {
         return FDialogFactory.localize(player, Component.translatable("factions.rhea." + key, args));
@@ -78,8 +92,59 @@ public final class FactionEconomyUi {
         return FDialogFactory.localize(player, value);
     }
 
+    /** A name in the player's language, readable even if a content pack has no translation for it. */
+    Component name(Player player, Component value) {
+        return printable(local(player, value));
+    }
+
+    private static Locale locale(Player player) {
+        return player.locale().getLanguage().equals("de") ? Locale.GERMAN : Locale.ENGLISH;
+    }
+
     String number(Player player, double value) {
-        return String.format(player.locale().getLanguage().equals("de") ? Locale.GERMAN : Locale.ENGLISH, "%.1f", value);
+        return String.format(locale(player), "%.1f", value);
+    }
+
+    /** A rounded amount. Anything above zero is at least one, so that small amounts do not look like none. */
+    String amount(Player player, double value) {
+        return NumberFormat.getIntegerInstance(locale(player)).format(value > 0 ? Math.max(1, Math.round(value)) : Math.round(value));
+    }
+
+    Component text(Player player, double value) {
+        return Component.text(amount(player, value));
+    }
+
+    int percent(double fraction) {
+        return Double.isFinite(fraction) ? (int) Math.round(fraction * 100) : 0;
+    }
+
+    /** Names separated by commas, cut off after a few. */
+    Component list(List<Component> values, int limit) {
+        Component result = Component.empty();
+        for (int i = 0; i < Math.min(values.size(), limit); i++) {
+            if (i > 0) result = result.append(Component.text(", "));
+            result = result.append(values.get(i));
+        }
+        return values.size() > limit ? result.append(Component.text(" +" + (values.size() - limit))) : result;
+    }
+
+    /** A meter with its own background, for tiles that may stay empty. */
+    static List<Rhea.Span> track(double fraction, TextColor color) {
+        return List.of(new Rhea.Span(0, 1, TRACK), new Rhea.Span(0, fraction, color));
+    }
+
+    RheaTip tip(Component title) {
+        return RheaTip.of(printable(title));
+    }
+
+    List<EconomyHistory.Sample> lastDays(Faction faction) {
+        List<EconomyHistory.Sample> history = faction.getEconomy().getHistory().samples();
+        return history.subList(Math.max(0, history.size() - DAYS), history.size());
+    }
+
+    Component day(Player player, EconomyHistory.Sample sample) {
+        return Component.text(DateTimeFormatter.ofPattern(locale(player) == Locale.GERMAN ? "d. MMMM" : "MMMM d", locale(player))
+                .format(Instant.ofEpochMilli(sample.timestamp()).atZone(FUtil.getDateTime().getZone())));
     }
 
     void put(Rhea.DialogBuilder page, String id, Component text) {
@@ -107,24 +172,31 @@ public final class FactionEconomyUi {
                 .style(value.style()).children(value.children().stream().map(FactionEconomyUi::printable).toList());
     }
 
-    Rhea.DialogBuilder page(Player player, Faction faction, String id, String title, Consumer<Player> refresh) {
-        Rhea.DialogBuilder page = rhea.dialog(templates.get(id), tr(player, "native_title"), tr(player, "close"));
-        put(page, "header", tr(player, "header"));
-        put(page, "faction", Component.text(faction.getName()));
-        put(page, "view_title", tr(player, title));
-        put(page, "nav_overview", tr(player, "nav_overview"));
-        put(page, "nav_population", tr(player, "nav_population"));
-        put(page, "nav_resources", tr(player, "nav_resources"));
-        put(page, "nav_buildings", tr(player, "nav_buildings"));
-        put(page, "nav_war", tr(player, "nav_war"));
-        put(page, "refresh_label", tr(player, "refresh"));
+    Rhea.DialogBuilder page(Player player, Faction faction, String id, Consumer<Player> refresh) {
+        Rhea.DialogBuilder page = shell(player, faction, id, "header", refresh);
+        for (String tab : List.of("overview", "population", "resources", "buildings")) put(page, "nav_" + tab, tr(player, "nav_" + tab));
         page.action("go:overview", click -> showOverview(click, faction));
-        page.action("go:population", click -> showPopulation(click, faction, PopulationLevel.PEASANT, 0));
-        page.action("go:resources", click -> showResources(click, faction, 0, null));
-        page.action("go:buildings", click -> buildings.showCatalog(click, faction, 0, null));
-        page.action("go:war", click -> war.showLogistics(click, faction, 0, 0));
+        page.action("go:population", click -> showPopulation(click, faction, null));
+        page.action("go:resources", click -> showResources(click, faction, null));
+        page.action("go:buildings", click -> buildings.showCatalog(click, faction));
+        page.route(List.of("good", "site", "settings").contains(id) ? id : "economy", refresh);
+        return page;
+    }
+
+    /** The war pages are a window of their own with their own tabs. */
+    Rhea.DialogBuilder warPage(Player player, Faction faction, String id, String title, Consumer<Player> refresh) {
+        Rhea.DialogBuilder page = shell(player, faction, id, "war_header", refresh);
+        put(page, "view_title", tr(player, title));
+        page.route("war", refresh);
+        return page;
+    }
+
+    private Rhea.DialogBuilder shell(Player player, Faction faction, String id, String header, Consumer<Player> refresh) {
+        Rhea.DialogBuilder page = rhea.dialog(templates.get(id), tr(player, header), tr(player, "close"));
+        put(page, "header", tr(player, header));
+        put(page, "faction", Component.text(faction.getName()));
+        put(page, "refresh_label", tr(player, "refresh"));
         page.action("refresh", refresh);
-        page.route(SUB_PAGES.contains(id) ? id : "ledger", refresh);
         return page;
     }
 
@@ -138,7 +210,7 @@ public final class FactionEconomyUi {
 
     /** Opens the ledger at a group of citizens. */
     public void openPopulation(Player player, Faction faction, PopulationLevel level) {
-        if (mayRead(player, faction)) showPopulation(player, faction, level == null ? PopulationLevel.PEASANT : level, 0);
+        if (mayRead(player, faction)) showPopulation(player, faction, level);
     }
 
     private boolean mayRead(Player player, Faction faction) {
@@ -148,171 +220,173 @@ public final class FactionEconomyUi {
         return false;
     }
 
+    void showPopulation(Player player, Faction faction, PopulationLevel level) {
+        citizens.show(player, faction, level != null ? level : Arrays.stream(PopulationLevel.values())
+                .filter(group -> faction.getPopulation(group) > 0).reduce((lower, higher) -> higher).orElse(PopulationLevel.PEASANT));
+    }
+
+    /** Opens the goods at the given one, or at the most urgent one. */
+    void showResources(Player player, Faction faction, Resource selected) {
+        goods.show(player, faction, selected);
+    }
+
+    /** Opens the page with everything that makes or uses a good. */
+    void showGood(Player player, Faction faction, Resource resource) {
+        flows.show(player, faction, resource);
+    }
+
     public void showOverview(Player player, Faction faction) {
-        EconomyCycleReport report = faction.getEconomy().getLastReport();
-        Rhea.DialogBuilder page = page(player, faction, "overview", "overview_title", click -> showOverview(click, faction));
-        int people = Arrays.stream(PopulationLevel.values()).mapToInt(faction::getPopulation).sum();
-        List<ResourceFlowReport> flows = report.resources().values().stream()
-                .filter(flow -> !flow.resource().isRetired()).toList();
-        long shortages = flows.stream().filter(flow -> flow.net() < 0).count();
-        long full = flows.stream().filter(ResourceFlowReport::storageFull).count();
-        long available = buildings.countAvailable(faction);
-        Resource warning = Resource.active().stream().filter(resource -> {
-            ResourceFlowReport flow = report.resources().get(resource);
-            return flow != null && (flow.net() < 0 || flow.storageFull());
-        }).findFirst().orElse(null);
-        card(player, page, "a", "population", Component.text(people), tr(player, "unrest_value", Component.text(number(player, faction.getUnrestLevel()))));
-        card(player, page, "b", "resources", Component.text(shortages), tr(player, "shortages_and_full", Component.text(full)));
-        card(player, page, "d", "buildings", Component.text(available), tr(player, "buildable_now"));
-        put(page, "overview_status", report.resources().isEmpty() ? tr(player, "no_cycle") :
-                tr(player, "overview_status", Component.text(number(player, report.totalTaxRevenue())),
-                        Component.text(number(player, report.unrestAfter())), Component.text(shortages + full)));
-        List<EconomyHistory.Sample> history = faction.getEconomy().getHistory().samples();
-        List<Double> produced = new ArrayList<>();
-        List<Double> consumed = new ArrayList<>();
-        for (EconomyHistory.Sample sample : history.subList(Math.max(0, history.size() - 14), history.size())) {
-            produced.add(sample.resources().values().stream().mapToDouble(EconomyHistory.ResourceSample::produced).sum());
-            consumed.add(sample.resources().values().stream().mapToDouble(EconomyHistory.ResourceSample::consumed).sum());
+        Rhea.DialogBuilder page = page(player, faction, "overview", click -> showOverview(click, faction));
+        int people = 0, homes = 0;
+        double happiness = 0;
+        for (PopulationLevel level : PopulationLevel.values()) {
+            int count = faction.getPopulation(level);
+            people += count;
+            homes += FactionCitizenUi.housing(faction, level);
+            happiness += count * faction.getHappiness(level);
         }
-        page.bars("overview_history", produced, consumed, COPPER, SEA);
-        put(page, "overview_graph_label", tr(player, "graph_legend", Component.text(history.size())));
-        if (warning != null) {
-            page.action("overview:warning", click -> showResources(click, faction, warning));
-            page.hover("overview:warning", local(player, warning.displayName()));
+        double mood = people == 0 ? 0 : happiness / people;
+        peopleCard(player, faction, page, people, homes);
+        moodCard(player, faction, page, people, mood);
+        paydayCard(player, faction, page);
+
+        put(page, "todo_heading", tr(player, "todo_heading"));
+        List<Todo> todos = todos(player, faction);
+        if (todos.isEmpty()) {
+            page.icon("todo_0", "check", SEA);
+            put(page, "todo_title_0", tr(player, "todo_none"));
         }
-        page.action("card:population", click -> showPopulation(click, faction, PopulationLevel.PEASANT, 0));
-        page.action("card:resources", click -> showResources(click, faction, 0, null));
-        page.action("card:buildings", click -> buildings.showCatalog(click, faction, 0, null));
+        for (int i = 0; i < Math.min(TODOS, todos.size()); i++) {
+            Todo todo = todos.get(i);
+            page.icon("todo_" + i, todo.icon(), todo.color());
+            put(page, "todo_title_" + i, todo.title());
+            put(page, "todo_sub_" + i, todo.detail());
+            page.icon("todo_next_" + i, "next", DIM);
+            page.action("todo:" + i, todo.open());
+        }
+        trend(player, faction, page);
         page.show(player);
     }
 
-    private void card(Player player, Rhea.DialogBuilder page, String letter, String title, Component value, Component note) {
-        put(page, "card_" + letter + "_title", tr(player, title));
-        put(page, "card_" + letter + "_value", value);
-        put(page, "card_" + letter + "_note", note);
-    }
-
-    public void showPopulation(Player player, Faction faction, PopulationLevel selected, int needPage) {
-        Rhea.DialogBuilder page = page(player, faction, "population", "population_title",
-                click -> showPopulation(click, faction, selected, needPage));
-        put(page, "list_heading", tr(player, "tiers"));
+    private void peopleCard(Player player, Faction faction, Rhea.DialogBuilder page, int people, int homes) {
+        page.icon("card_people", "users", COPPER);
+        put(page, "card_people_title", tr(player, "population"));
+        put(page, "card_people_value", Component.text(amount(player, people) + " / " + amount(player, homes)));
+        RheaTip tip = tip(tr(player, "population")).icon("users", COPPER);
+        List<Rhea.Span> shares = new ArrayList<>();
+        double whole = Math.max(1, Math.max(people, homes)), from = 0;
         PopulationLevel[] levels = PopulationLevel.values();
         for (int i = 0; i < levels.length; i++) {
-            PopulationLevel level = levels[i];
-            Component label = local(player, level.displayName()).append(Component.text("  " + faction.getPopulation(level)));
-            put(page, "row_" + i, level == selected ? label.color(COPPER) : label);
-            page.action("tier:" + i, click -> showPopulation(click, faction, level, 0));
-            List<Building> unlocks = Factions.get().getBuildingManager().getBuildings().stream()
-                    .filter(building -> building.getRequiredPopulation().containsKey(level)).toList();
-            if (!unlocks.isEmpty()) {
-                Component tip = tr(player, "unlocks");
-                for (Building building : unlocks) tip = tip.append(Component.newline())
-                        .append(local(player, buildingName(building.getId())));
-                page.hover("tier:" + i, tip);
+            int count = faction.getPopulation(levels[i]);
+            if (count == 0) continue;
+            shares.add(new Rhea.Span(from, from + count / whole, TIERS.get(i)));
+            from += count / whole;
+            tip.value(name(player, levels[i].displayName()).color(TIERS.get(i)), text(player, count));
+        }
+        page.meter("people", shares);
+        tip.value(tr(player, "housing_free"), text(player, Math.max(0, homes - people)));
+        page.action("card:people", click -> showPopulation(click, faction, null));
+        page.hover("card:people", tip);
+    }
+
+    private void moodCard(Player player, Faction faction, Rhea.DialogBuilder page, int people, double mood) {
+        page.icon("card_mood", people > 0 && mood < .4 ? "mood_low" : "mood", COPPER);
+        put(page, "card_mood_title", tr(player, "mood"));
+        put(page, "card_mood_value", Component.text(people == 0 ? "–" : percent(mood) + " %"));
+        page.meter("mood", mood, FactionCitizenUi.moodColor(mood));
+        RheaTip tip = tip(tr(player, "mood")).icon("mood", COPPER);
+        PopulationLevel saddest = null;
+        for (PopulationLevel level : PopulationLevel.values()) {
+            if (faction.getPopulation(level) == 0) continue;
+            double value = faction.getHappiness(level);
+            tip.value(name(player, level.displayName()), Component.text(percent(value) + " %")).meter(value, FactionCitizenUi.moodColor(value));
+            if (saddest == null || value < faction.getHappiness(saddest)) saddest = level;
+        }
+        tip.value(tr(player, "unrest"), Component.text(number(player, faction.getUnrestLevel())));
+        PopulationLevel target = saddest;
+        page.action("card:mood", click -> showPopulation(click, faction, target));
+        page.hover("card:mood", tip);
+    }
+
+    private void paydayCard(Player player, Faction faction, Rhea.DialogBuilder page) {
+        EconomyCycleReport report = faction.getEconomy().getLastReport();
+        ZonedDateTime now = FUtil.getDateTime();
+        Duration left = Duration.between(now, TaxManager.nextPayday(now));
+        page.icon("card_payday", "coins", COPPER);
+        put(page, "card_payday_title", tr(player, "payday"));
+        put(page, "card_payday_value", Component.text(left.toHours() > 0 ? left.toHours() + " h " + left.toMinutesPart() + " min"
+                : Math.max(1, left.toMinutes()) + " min"));
+        if (report.resources().isEmpty()) {
+            put(page, "card_payday_note", tr(player, "no_cycle"));
+            return;
+        }
+        put(page, "card_payday_note", tr(player, "last_tax", Component.text("+" + amount(player, report.totalTaxRevenue()))));
+        page.hover("card:payday", tip(tr(player, "last_payday")).icon("coins", COPPER)
+                .value(tr(player, "tax"), Component.text("+" + amount(player, report.totalTaxRevenue()), SEA))
+                .value(tr(player, "upkeep"), Component.text("-" + amount(player, faction.getEconomy().getLastUpkeepCost())))
+                .value(tr(player, "unrest"), Component.text(number(player, report.unrestAfter()))));
+    }
+
+    private void trend(Player player, Faction faction, Rhea.DialogBuilder page) {
+        put(page, "trend_heading", tr(player, "trend_heading"));
+        List<Double> people = new ArrayList<>();
+        List<RheaTip> tips = new ArrayList<>();
+        for (EconomyHistory.Sample sample : lastDays(faction)) {
+            int count = sample.population().values().stream().mapToInt(EconomyHistory.PopulationSample::count).sum();
+            people.add((double) count);
+            RheaTip tip = tip(day(player, sample)).icon("users", COPPER).value(tr(player, "population"), text(player, count));
+            for (PopulationLevel level : PopulationLevel.values()) {
+                EconomyHistory.PopulationSample value = sample.population().get(level);
+                if (value != null && value.count() > 0) tip.value(name(player, level.displayName()).color(SOFT), text(player, value.count()));
+            }
+            tips.add(tip.value(tr(player, "tax"), Component.text("+" + amount(player, sample.tax()))));
+        }
+        page.bars("trend", people, people.stream().map(count -> 0.0).toList(), SEA, SEA);
+        page.barHovers("trend", tips);
+    }
+
+    /** Something the town could take care of, with the page that shows it. */
+    private record Todo(String icon, TextColor color, Component title, Component detail, Consumer<Player> open) { }
+
+    /** The most urgent things first. */
+    private List<Todo> todos(Player player, Faction faction) {
+        List<Todo> todos = new ArrayList<>();
+        List<Resource> missing = goods.runningOut(faction);
+        if (!missing.isEmpty()) {
+            Resource first = missing.getFirst();
+            todos.add(new Todo(FactionGoodsUi.icon(first), RED, tr(player, "todo_short", names(player, missing)),
+                    name(player, first.displayName()).append(Component.text(" · ")).append(goods.status(player, goods.forecast(faction, first))),
+                    click -> showGood(click, faction, first)));
+        }
+        List<BuildSite> broken = faction.getFactionBuildings().stream().filter(site -> site.getState() == BuildSiteState.DENIED
+                || site.getState() == BuildSiteState.DAMAGED).toList();
+        if (!broken.isEmpty()) todos.add(new Todo("alert", RED, tr(player, "todo_sites", Component.text(broken.size())),
+                list(broken.stream().map(site -> name(player, buildingName(site.getBuilding().getId()))).toList(), 3),
+                click -> buildings.showSite(click, broken.getFirst())));
+        for (PopulationLevel level : PopulationLevel.values()) {
+            if (faction.getPopulation(level) > 0 && faction.getHappiness(level) < .4) {
+                todos.add(new Todo("mood_low", RED, tr(player, "todo_unhappy", name(player, level.displayName())),
+                        tr(player, "mood_value", Component.text(percent(faction.getHappiness(level)))),
+                        click -> showPopulation(click, faction, level)));
             }
         }
-        PopulationLevelReport report = faction.getEconomy().getLastReport().population().get(selected);
-        int count = faction.getPopulation(selected);
-        int housing = (int) faction.getAttributeValue("housing_" + selected.name().toLowerCase(Locale.ROOT), 0);
-        double happiness = faction.getHappiness(selected);
-        put(page, "detail_title", local(player, selected.displayName()));
-        put(page, "detail_0", tr(player, "housing_value", Component.text(count), Component.text(housing)));
-        page.meter("housing", housing <= 0 ? 0 : (double) count / housing,
-                count > housing ? NamedTextColor.RED : SEA);
-        put(page, "detail_1", report == null ? tr(player, "happiness_value", Component.text(number(player, happiness))) :
-                tr(player, "happiness_target", Component.text(number(player, happiness)),
-                        Component.text(number(player, report.targetHappiness()))));
-        put(page, "meter_label", tr(player, "happiness"));
-        page.meter("happiness", happiness, happiness < .4 ? NamedTextColor.RED : SEA);
-        put(page, "subheading", tr(player, "needs"));
-        List<Resource> needs = selected.getResources().stream().sorted().toList();
-        int offset = Math.floorMod(needPage, Math.max(1, (needs.size() + 2) / 3)) * 3;
-        for (int i = 0; report != null && i < 3; i++) {
-            if (offset + i >= needs.size()) continue;
-            Resource resource = needs.get(offset + i);
-            double required = report == null ? 0 : report.required().getOrDefault(resource, 0.0);
-            double consumed = report == null ? 0 : report.consumed().getOrDefault(resource, 0.0);
-            Component line = local(player, resource.displayName()).append(Component.text("  " + number(player, consumed)
-                    + "/" + number(player, required), required > 0 && consumed < required ? NamedTextColor.RED : SEA));
-            put(page, "detail_" + (i + 2), line);
-            page.action("need:" + i, click -> showResources(click, faction, resource));
+        for (PopulationLevel level : PopulationLevel.values()) {
+            int count = faction.getPopulation(level), homes = FactionCitizenUi.housing(faction, level);
+            if (count > 0 && count >= homes) todos.add(new Todo("home", COPPER, tr(player, "todo_housing", name(player, level.displayName())),
+                    tr(player, "housing_of", text(player, count), text(player, homes)), click -> showPopulation(click, faction, level)));
         }
-        if (report == null) {
-            put(page, "detail_note", tr(player, "no_cycle"));
-        } else if (needs.size() > 3) {
-            put(page, "detail_note", tr(player, "more_needs", Component.text(offset / 3 + 1),
-                    Component.text((needs.size() + 2) / 3)));
-            page.action("needs:next", click -> showPopulation(click, faction, selected, needPage + 1));
-        } else {
-            int blockers = report.levelUpBlockers().size() + report.levelDownRisks().size();
-            put(page, "detail_note", tr(player, "population_issues", Component.text(blockers)));
-        }
-        if (report != null && (!report.levelUpBlockers().isEmpty() || !report.levelDownRisks().isEmpty())) {
-            Component reasons = Component.empty();
-            for (String reason : report.levelUpBlockers())
-                reasons = reasons.append(local(player, Component.translatable("factions.economy.reason." + reason.replace(':', '.'))))
-                        .append(Component.newline());
-            for (String reason : report.levelDownRisks())
-                reasons = reasons.append(local(player, Component.translatable("factions.economy.reason." + reason.replace(':', '.'))))
-                        .append(Component.newline());
-            page.hover("needs:next", reasons);
-        }
-        page.show(player);
+        List<Resource> full = goods.full(faction);
+        if (!full.isEmpty()) todos.add(new Todo("other", COPPER, tr(player, "todo_full", Component.text(full.size())), names(player, full),
+                click -> showResources(click, faction, full.getFirst())));
+        List<Building> fresh = buildings.newBuildings(faction);
+        if (!fresh.isEmpty()) todos.add(new Todo("hammer", SEA, tr(player, "todo_new", Component.text(fresh.size())),
+                list(fresh.stream().map(building -> name(player, buildingName(building.getId()))).toList(), 3),
+                click -> buildings.showReady(click, faction)));
+        return todos;
     }
 
-    /** Opens the goods page at the given resource. */
-    void showResources(Player player, Faction faction, Resource selected) {
-        showResources(player, faction, Math.max(0, visibleResources(faction).indexOf(selected)) / 5, selected);
-    }
-
-    /** Retired resources only show up while the town still has some of them in storage. */
-    private static List<Resource> visibleResources(Faction faction) {
-        return Arrays.stream(Resource.values())
-                .filter(resource -> !resource.isRetired() || faction.getStorage().getResource(resource) > 0).toList();
-    }
-
-    public void showResources(Player player, Faction faction, int listPage, Resource selected) {
-        List<Resource> all = visibleResources(faction);
-        int lastPage = (all.size() - 1) / 5;
-        int current = Math.clamp(listPage, 0, lastPage);
-        Resource resource = selected == null ? all.get(current * 5) : selected;
-        Rhea.DialogBuilder page = page(player, faction, "resources", "resources_title",
-                click -> showResources(click, faction, current, resource));
-        put(page, "list_heading", tr(player, "all_goods"));
-        for (int i = 0; i < 5 && current * 5 + i < all.size(); i++) {
-            Resource row = all.get(current * 5 + i);
-            Component label = local(player, row.displayName()).append(Component.text("  " + faction.getStorage().getResource(row)));
-            put(page, "row_" + i, row == resource ? label.color(COPPER) : label);
-            page.action("resource:" + i, click -> showResources(click, faction, current, row));
-        }
-        pager(player, page, current, lastPage,
-                click -> showResources(click, faction, current - 1, null),
-                click -> showResources(click, faction, current + 1, null));
-        ResourceFlowReport flow = faction.getEconomy().getLastReport().resources().get(resource);
-        int stored = faction.getStorage().getResource(resource);
-        int capacity = faction.getStorage().getResourceLimit(resource);
-        put(page, "detail_title", local(player, resource.displayName()));
-        put(page, "detail_0", tr(player, "storage_value", Component.text(stored), Component.text(capacity)));
-        page.meter("storage", capacity <= 0 ? 0 : (double) stored / capacity, stored >= capacity && capacity > 0 ? COPPER : SEA);
-        if (flow == null) {
-            put(page, "detail_1", tr(player, "no_cycle"));
-        } else {
-            put(page, "detail_1", tr(player, "produced", Component.text(number(player, flow.acceptedProduction()))));
-            put(page, "detail_2", tr(player, "consumed", Component.text(number(player, flow.consumed()))));
-            put(page, "detail_3", tr(player, "lost", Component.text(number(player, flow.lostProduction()))));
-            put(page, "detail_4", tr(player, "net", Component.text(number(player, flow.net()))));
-        }
-        List<EconomyHistory.Sample> history = faction.getEconomy().getHistory().samples();
-        List<Double> production = new ArrayList<>();
-        List<Double> consumption = new ArrayList<>();
-        for (EconomyHistory.Sample sample : history.subList(Math.max(0, history.size() - 14), history.size())) {
-            EconomyHistory.ResourceSample value = sample.resources().get(resource);
-            production.add(value == null ? 0.0 : Math.max(0, value.produced()));
-            consumption.add(value == null ? 0.0 : Math.max(0, value.consumed()));
-        }
-        page.bars("history", production, consumption, COPPER, SEA);
-        put(page, "detail_note", tr(player, "graph_legend", Component.text(history.size())));
-        page.show(player);
+    private Component names(Player player, List<Resource> resources) {
+        return list(resources.stream().map(resource -> name(player, resource.displayName())).toList(), 3);
     }
 
     void pager(Player player, Rhea.DialogBuilder page, int current, int last,

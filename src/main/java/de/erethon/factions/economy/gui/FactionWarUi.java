@@ -47,7 +47,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /**
- * War tab of the faction ledger: the muster order that feeds caravans to the front, and the
+ * The war window of a faction: the muster order that feeds caravans to the front, and the
  * front depots with their upgrades. Everything the war commands do for logistics is reachable here.
  */
 public final class FactionWarUi {
@@ -81,7 +81,7 @@ public final class FactionWarUi {
         Resource good = goods.get(chosen);
         boolean canEdit = canEdit(player, faction);
 
-        Rhea.DialogBuilder page = ui.page(player, faction, "logistics", "logistics_title",
+        Rhea.DialogBuilder page = ui.warPage(player, faction, "logistics", "logistics_title",
                 click -> showLogistics(click, faction, current, chosen));
         tabs(player, faction, page);
         ui.put(page, "list_heading", ui.tr(player, "muster_goods"));
@@ -321,7 +321,7 @@ public final class FactionWarUi {
         boolean canDonate = canEdit(player, faction);
         boolean canSend = isLeader(player, faction);
 
-        Rhea.DialogBuilder page = ui.page(player, faction, "chest", "chest_title",
+        Rhea.DialogBuilder page = ui.warPage(player, faction, "chest", "chest_title",
                 click -> showChest(click, faction, current, chosen));
         tabs(player, faction, page);
         ui.put(page, "list_heading", ui.tr(player, "chest_goods", Component.text(alliance.getName())));
@@ -429,7 +429,7 @@ public final class FactionWarUi {
         int nextIndex = Math.min(tier, Math.max(0, tiers.size() - 1));
         List<String> goals = new ArrayList<>(config.getGoals().keySet());
 
-        Rhea.DialogBuilder page = ui.page(player, faction, "effort", "effort_title",
+        Rhea.DialogBuilder page = ui.warPage(player, faction, "effort", "effort_title",
                 click -> showEffort(click, faction, listPage, selected));
         tabs(player, faction, page);
         ui.put(page, "list_heading", ui.tr(player, "effort_goals", Component.text(alliance.getName())));
@@ -521,7 +521,7 @@ public final class FactionWarUi {
         EdictPoll poll = emperor == null || !(emperor.getPolls().get(EdictPoll.NAME) instanceof EdictPoll open) || !open.isOpen() ? null : open;
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
 
-        Rhea.DialogBuilder page = ui.page(player, faction, "edicts", "edicts_title",
+        Rhea.DialogBuilder page = ui.warPage(player, faction, "edicts", "edicts_title",
                 click -> showEdicts(click, faction, listPage, selected));
         tabs(player, faction, page);
         ui.put(page, "list_heading", emperor == null ? ui.tr(player, "edicts_no_emperor")
@@ -641,7 +641,7 @@ public final class FactionWarUi {
         WarRegion region = selected != null && regions.contains(selected) ? selected
                 : regions.isEmpty() ? null : regions.get(Math.min(current * ROWS, regions.size() - 1));
 
-        Rhea.DialogBuilder page = ui.page(player, faction, "front", "front_title",
+        Rhea.DialogBuilder page = ui.warPage(player, faction, "front", "front_title",
                 click -> showFront(click, faction, current, region));
         tabs(player, faction, page);
         ui.put(page, "list_heading", ui.tr(player, "front_regions"));

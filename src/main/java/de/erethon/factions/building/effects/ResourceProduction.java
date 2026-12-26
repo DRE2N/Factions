@@ -59,7 +59,7 @@ public class ResourceProduction extends BuildingEffect implements ResourceChainE
                     FactionResourceAttribute.class,
                     () -> new FactionResourceAttribute(entry.getKey(), 0.0)
             );
-            attribute.setBaseValue(attribute.getBaseValue() + entry.getValue());
+            attribute.setBaseValue(attribute.getBaseValue() + entry.getValue() * site.getInputShare());
         }
     }
 

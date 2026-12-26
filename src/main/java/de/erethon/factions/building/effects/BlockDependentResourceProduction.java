@@ -41,7 +41,7 @@ public class BlockDependentResourceProduction extends ResourceProduction {
         for (Map.Entry<Material, Double> entry : productionPerBlock.entrySet()) {
             int blockCount = Math.min(site.getBlockCount(entry.getKey()), maximumCountedBlocks);
             for (Map.Entry<Resource, Integer> resource : production.entrySet()) {
-                double amount = blockCount * entry.getValue() * resource.getValue();
+                double amount = blockCount * entry.getValue() * resource.getValue() * site.getInputShare();
                 toBeAdded.merge(resource.getKey(), amount, Double::sum);
             }
         }

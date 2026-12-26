@@ -47,7 +47,7 @@ public class EdictPoll extends AlliancePoll<String> {
         return 1;
     }
 
-    /** Edicts are voted on in the war section of the ledger, where their effects are explained. */
+    /** Edicts are voted on in the war window, where their effects are explained. */
     @Override
     public void show(@NotNull Player player) {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
@@ -103,7 +103,7 @@ public class EdictPoll extends AlliancePoll<String> {
         return entries.stream().limit(count).map(entry -> entry.getSubject()).toList();
     }
 
-    /** Current tally per edict id, for the war ledger. */
+    /** Current tally per edict id, for the war window. */
     public int getVotes(@NotNull String id) {
         for (PollEntry entry : getEntries()) {
             if (entry.getSubject().equals(id)) {

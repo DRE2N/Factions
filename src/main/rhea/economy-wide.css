@@ -5,8 +5,8 @@ html, body { margin: 0; background: transparent; }
 #rhea-page { position: relative; width: 700px; height: 360px; overflow: hidden; color: #f1ece2;
   font: 14px/17px Alegreya, sans-serif; background: url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
 /* Painted strokes fill their box and live text is centred by the box, not by offsets. */
-.nav, .card, .overview-foot, .list-row, .option-list > div, .share-grid > div, .upgrade-grid > div,
-.detail-button, .site-settings, .footer, .war-tabs > div, .chain-good, .pager > [data-rhea-action] {
+.nav, .card, .todo, .tier, .hint, .entry, .filters > div, .list-row, .option-list > div, .share-grid > div, .upgrade-grid > div,
+.detail-button, .site-settings, .footer, .war-tabs > div, .pager > [data-rhea-action] {
   cursor: pointer; background: center / 100% 100% no-repeat; }
 
 header > * { position: absolute; }
@@ -17,29 +17,17 @@ header img { left: 45px; top: 10px; width: 28px; height: 28px; }
 .header-title { left: 81px; top: 4px; width: 220px; height: 23px; font-size: 21px; line-height: 23px; font-weight: 700; color: #fff; }
 .faction-name { left: 81px; top: 27px; width: 190px; height: 18px; font-size: 15px; line-height: 18px; color: #c3c9c8; }
 aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; display: flex; gap: 5px; }
-.nav { position: relative; width: 131px; height: 31px; background-image: url('assets/paint-tab.png'); }
+.nav { position: relative; width: 165px; height: 31px; background-image: url('assets/paint-tab.png'); }
 .nav.selected { background-image: url('assets/paint-tab-on.png'); }
 .nav img { position: absolute; left: 12px; top: 6px; width: 17px; height: 17px; opacity: .85; }
-.nav [data-rhea-slot] { position: absolute; left: 35px; top: 0; width: 88px; height: 29px; align-content: center;
+.nav [data-rhea-slot] { position: absolute; left: 35px; top: 0; width: 122px; height: 29px; align-content: center;
   font-size: 15px; line-height: 18px; font-weight: 700; }
-.nav-rule, .nav-hint { display: none; }
 .view { display: none; position: absolute; left: 11px; top: 84px; width: 678px; height: 269px; }
 .view.selected { display: block; }
 .view-heading { position: absolute; left: 4px; top: 1px; width: 670px; height: 26px; color: #fff;
   font-size: 20px; line-height: 25px; font-weight: 700; }
 .footer { position: absolute; right: 14px; bottom: 7px; width: 108px; height: 26px; background-image: url('assets/paint-button-quiet.png'); }
 .footer span { position: absolute; left: 3px; right: 6px; top: 0; height: 24px; text-align: center; align-content: center; }
-
-.card { position: absolute; top: 31px; width: 220px; height: 78px; background-image: url('assets/paint-card-1.png'); }
-.card-a { left: 0; } .card-b { left: 228px; background-image: url('assets/paint-card-2.png'); } .card-d { left: 456px; }
-.card img { position: absolute; left: 14px; top: 13px; width: 32px; height: 32px; }
-.card-kicker { position: absolute; left: 58px; top: 8px; width: 148px; height: 17px; }
-.card-value { position: absolute; left: 58px; top: 25px; width: 148px; height: 26px; font-size: 22px; line-height: 25px; font-weight: 700; }
-.card-note { position: absolute; left: 14px; top: 53px; width: 192px; height: 17px; font-size: 13px; line-height: 16px; }
-.overview-foot { position: absolute; left: 0; top: 117px; width: 676px; height: 36px; background-image: url('assets/paint-band.png'); }
-.overview-foot span { position: absolute; left: 14px; top: 0; width: 630px; height: 34px; align-content: center; font-size: 15px; line-height: 18px; }
-.overview-graph-label { position: absolute; left: 4px; top: 158px; width: 665px; height: 18px; font-size: 13px; line-height: 17px; }
-.overview-graph { position: absolute; left: 12px; top: 177px; width: 651px; height: 45px; border-bottom: 1px solid #4b575b; }
 
 /* A list and its selected detail stay visible together. */
 .list-head { position: absolute; left: 4px; top: 31px; width: 223px; height: 18px; font-weight: 700; }
@@ -62,62 +50,25 @@ aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; d
 .detail-title { position: absolute; left: 11px; top: 6px; width: 409px; height: 24px; color: #fff; font-size: 19px; line-height: 23px; font-weight: 700; }
 .detail-stat { position: absolute; left: 11px; top: 33px; width: 405px; height: 18px; }
 .detail-stat.second { top: 67px; }
-.housing-meter, .meter-track, .site-meter, .depot-meter { position: absolute; height: 9px; background: #0b0f11; }
-.housing-meter { left: 11px; top: 53px; width: 403px; }
-.meter-label { position: absolute; left: 11px; top: 86px; width: 96px; height: 18px; align-content: center; }
-.meter-track { left: 112px; top: 89px; width: 300px; }
 .small-heading { font-size: 14px; line-height: 17px; font-weight: 700; }
-.population .small-heading { position: absolute; left: 11px; top: 105px; width: 392px; height: 17px; }
-.needs { position: absolute; left: 11px; top: 125px; width: 400px; }
-.needs > div { height: 17px; margin-bottom: 1px; cursor: pointer; }
-.needs [data-rhea-slot] { display: block; width: 398px; height: 17px; font-size: 13px; line-height: 16px; }
-.detail-note, .wide-note { position: absolute; left: 11px; bottom: 5px; width: 273px; height: 18px; font-size: 13px; line-height: 17px; }
-.detail-note span, .wide-note span { display: block; height: 18px; }
-.population .detail-note { bottom: 3px; }
-.resources .storage { left: 11px; top: 62px; width: 403px; }
-.resource-facts { position: absolute; left: 11px; top: 74px; width: 405px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 9px; }
-.resource-facts > div { height: 18px; font-size: 13px; }
-.chart { position: absolute; left: 37px; top: 125px; width: 354px; height: 54px; border-bottom: 1px solid #4b575b; }
-.chart-caption { position: absolute; left: 11px; bottom: 3px; width: 408px; height: 18px; font-size: 13px; line-height: 17px; }
-.detail-copy { position: absolute; left: 11px; top: 36px; width: 410px; height: 54px; }
-.building-heading { position: absolute; left: 11px; top: 101px; width: 405px; height: 18px; }
-.building-notes { position: absolute; left: 11px; top: 121px; width: 406px; height: 35px; font-size: 13px; line-height: 17px; }
-.buildings .detail-title { width: 360px; }
-.detail-icon { position: absolute; right: 14px; top: 8px; width: 30px; height: 30px; opacity: .55; }
-.buildings .detail-note { width: 270px; }
+.detail-note { position: absolute; left: 11px; bottom: 5px; width: 273px; height: 18px; font-size: 13px; line-height: 17px; }
+.detail-note span { display: block; height: 18px; }
 .detail-button, .site-settings { position: absolute; right: 8px; bottom: 6px; width: 138px; height: 29px; background-image: url('assets/paint-button.png'); }
 .site-settings { right: 150px; width: 122px; background-image: url('assets/paint-button-quiet.png'); }
 .detail-button span, .site-settings span { position: absolute; left: 4px; right: 7px; top: 0; height: 27px; font-size: 15px; line-height: 18px;
   text-align: center; align-content: center; font-weight: 700; }
 
-/* Building details include the production path; no separate chain tab. */
-.wide-panel { left: 3px; width: 673px; }
-.wide-copy { position: absolute; left: 11px; top: 33px; width: 644px; height: 36px; }
-.wide-columns { position: absolute; left: 11px; top: 76px; width: 644px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.wide-col { height: 59px; }
-.wide-col .small-heading { height: 17px; }
-.wide-col > [data-rhea-slot]:not(.small-heading) { width: 305px; height: 36px; font-size: 13px; line-height: 17px; }
-.chain-strip { position: absolute; left: 8px; top: 138px; width: 650px; height: 29px; display: flex; align-items: center; gap: 7px; }
-.chain-good { position: relative; width: 216px; height: 29px; background-image: url('assets/paint-option-half.png'); }
-.chain-good span { position: absolute; left: 10px; top: 0; width: 194px; height: 27px; align-content: center; font-size: 13px; line-height: 17px; }
-.chain-strip img { width: 19px; height: 19px; }
-.chain-arrow { color: #9ca7a9; font-size: 18px; }
-.chain-state { margin-left: auto; width: 121px; height: 27px; align-content: center; text-align: right; font-size: 13px; }
-.wide-note { width: 430px; }
-.site-stats { position: absolute; left: 11px; top: 35px; width: 644px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 8px; }
-.site-stats > div { height: 18px; font-size: 13px; }
-.site-meter { left: 11px; top: 80px; width: 642px; }
-.site-columns { top: 98px; }
-.site .wide-note { width: 370px; }
 .settings-heading { position: absolute; left: 11px; top: 34px; width: 405px; height: 18px; }
 .option-list { position: absolute; left: 8px; top: 63px; width: 414px; }
 .option-list > div { position: relative; height: 25px; margin-bottom: 2px; background-image: url('assets/paint-option.png'); }
 .option-list span { position: absolute; left: 11px; top: 0; width: 378px; height: 23px; align-content: center; }
 
-/* War: muster orders and front depots share one list-and-panel layout with a sub-switch. */
-.logistics .view-heading, .front .view-heading { width: 290px; }
-.war-tabs { position: absolute; right: 2px; top: 0; width: 378px; height: 25px; display: flex; gap: 2px; }
-.war-tabs > div { position: relative; width: 74px; height: 25px; background-image: url('assets/paint-chip.png'); }
+/* War: muster orders and front depots share one list-and-panel layout. */
+/* The war pages are a window of their own: their tabs take the place of the ledger's. */
+#rhea-page[data-rhea-selected~="logistics"] aside, #rhea-page[data-rhea-selected~="chest"] aside, #rhea-page[data-rhea-selected~="effort"] aside,
+#rhea-page[data-rhea-selected~="edicts"] aside, #rhea-page[data-rhea-selected~="front"] aside { display: none; }
+.war-tabs { position: absolute; left: 0; top: -33px; width: 488px; height: 25px; display: flex; gap: 2px; }
+.war-tabs > div { position: relative; width: 96px; height: 25px; background-image: url('assets/paint-chip.png'); }
 .war-tabs > div.selected { background-image: url('assets/paint-chip-on.png'); }
 .war-tabs span { position: absolute; left: 2px; right: 4px; top: 0; height: 23px; text-align: center; align-content: center; font-size: 13px; line-height: 16px; }
 .share-heading { position: absolute; left: 11px; top: 54px; width: 405px; height: 17px; }
@@ -129,7 +80,7 @@ aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; d
 .muster-line.first { top: 128px; }
 .logistics .muster-note { width: 150px; }
 .front .detail-stat span { display: block; height: 18px; }
-.depot-meter { left: 11px; top: 53px; width: 403px; }
+.depot-meter { position: absolute; left: 11px; top: 53px; width: 403px; height: 9px; background: #0b0f11; }
 .depot-line { position: absolute; left: 11px; top: 63px; width: 405px; height: 18px; font-size: 13px; }
 .upgrade-heading { position: absolute; left: 11px; top: 81px; width: 405px; height: 17px; }
 /* 27px rows on the 9px glyph grid keep each upgrade button on its own rows. */
@@ -138,3 +89,157 @@ aside { position: absolute; left: 11px; top: 48px; width: 678px; height: 31px; d
 /* What came of the last click, between the pager and the refresh button. */
 .notice { position: absolute; left: 244px; top: 240px; width: 314px; height: 29px; }
 .notice span { display: block; width: 314px; height: 29px; align-content: center; font-size: 13px; line-height: 14px; }
+
+/* Icons and meters are filled in by the plugin. */
+.ic { position: absolute; width: 21px; height: 21px; }
+.bar { position: absolute; height: 6px; background: #0b0f11; }
+.heading { position: absolute; height: 18px; font-size: 14px; line-height: 17px; font-weight: 700; }
+
+/* Overview: three cards, what needs attention, and the number of citizens over time. */
+.card { position: absolute; top: 0; width: 220px; height: 84px; background-image: url('assets/paint-card-1.png'); }
+.card-people { left: 0; } .card-mood { left: 228px; background-image: url('assets/paint-card-2.png'); } .card-payday { left: 456px; }
+.card .ic { left: 14px; top: 14px; width: 30px; height: 30px; }
+.card-kicker { position: absolute; left: 56px; top: 8px; width: 152px; height: 18px; font-size: 14px; line-height: 17px; }
+.card-value { position: absolute; left: 56px; top: 26px; width: 152px; height: 28px; font-size: 23px; line-height: 28px; font-weight: 700; }
+.card-meter { left: 14px; top: 64px; width: 188px; }
+.card-note { position: absolute; left: 14px; top: 58px; width: 192px; height: 18px; font-size: 13px; line-height: 17px; color: #b9c2c2; }
+.todo-heading { left: 4px; top: 92px; width: 430px; }
+.todo { position: absolute; left: 0; width: 440px; height: 39px; background-image: url('assets/paint-todo.png'); }
+.todo-0 { top: 113px; } .todo-1 { top: 155px; } .todo-2 { top: 197px; }
+.todo .ic { left: 13px; top: 9px; }
+.todo .todo-next { left: 404px; top: 12px; width: 15px; height: 15px; }
+.todo-title, .entry-name { position: absolute; left: 44px; top: 2px; width: 350px; height: 17px; font-size: 14px; line-height: 17px; font-weight: 700; }
+.todo-sub, .entry-note { position: absolute; left: 44px; top: 19px; width: 350px; height: 17px; font-size: 13px; line-height: 16px; color: #b9c2c2; }
+.trend-heading { left: 462px; top: 92px; width: 210px; }
+.trend-panel { position: absolute; left: 456px; top: 113px; width: 220px; height: 123px; background: url('assets/paint-card-2.png') center / 100% 100% no-repeat; }
+.trend { position: absolute; left: 472px; top: 123px; width: 182px; height: 99px; border-bottom: 1px solid #4b575b; }
+
+/* Citizens: the five groups side by side, the chosen one below. */
+.tier { position: absolute; top: 0; width: 131px; height: 70px; background-image: url('assets/paint-tier.png'); }
+.tier-0 { left: 0; } .tier-1 { left: 136px; } .tier-2 { left: 272px; } .tier-3 { left: 408px; } .tier-4 { left: 544px; }
+.tier .ic { left: 11px; top: 12px; }
+.tier-name { position: absolute; left: 41px; top: 5px; width: 84px; height: 18px; font-size: 14px; line-height: 17px; font-weight: 700; }
+.tier-count { position: absolute; left: 41px; top: 23px; width: 84px; height: 22px; font-size: 18px; line-height: 21px; font-weight: 700; }
+.tier-mood { left: 11px; top: 51px; width: 105px; }
+.tier-mark { left: 5px; top: 65px; width: 117px; height: 3px; background: none; }
+.tier-panel { position: absolute; left: 3px; top: 78px; width: 673px; height: 146px; }
+.tier-panel::before { content: ''; position: absolute; inset: -2px -4px -3px -5px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.tier-panel .detail-title { width: 230px; }
+.housing-icon { left: 11px; top: 38px; width: 18px; height: 18px; }
+.housing-label { position: absolute; left: 37px; top: 38px; width: 190px; height: 18px; font-size: 14px; line-height: 17px; }
+.housing-bar { left: 11px; top: 60px; width: 200px; height: 8px; }
+.mood { position: absolute; left: 11px; top: 81px; width: 216px; height: 36px; }
+.mood .ic { left: 0; top: 0; width: 18px; height: 18px; }
+.mood-label { position: absolute; left: 26px; top: 0; width: 190px; height: 18px; font-size: 14px; line-height: 17px; }
+.mood-bar { left: 0; top: 22px; width: 200px; height: 8px; }
+.needs-heading { left: 249px; top: 8px; width: 400px; }
+.need-grid { position: absolute; left: 249px; top: 30px; width: 412px; display: grid; grid-template-columns: repeat(4, 100px); gap: 4px; }
+.need { position: relative; height: 52px; background: #1c2529; cursor: pointer; }
+.need .ic { left: 7px; top: 9px; width: 24px; height: 24px; }
+.need-name { position: absolute; left: 38px; top: 4px; width: 60px; height: 17px; font-size: 13px; line-height: 16px; font-weight: 700; }
+.need-value { position: absolute; left: 38px; top: 21px; width: 60px; height: 17px; font-size: 13px; line-height: 16px; color: #b9c2c2; }
+.need .bar { left: 7px; top: 42px; width: 86px; height: 5px; background: none; }
+.hint { position: absolute; left: 0; top: 232px; width: 545px; height: 34px; background-image: url('assets/paint-hint.png'); }
+.hint .ic { left: 13px; top: 7px; width: 19px; height: 19px; }
+.hint-text { position: absolute; left: 42px; top: 0; width: 480px; height: 32px; align-content: center; font-size: 14px; line-height: 16px; }
+
+/* Goods: every good is one tile, the chosen one is explained beside them. */
+.goods { position: absolute; left: 2px; top: 2px; display: grid; grid-template-columns: repeat(7, 42px); gap: 3px; }
+.good { position: relative; height: 39px; background: #1c2529; cursor: pointer; }
+.good .ic { left: 10px; top: 5px; width: 22px; height: 22px; }
+.good-mark { left: 0; top: 0; width: 42px; height: 3px; background: none; }
+.good-meter { left: 5px; top: 31px; width: 32px; height: 4px; background: none; }
+.legend { position: absolute; left: 2px; top: 219px; width: 318px; height: 18px; }
+.legend i { position: absolute; top: 5px; width: 9px; height: 9px; }
+.legend .short { left: 2px; background: #f07a6a; } .legend .full { left: 106px; background: #f0c878; } .legend .fine { left: 210px; background: #86c4c4; }
+.legend [data-rhea-slot] { position: absolute; top: 0; width: 86px; height: 18px; font-size: 13px; line-height: 17px; }
+.legend i:nth-of-type(1) + div { left: 16px; } .legend i:nth-of-type(2) + div { left: 120px; } .legend i:nth-of-type(3) + div { left: 224px; }
+.resources .right-panel { left: 333px; top: 4px; width: 343px; height: 229px; }
+.good-icon { left: 11px; top: 9px; width: 33px; height: 33px; }
+.resources .detail-title { left: 54px; top: 4px; width: 280px; }
+.good-status { position: absolute; left: 54px; top: 28px; width: 280px; height: 18px; font-size: 14px; line-height: 17px; font-weight: 700; }
+.line-label { position: absolute; left: 11px; width: 90px; height: 18px; font-size: 13px; line-height: 17px; }
+.line-value { position: absolute; right: 14px; width: 60px; height: 18px; font-size: 13px; line-height: 17px; font-weight: 700; text-align: right; }
+.stock-label, .stock-value { top: 49px; } .stock-value { width: 150px; }
+.stock-bar { left: 11px; top: 68px; width: 318px; height: 8px; }
+.made-label, .made-value { top: 82px; } .used-label, .used-value { top: 100px; }
+.flow-bar { left: 104px; width: 160px; } .made-bar { top: 88px; } .used-bar { top: 106px; }
+.chart { position: absolute; left: 11px; top: 128px; width: 318px; height: 63px; border-bottom: 1px solid #4b575b; }
+.chart-caption { position: absolute; left: 11px; top: 200px; width: 170px; height: 18px; font-size: 13px; line-height: 17px; color: #9ca7a9; }
+
+/* Buildings: what goes in and what comes out is a picture, also on the page of one building. */
+.filters { position: absolute; left: 0; top: 0; width: 264px; height: 25px; display: flex; gap: 3px; }
+.filters > div { position: relative; width: 86px; height: 25px; background-image: url('assets/paint-filter.png'); }
+.filters > div.selected { background-image: url('assets/paint-filter-on.png'); }
+.filters [data-rhea-slot] { position: absolute; left: 3px; right: 5px; top: 0; height: 23px; text-align: center; align-content: center; font-size: 13px; line-height: 16px; }
+.entries { position: absolute; left: 0; top: 33px; width: 262px; }
+.entry { position: relative; height: 36px; margin-bottom: 3px; background-image: url('assets/paint-entry.png'); }
+.entry .ic { left: 12px; top: 7px; }
+.entry-name { top: 0; width: 200px; } .entry-note { top: 17px; width: 200px; height: 16px; }
+.buildings .right-panel { left: 277px; top: 4px; width: 399px; height: 229px; }
+.buildings .detail-title { width: 370px; top: 4px; }
+.building-copy { position: absolute; left: 11px; top: 29px; width: 376px; height: 33px; font-size: 13px; line-height: 16px; color: #c9d0d0; }
+.flow { position: absolute; height: 63px; background: #1c2529; }
+.flow .ic { top: 5px; width: 27px; height: 27px; }
+.flow-name, .flow-value { position: absolute; left: 3px; right: 3px; height: 15px; font-size: 13px; line-height: 15px; text-align: center; }
+.flow-name { top: 32px; } .flow-value { top: 47px; font-weight: 700; }
+.arrow { position: absolute; width: 18px; height: 18px; opacity: .5; }
+.buildings .flow { top: 66px; width: 108px; } .buildings .flow .ic { left: 40px; }
+.buildings .flow-in { left: 11px; } .buildings .flow-mid { left: 145px; } .buildings .flow-out { left: 279px; }
+.buildings .arrow { top: 88px; } .buildings .arrow-1 { left: 123px; } .buildings .arrow-2 { left: 257px; }
+.cost-heading { left: 11px; top: 134px; width: 370px; }
+.costs { position: absolute; left: 11px; top: 154px; display: grid; grid-template-columns: repeat(4, 91px); gap: 4px; }
+.costs:not(.selected), .cost-heading:not(.selected), .town-effects:not(.selected) { display: none; }
+.town-effects { position: absolute; left: 11px; top: 138px; width: 376px; height: 34px; font-size: 13px; line-height: 16px; color: #c9d0d0; }
+.cost { position: relative; height: 30px; background: #1c2529; }
+.cost .ic { left: 4px; top: 5px; width: 20px; height: 20px; }
+.cost [data-rhea-slot] { position: absolute; left: 28px; top: 0; width: 63px; height: 30px; align-content: center; font-size: 13px; line-height: 16px; font-weight: 700; }
+.state-icon { left: 11px; top: 199px; width: 18px; height: 18px; }
+.state-text { position: absolute; left: 35px; top: 191px; width: 208px; height: 34px; align-content: center; font-size: 13px; line-height: 16px; }
+
+/* One building. */
+.site .wide-panel { left: 3px; top: 4px; width: 673px; height: 229px; }
+.site .detail-title { width: 400px; }
+.site-state { position: absolute; right: 14px; top: 8px; width: 230px; height: 20px; font-size: 15px; line-height: 19px; font-weight: 700; text-align: right; }
+.site .flow { top: 38px; width: 130px; } .site .flow .ic { left: 51px; }
+.site .flow-in { left: 11px; } .site .flow-mid { left: 172px; } .site .flow-out { left: 333px; }
+.site .arrow { top: 60px; } .site .arrow-1 { left: 147px; } .site .arrow-2 { left: 308px; }
+.chests { position: absolute; left: 490px; top: 38px; width: 170px; height: 63px; background: #1c2529; }
+.chests-label { left: 8px; top: 3px; width: 150px; }
+.chest-in, .chest-out { position: absolute; left: 8px; width: 70px; height: 17px; font-size: 13px; line-height: 16px; }
+.chest-in { top: 22px; } .chest-out { top: 41px; }
+.chest-in-bar { left: 82px; top: 28px; width: 80px; } .chest-out-bar { left: 82px; top: 47px; width: 80px; }
+.problem { position: absolute; left: 7px; top: 108px; width: 655px; height: 38px; cursor: pointer; background: url('assets/paint-band.png') center / 100% 100% no-repeat; }
+.problem .ic { left: 12px; top: 8px; }
+.problem-title { position: absolute; left: 43px; top: 1px; width: 580px; height: 17px; font-size: 14px; line-height: 17px; font-weight: 700; }
+.problem-note { position: absolute; left: 43px; top: 18px; width: 580px; height: 17px; font-size: 13px; line-height: 16px; color: #c9d0d0; }
+.progress-label { left: 11px; top: 152px; width: 380px; }
+.progress-note { position: absolute; left: 226px; top: 171px; width: 170px; height: 18px; font-size: 13px; line-height: 17px; }
+.progress-bar { left: 11px; top: 176px; width: 205px; height: 8px; }
+.site-effects { position: absolute; left: 11px; top: 191px; width: 372px; height: 35px; }
+.site-effects [data-rhea-slot] { position: absolute; left: 0; top: 0; width: 372px; height: 34px; font-size: 13px; line-height: 16px; color: #b9c2c2; }
+
+/* One good: producers, what changes the amount, consumers. */
+.good-head { position: absolute; left: 0; top: 0; width: 678px; height: 48px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.good-head .good-icon { left: 13px; top: 8px; }
+.good-head .detail-title { left: 58px; top: 2px; width: 330px; }
+.good-head .good-status { left: 58px; top: 26px; width: 330px; }
+.good-head .stock-label { left: 440px; top: 7px; } .good-head .stock-value { right: 18px; top: 7px; width: 130px; }
+.good-head .stock-bar { left: 440px; top: 28px; width: 220px; }
+.column { position: absolute; top: 54px; width: 222px; height: 182px; background: url('assets/paint-card-2.png') center / 100% 100% no-repeat; }
+.makers { left: 0; } .factors { left: 228px; } .users { left: 456px; }
+.column-heading { left: 10px; top: 5px; width: 140px; }
+.factors .column-heading { width: 200px; }
+.column-total { position: absolute; right: 12px; top: 5px; width: 56px; height: 18px; font-size: 14px; line-height: 17px; font-weight: 700; text-align: right; }
+.trades { position: absolute; left: 7px; top: 27px; width: 206px; }
+.trade { position: relative; height: 23px; margin-bottom: 2px; background: #1c2529; cursor: pointer; }
+.trade .ic { left: 5px; top: 3px; width: 17px; height: 17px; }
+.trade-name { position: absolute; left: 28px; top: 0; width: 92px; height: 22px; align-content: center; font-size: 13px; line-height: 16px; }
+.trade-value { position: absolute; right: 5px; top: 0; width: 80px; height: 22px; align-content: center; font-size: 13px; line-height: 16px; font-weight: 700; text-align: right; }
+.factor { position: absolute; left: 10px; width: 200px; height: 18px; }
+.factor-0 { top: 27px; } .factor-1 { top: 46px; } .factor-2 { top: 65px; } .factor-3 { top: 84px; }
+.factor-4 { top: 103px; } .factor-5 { top: 122px; } .factor-6 { top: 141px; } .factor-7 { top: 160px; }
+.factor-name { position: absolute; left: 0; top: 0; width: 136px; height: 18px; font-size: 13px; line-height: 17px; }
+.factor-value { position: absolute; right: 0; top: 0; width: 60px; height: 18px; font-size: 13px; line-height: 17px; font-weight: 700; text-align: right; }
+.all-goods { position: absolute; left: 0; top: 243px; width: 122px; height: 26px; cursor: pointer; background: url('assets/paint-button-quiet.png') center / 100% 100% no-repeat; }
+.all-goods span { position: absolute; left: 3px; right: 6px; top: 0; height: 24px; text-align: center; align-content: center; }

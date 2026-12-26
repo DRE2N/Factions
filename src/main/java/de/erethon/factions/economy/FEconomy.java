@@ -18,6 +18,7 @@ import de.erethon.factions.economy.report.EconomyCycleReport;
 import de.erethon.factions.economy.report.PopulationLevelReport;
 import de.erethon.factions.economy.report.ProductionChainReport;
 import de.erethon.factions.economy.report.ResourceFlowReport;
+import de.erethon.factions.economy.report.ResourceOriginReport;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.economy.resource.ResourceCategory;
 import de.erethon.factions.faction.Faction;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -46,8 +48,9 @@ import java.util.stream.Collectors;
  * The economy cycle is executed in several steps:
  * <ol>
  *   <li>Buildings are processed to adjust resource production.</li>
- *   <li>Resources are produced and added to the faction's storage.</li>
- *   <li>Each population level consumes resources based on its defined needs, generating a satisfaction ratio (0.0–1.0) per resource.</li>
+ *   <li>Resources are produced.</li>
+ *   <li>Each population level consumes new and stored resources based on its defined needs, generating a satisfaction ratio (0.0–1.0) per resource.</li>
+ *   <li>What is left of the production is added to the faction's storage, up to its limit.</li>
  *   <li>The overall satisfaction for each population level is computed as a weighted average (using the weights defined in the population level).</li>
  *   <li>Tax revenue is then generated per citizen, scaled by the satisfaction value.</li>
  *   <li>Population levels are adjusted (leveled up or down) based on satisfaction and housing constraints.</li>
@@ -104,7 +107,11 @@ public class FEconomy {
     private final EconomyHistory history = new EconomyHistory();
     private EconomyCycleReport currentReport = new EconomyCycleReport();
     private double lastUpkeepCost = 0;
+    private double lastUpkeepFactor = 1;
     private boolean lastUpkeepPaid = true;
+    /** What each building made at this payday, by the ID of its site. */
+    private final Map<Resource, Map<String, Double>> currentSiteProduction = new EnumMap<>(Resource.class);
+    private final Map<Resource, Double> currentNodes = new EnumMap<>(Resource.class);
     private final Map<Resource, Double> currentRawProduction = new EnumMap<>(Resource.class);
     private final Map<Resource, Double> currentAcceptedProduction = new EnumMap<>(Resource.class);
     private final Map<Resource, Double> currentLostProduction = new EnumMap<>(Resource.class);
@@ -140,6 +147,7 @@ public class FEconomy {
             FactionResourceAttribute attribute = faction.getOrCreateAttribute(entry.getKey().name(), FactionResourceAttribute.class,
                     () -> new FactionResourceAttribute(entry.getKey(), 0.0));
             attribute.setBaseValue(attribute.getBaseValue() + entry.getValue());
+            currentNodes.merge(entry.getKey(), entry.getValue().doubleValue(), Double::sum);
             FLogger.ECONOMY.log("[" + faction.getName() + "] Resource nodes add " + entry.getValue() + " " + entry.getKey().getId());
         }
     }
@@ -165,31 +173,29 @@ public class FEconomy {
         doBuildingStuff();
         addResourceNodeProduction();
         Factions.get().getTownCharters().sync(faction);
-        double upkeepFactor = payTerritoryUpkeep();
+        lastUpkeepFactor = payTerritoryUpkeep();
 
+        CycleGoods goods = new CycleGoods();
         // Produce resources from buildings. We do this via modifiers so that we can have production chains
         for (Map.Entry<String, FactionAttribute> entry : faction.getAttributes().entrySet()) {
             if (entry.getValue() instanceof FactionResourceAttribute attribute) {
                 Resource resource = attribute.getResource();
-                double factor = faction.getAttributeValue("production_rate", 1.0)
-                        * de.erethon.factions.war.edict.EdictService.factor(de.erethon.factions.war.edict.EdictEffect.PRODUCTION, faction.getAlliance())
-                        * upkeepFactor
-                        * Factions.get().getTownCharters().productionFactor(faction, resource);
-                double amount = attribute.apply().getValue() * factor;
-                int before = storage.getResource(resource);
-                storage.addResource(resource, (int) amount);
-                int after = storage.getResource(resource);
-                double accepted = after - before;
-                double lost = Math.max(0, amount - accepted);
-                lastProduction.put(resource, accepted);
+                ResourceOriginReport.Factors factors = getProductionFactors(resource);
+                double unscaled = attribute.apply().getValue();
+                double amount = unscaled * factors.total();
+                Map<String, Double> sites = Map.copyOf(currentSiteProduction.getOrDefault(resource, Map.of()));
+                if (unscaled != 0 || !sites.isEmpty()) {
+                    currentReport.origins().put(resource, new ResourceOriginReport(sites, currentNodes.getOrDefault(resource, 0.0),
+                            unscaled - attribute.getBaseValue(), factors));
+                }
                 currentRawProduction.put(resource, amount);
-                currentAcceptedProduction.put(resource, accepted);
-                currentLostProduction.put(resource, lost);
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Produced " + amount + " of " + resource.name() + " (accepted " + accepted + ", lost " + lost + ")");
+                goods.produce(resource, amount);
             }
         }
 
-        calculatePopulationConsumption();
+        // The population uses the new goods first, so that a full storage stays full
+        calculatePopulationConsumption(goods);
+        storeProduction(goods);
         calculatePopulationHappiness();
         calculateTaxRevenue();
         calculatePopulationLevels();
@@ -199,6 +205,22 @@ public class FEconomy {
         lastReport = currentReport;
         history.capture(lastReport);
         faction.saveData();
+    }
+
+    /** Puts what the population left over into the storage. Whatever does not fit is lost. */
+    private void storeProduction(CycleGoods goods) {
+        for (Map.Entry<Resource, Double> entry : currentRawProduction.entrySet()) {
+            Resource resource = entry.getKey();
+            double amount = entry.getValue();
+            int before = storage.getResource(resource);
+            storage.addResource(resource, goods.left(resource));
+            double accepted = goods.used(resource) + storage.getResource(resource) - before;
+            double lost = Math.max(0, amount - accepted);
+            lastProduction.put(resource, accepted);
+            currentAcceptedProduction.put(resource, accepted);
+            currentLostProduction.put(resource, lost);
+            FLogger.ECONOMY.log("[" + faction.getName() + "] Produced " + amount + " of " + resource.name() + " (accepted " + accepted + ", lost " + lost + ")");
+        }
     }
 
     /**
@@ -238,6 +260,14 @@ public class FEconomy {
         return 1.0 - upkeep.unpaidProductionPenalty();
     }
 
+    /** What everything the town makes of a good is multiplied by. */
+    public @NotNull ResourceOriginReport.Factors getProductionFactors(@NotNull Resource resource) {
+        return new ResourceOriginReport.Factors(faction.getAttributeValue("production_rate", 1.0),
+                Factions.get().getTownCharters().productionFactor(faction, resource),
+                de.erethon.factions.war.edict.EdictService.factor(de.erethon.factions.war.edict.EdictEffect.PRODUCTION, faction.getAlliance()),
+                lastUpkeepFactor);
+    }
+
     public double getLastUpkeepCost() {
         return lastUpkeepCost;
     }
@@ -252,6 +282,8 @@ public class FEconomy {
         resourceSatisfaction.clear();
         currentReport = new EconomyCycleReport();
         currentReport.unrestBefore(faction.getUnrestLevel());
+        currentSiteProduction.clear();
+        currentNodes.clear();
         currentRawProduction.clear();
         currentAcceptedProduction.clear();
         currentLostProduction.clear();
@@ -284,8 +316,21 @@ public class FEconomy {
         }
         // Payday building effects
         for (BuildSite site : faction.getFactionBuildings()) {
+            Map<Resource, Double> before = productionSoFar();
             site.onPayday();
+            productionSoFar().forEach((resource, amount) -> {
+                double made = amount - before.getOrDefault(resource, 0.0);
+                if (made != 0) currentSiteProduction.computeIfAbsent(resource, ignored -> new HashMap<>()).put(site.getUUIDString(), made);
+            });
         }
+    }
+
+    private Map<Resource, Double> productionSoFar() {
+        Map<Resource, Double> result = new EnumMap<>(Resource.class);
+        for (FactionAttribute attribute : faction.getAttributes().values()) {
+            if (attribute instanceof FactionResourceAttribute goods) result.merge(goods.getResource(), goods.getBaseValue(), Double::sum);
+        }
+        return result;
     }
 
     /**
@@ -300,7 +345,8 @@ public class FEconomy {
      * </ul>
      * </p>
      */
-    private void calculatePopulationConsumption() {
+    private void calculatePopulationConsumption(CycleGoods goods) {
+        ToIntFunction<Resource> stock = resource -> storage.getResource(resource) + goods.left(resource);
         for (PopulationLevel level : PopulationLevel.values()) {
             int currentPop = faction.getPopulation(level);
             Map<Resource, Double> satisfactionMap = new HashMap<>();
@@ -308,13 +354,13 @@ public class FEconomy {
             for (Resource resource : level.getResources()) {
                 double consumptionPerPop = level.getResourceConsumption(resource).consumptionPerPop();
                 double required = consumptionPerPop * currentPop;
-                double available = PopulationNeeds.available(resource, storage::getResource);
+                double available = PopulationNeeds.available(resource, stock);
                 double satisfaction = (required > 0) ? Math.min(1.0, available / required) : 1.0;
                 satisfactionMap.put(resource, satisfaction);
                 requiredMap.put(resource, required);
                 // Consume resource up to the required amount
-                for (var entry : PopulationNeeds.consumption(resource, (int) required, storage::getResource).entrySet()) {
-                    storage.removeResource(entry.getKey(), entry.getValue());
+                for (var entry : PopulationNeeds.consumption(resource, (int) required, stock).entrySet()) {
+                    storage.removeResource(entry.getKey(), goods.use(entry.getKey(), entry.getValue()));
                     lastConsumption.computeIfAbsent(level, k -> new HashMap<>()).merge(entry.getKey(),
                             entry.getValue().doubleValue(), Double::sum);
                 }
@@ -890,19 +936,19 @@ public class FEconomy {
                 if (effect instanceof ResourceChainEffect chainEffect) {
                     chainEffect.getConsumedResources().forEach((resource, amount) -> inputs.merge(resource, amount, Integer::sum));
                     chainEffect.getProducedResources().forEach((resource, amount) -> outputs.merge(resource, amount, Integer::sum));
+                    if (site.isActive()) {
+                        chainEffect.getUsedResources().forEach((resource, amount) -> buildingConsumption.merge(resource, (double) amount, Double::sum));
+                    }
                 }
             }
             if (!inputs.isEmpty() || !outputs.isEmpty()) {
                 currentReport.productionChains().add(new ProductionChainReport(
                         site.getUUIDString(),
                         site.getBuilding().getId(),
-                        site.hasResourceInputsAvailable(),
+                        site.isActive() && site.hasResourceInputsAvailable(),
                         Map.copyOf(inputs),
                         Map.copyOf(outputs)
                 ));
-                if (site.hasResourceInputsAvailable()) {
-                    inputs.forEach((resource, amount) -> buildingConsumption.merge(resource, (double) amount, Double::sum));
-                }
             }
         }
         for (Resource resource : Resource.values()) {

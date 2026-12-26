@@ -38,6 +38,6 @@ public class BuildingCommand extends FCommand {
             return;
         }
         Player player = fPlayer.getPlayer();
-        FactionEconomyUi.get().buildings().showCatalog(player, faction, 0, null);
+        FactionEconomyUi.get().buildings().showCatalog(player, faction);
     }
 }
