@@ -24,7 +24,8 @@ public class RegionNameCommand extends FCommand {
     public void onExecute(CommandSender sender, String[] args) {
         FPlayer fPlayer = getFPlayer(sender);
         Region region = getRegion(fPlayer);
-        region.setName(getFinalArg(args, 2));
+        // Other commands take the name as one argument. It is shown with spaces.
+        region.setName(getFinalArg(args, 1).replace(" ", "_"));
         sender.sendMessage(FMessage.CMD_REGION_NAME_SUCCESS.message(String.valueOf(region.getId()), region.getName()));
     }
 }
