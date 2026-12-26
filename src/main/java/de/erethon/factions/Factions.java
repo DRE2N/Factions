@@ -1097,16 +1097,17 @@ public final class Factions extends EPlugin {
 
     public synchronized void saveData() {
         FLogger.DEBUG.log("Saving data...");
-        allianceCache.saveAll();
-        factionCache.saveAll();
-        regionManager.saveAll();
-        databaseManager.saveAllRegionStates();
-        regionBorderCalculator.saveCache();
-        fPlayerCache.saveAll();
-        portalManager.saveAll();
-        markerCache.saveAll();
-        warHistory.saveAll();
-        war.save();
+        // Each part on its own here too, as one broken faction must not cost the players and the war their data.
+        shutDown("alliances", allianceCache, AllianceCache::saveAll);
+        shutDown("factions", factionCache, FactionCache::saveAll);
+        shutDown("regions", regionManager, RegionManager::saveAll);
+        shutDown("region states", databaseManager, FDatabaseManager::saveAllRegionStates);
+        shutDown("region borders", regionBorderCalculator, RegionBorderCalculator::saveCache);
+        shutDown("players", fPlayerCache, FPlayerCache::saveAll);
+        shutDown("portals", portalManager, PortalManager::saveAll);
+        shutDown("markers", markerCache, MarkerCache::saveAll);
+        shutDown("war history", warHistory, WarHistory::saveAll);
+        shutDown("war", war, War::save);
         FLogger.save();
     }
 
