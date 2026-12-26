@@ -254,8 +254,13 @@ public class DeadLandsRegion extends PvERegion {
         if (getStrength(gameTime) < 0.5f) {
             return false;
         }
+        return getFogDepth(location) > 0;
+    }
+
+    /** @return how many blocks of fog are above the head of someone standing here, 0 if they are not in it */
+    double getFogDepth(@NotNull Location location) {
         int top = getFogTop(new LazyChunk(location.getBlockX() >> 4, location.getBlockZ() >> 4));
-        return top != NO_TERRAIN && location.getY() + 1 < top;
+        return top == NO_TERRAIN ? 0 : Math.max(0, top - location.getY() - 1);
     }
 
     public boolean isLit(@NotNull Location location, long gameTime) {

@@ -76,7 +76,10 @@ public class DeadLandsService implements Listener {
     private static final int MAX_THREATS = 5;
     private static final long DRAIN_PER_THREAT_MILLIS = 3000;
 
-    /** Warmth fades faster around the source. */
+    /** This many blocks below the surface of the fog, warmth fades twice as fast as at the surface. */
+    private static final double DOUBLE_DRAIN_DEPTH = 16;
+    private static final float MAX_DEPTH_DRAIN = 3;
+    /** Around the source, warmth never fades slower than this. */
     private static final float DEEP_DRAIN = 1.75f;
     /** Until enough braziers burn, the fog around the source kills within seconds. */
     private static final float SEALED_DRAIN = 9;
@@ -363,7 +366,10 @@ public class DeadLandsService implements Listener {
                 player.playSound(location, Sound.ENTITY_WARDEN_NEARBY_CLOSEST, SoundCategory.AMBIENT, 1, 0.6f);
             }
             visitor.inDeadlyFog = deadly;
-            float drain = deadly ? SEALED_DRAIN : deep ? DEEP_DRAIN : 1;
+            float drain = depthDrain(region.getFogDepth(location));
+            if (deep) {
+                drain = Math.max(drain, deadly ? SEALED_DRAIN : DEEP_DRAIN);
+            }
             if (DeadLandsMasteries.isWarded(player)) {
                 drain *= WARDED_DRAIN;
             }
@@ -406,6 +412,10 @@ public class DeadLandsService implements Listener {
         if (visitor.warmth <= 0) {
             collapse(player, visitor);
         }
+    }
+
+    static float depthDrain(double depth) {
+        return (float) Math.clamp(1 + depth / DOUBLE_DRAIN_DEPTH, 1, MAX_DEPTH_DRAIN);
     }
 
     private static final String PACK_LOADED_MARKER = "erethon_skill_vfx_loaded";
