@@ -1,15 +1,18 @@
 package de.erethon.factions.entity;
 
 import de.erethon.bedrock.misc.FileUtil;
+import de.erethon.factions.Factions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Spliterator;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 
 /**
  * @author Fyreum
@@ -52,8 +55,13 @@ public abstract class FEntityCache<E extends FLegalEntity> implements Iterable<E
     }
 
     public void saveAll() {
-        for (E entity : cache.values()) {
-            entity.saveData();
+        for (E entity : List.copyOf(cache.values())) {
+            try {
+                entity.saveData();
+            } catch (RuntimeException e) {
+                // One broken entry must not keep all others from being saved
+                Factions.get().getLogger().log(Level.SEVERE, "Could not save " + entity.getClass().getSimpleName() + " " + entity.getId(), e);
+            }
         }
     }
 

@@ -24,7 +24,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /**
  * @author Fyreum
@@ -96,29 +98,41 @@ public class FactionCache extends FEntityCache<Faction> {
             FLogger.INFO.log("Hecate is not present, skipping inactive player kick");
             return;
         }
-        FLogger.FACTION.log("Kicking inactive faction members...");
         FConfig fConfig = plugin.getFConfig();
-        long kickAdminAfter = fConfig.getInactiveAdminKickDuration();
-        long kickAfter = fConfig.getInactiveKickDuration();
-
-        for (Faction faction : cache.values()) {
-            for (UUID uuid : faction.getMembers()) {
-                long lastSeen = hecate.getDatabaseManager().getLastSeen(uuid);
-                if (lastSeen + (faction.isAdmin(uuid) ? kickAdminAfter : kickAfter) > System.currentTimeMillis()) {
-                    continue;
+        long now = System.currentTimeMillis();
+        for (Faction faction : List.copyOf(cache.values())) {
+            for (UUID uuid : List.copyOf(faction.getMembers().getUniqueIds())) {
+                int days = faction.isAdmin(uuid) ? fConfig.getInactiveAdminKickDays() : fConfig.getInactiveKickDays();
+                try {
+                    if (isInactive(hecate.getDatabaseManager().getLastSeen(uuid), days, now)) {
+                        Bukkit.getScheduler().runTask(plugin, () -> kickInactivePlayer(faction, uuid));
+                    }
+                } catch (RuntimeException e) {
+                    FLogger.ERROR.log("Couldn't check when '" + uuid + "' was last online: " + e.getMessage());
                 }
-                FPlayer fPlayer = plugin.getFPlayerCache().getByUniqueId(uuid);
-                if (fPlayer == null) {
-                    FLogger.ERROR.log("Couldn't kick inactive player '" + uuid + "': FPlayer is null");
-                    continue;
-                }
-                if (fPlayer.isBypass()) {
-                    FLogger.FACTION.log("Ignoring inactive player '" + fPlayer.getLastName() + "': Bypass permission");
-                    continue;
-                }
-                faction.playerLeave(fPlayer, FPlayerFactionLeaveEvent.Reason.INACTIVE);
             }
         }
+    }
+
+    /** Nobody counts as inactive if it is unknown when they were online. */
+    static boolean isInactive(long lastSeen, int days, long now) {
+        return lastSeen > 0 && days > 0 && now - lastSeen >= TimeUnit.DAYS.toMillis(days);
+    }
+
+    private void kickInactivePlayer(@NotNull Faction faction, @NotNull UUID uuid) {
+        if (getById(faction.getId()) != faction || !faction.getMembers().contains(uuid) || Bukkit.getPlayer(uuid) != null) {
+            return; // Something changed since the check
+        }
+        FPlayer fPlayer = plugin.getFPlayerCache().getByUniqueId(uuid);
+        if (fPlayer == null) {
+            FLogger.ERROR.log("Couldn't kick inactive player '" + uuid + "': FPlayer is null");
+            return;
+        }
+        if (fPlayer.isBypass()) {
+            FLogger.FACTION.log("Ignoring inactive player '" + fPlayer.getLastName() + "': Bypass permission");
+            return;
+        }
+        faction.playerLeave(fPlayer, FPlayerFactionLeaveEvent.Reason.INACTIVE);
     }
 
     @Override

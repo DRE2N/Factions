@@ -35,7 +35,13 @@ final class MoodMap {
 
     private final DeadLandsService deadLands;
     private final Map<Key, Mood> moods = new HashMap<>();
-    private final Map<World, Map<Long, Cell>> cells = new HashMap<>();
+    /** The chunks a cell was made from, as bits. A cell at the edge of the loaded terrain changes when they do. */
+    private record Known(int loaded, Cell cell) {
+    }
+
+    private static final int ALL_LOADED = 0b1111;
+
+    private final Map<World, Map<Long, Known>> cells = new HashMap<>();
 
     MoodMap(@NotNull DeadLandsService deadLands) {
         this.deadLands = deadLands;
@@ -62,21 +68,31 @@ final class MoodMap {
 
     /** null while the server does not know the terrain. */
     @Nullable Cell getCell(@NotNull World world, int cellX, int cellZ) {
-        Map<Long, Cell> known = cells.computeIfAbsent(world, w -> new HashMap<>());
+        Map<Long, Known> known = cells.computeIfAbsent(world, w -> new HashMap<>());
         long key = (long) cellX << 32 | cellZ & 0xFFFFFFFFL;
-        Cell cell = known.get(key);
-        if (cell != null) {
-            return cell;
+        Known last = known.get(key);
+        if (last != null && last.loaded == ALL_LOADED) {
+            return last.cell;
+        }
+        int loaded = 0;
+        for (int i = 0; i < 4; i++) {
+            if (world.isChunkLoaded((cellX << 1) + (i & 1), (cellZ << 1) + (i >> 1))) {
+                loaded |= 1 << i;
+            }
+        }
+        if (loaded == 0) {
+            return null;
+        }
+        if (last != null && last.loaded == loaded) {
+            return last.cell;
         }
         List<Integer> heights = new ArrayList<>(16);
         int[] votes = new int[Mood.values().length + 1];
-        int loaded = 0;
         for (int i = 0; i < 4; i++) {
-            int chunkX = (cellX << 1) + (i & 1), chunkZ = (cellZ << 1) + (i >> 1);
-            if (!world.isChunkLoaded(chunkX, chunkZ)) {
+            if ((loaded & 1 << i) == 0) {
                 continue;
             }
-            loaded++;
+            int chunkX = (cellX << 1) + (i & 1), chunkZ = (cellZ << 1) + (i >> 1);
             for (int x : SAMPLES) {
                 for (int z : SAMPLES) {
                     heights.add(world.getHighestBlockYAt((chunkX << 4) + x, (chunkZ << 4) + z, HeightMap.MOTION_BLOCKING_NO_LEAVES));
@@ -86,9 +102,6 @@ final class MoodMap {
             Mood mood = getMood(world, x, world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES), z);
             votes[mood == null ? 0 : mood.getId()]++;
         }
-        if (loaded == 0) {
-            return null;
-        }
         // Mist gathers in the low parts of a cell.
         heights.sort(null);
         int ground = heights.get(heights.size() / 4);
@@ -97,13 +110,11 @@ final class MoodMap {
         while (votes[mood] != most) {
             mood--;
         }
-        cell = new Cell(ground, mood);
-        if (loaded == 4) {
-            if (known.size() >= MAX_CELLS) {
-                known.clear();
-            }
-            known.put(key, cell);
+        Cell cell = new Cell(ground, mood);
+        if (known.size() >= MAX_CELLS) {
+            known.clear();
         }
+        known.put(key, new Known(loaded, cell));
         return cell;
     }
 

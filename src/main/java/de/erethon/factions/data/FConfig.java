@@ -56,8 +56,8 @@ public class FConfig extends EConfig {
     private long factionJoinCooldown = TimeUnit.HOURS.toMillis(1);
     private List<String> forbiddenNames = new ArrayList<>();
     private RecruitmentSettings recruitment = RecruitmentSettings.DEFAULT;
-    private long inactiveAdminKickDuration = TimeUnit.DAYS.toMicros(40);
-    private long inactiveKickDuration = TimeUnit.DAYS.toMicros(30);
+    private int inactiveAdminKickDays = 90;
+    private int inactiveKickDays = 60;
     private long inactiveKickTimer = TickUtil.HOUR;
 
     /* Economy */
@@ -128,8 +128,8 @@ public class FConfig extends EConfig {
         initValue("recruitment.requestDays", recruitment.requestDays());
         initValue("recruitment.declinedHours", recruitment.declinedHours());
         initValue("recruitment.hideInactiveAfterDays", recruitment.hideInactiveAfterDays());
-        initValue("inactiveAdminKickDuration", inactiveAdminKickDuration);
-        initValue("inactiveKickDuration", inactiveKickDuration);
+        initValue("inactiveAdminKickDays", inactiveAdminKickDays);
+        initValue("inactiveKickDays", inactiveKickDays);
         initValue("inactiveKickTimer", inactiveKickTimer);
         initValue("regionPrice.base", regionPriceBase);
         initValue("regionPrice.perChunk", regionPricePerChunk);
@@ -195,8 +195,8 @@ public class FConfig extends EConfig {
         factionJoinCooldown = config.getLong("factionJoinCooldown", factionJoinCooldown);
         forbiddenNames = getStringList("forbiddenNames", forbiddenNames);
         recruitment = RecruitmentSettings.load(config.getConfigurationSection("recruitment"));
-        inactiveAdminKickDuration = config.getLong("inactiveAdminKickDuration", inactiveAdminKickDuration);
-        inactiveKickDuration = config.getLong("inactiveKickDuration", inactiveKickDuration);
+        inactiveAdminKickDays = config.getInt("inactiveAdminKickDays", inactiveAdminKickDays);
+        inactiveKickDays = config.getInt("inactiveKickDays", inactiveKickDays);
         inactiveKickTimer = config.getLong("inactiveKickTimer", inactiveKickTimer);
         regionPriceBase = config.getDouble("regionPrice.base", regionPriceBase);
         regionPricePerChunk = config.getDouble("regionPrice.perChunk", regionPricePerChunk);
@@ -354,12 +354,14 @@ public class FConfig extends EConfig {
         return false;
     }
 
-    public long getInactiveAdminKickDuration() {
-        return inactiveAdminKickDuration;
+    /** After how many days the leader of a faction is kicked. 0 for never. */
+    public int getInactiveAdminKickDays() {
+        return inactiveAdminKickDays;
     }
 
-    public long getInactiveKickDuration() {
-        return inactiveKickDuration;
+    /** After how many days any other member is kicked. 0 for never. */
+    public int getInactiveKickDays() {
+        return inactiveKickDays;
     }
 
     public long getInactiveKickTimer() {

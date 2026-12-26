@@ -112,20 +112,22 @@ public class TaxManager {
         }
         if (fAccount.getBalance(FEconomy.TAX_CURRENCY) > 0 && faction.getCurrentTaxDebt() > 0) {
             if (fAccount.canAfford(faction.getCurrentTaxDebt())) {
-                fAccount.withdraw(faction.getCurrentTaxDebt(), FEconomy.TAX_CURRENCY, "Pay off tax debt for " + alliance.getName(), alliance.getUniqueId());
+                double debt = faction.getCurrentTaxDebt();
+                fAccount.withdraw(debt, FEconomy.TAX_CURRENCY, "Pay off tax debt for " + alliance.getName(), alliance.getUniqueId());
+                payAlliance(alliance, faction, debt, "Tax debt");
                 FLogger.ECONOMY.log("Faction '" + faction.getId() + "' paid off all their debt of " + faction.getCurrentTaxDebt());
                 faction.setCurrentTaxDebt(0);
             } else {
-                faction.removeCurrentTaxDebt(fAccount.getBalance(FEconomy.TAX_CURRENCY));
-                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' partially paid off their debt of " + fAccount.getBalance(FEconomy.TAX_CURRENCY) + ": Missing " + faction.getCurrentTaxDebt());
+                double paid = fAccount.getBalance(FEconomy.TAX_CURRENCY);
                 fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
+                faction.removeCurrentTaxDebt(paid);
+                payAlliance(alliance, faction, paid, "Tax debt");
+                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' partially paid off their debt of " + paid + ": Missing " + faction.getCurrentTaxDebt());
             }
         }
         if (fAccount.canAfford(amount)) {
             fAccount.withdraw(amount, FEconomy.TAX_CURRENCY, "Alliance taxes for " + alliance.getName(), alliance.getUniqueId());
-            double imperial = plugin.getEdictService().getImperialTaxShare(alliance, amount);
-            alliance.getFAccount().deposit((amount - imperial) * plugin.getFConfig().getTaxConversionRate(), FEconomy.TAX_CURRENCY, "Taxes from " + faction.getName(), faction.getUniqueId());
-            plugin.getEdictService().payTreasury(imperial * plugin.getFConfig().getTaxConversionRate(), "Imperial tax from " + faction.getName(), faction.getUniqueId());
+            payAlliance(alliance, faction, amount, "Taxes");
             FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
             faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(fAccount.getFormatted(amount)));
             return;
@@ -140,6 +142,14 @@ public class TaxManager {
         if (faction.getCurrentTaxDebt() > plugin.getFConfig().getMaximumFactionDebts().get(faction.getLevel())) {
             faction.disband(FactionDisbandEvent.Reason.TOO_MUCH_TAX_DEBT);
         }
+    }
+
+    /** Gives taxes that the faction has already paid to the alliance, and its share to the empire. */
+    private void payAlliance(Alliance alliance, Faction faction, double amount, String what) {
+        double rate = plugin.getFConfig().getTaxConversionRate();
+        double imperial = plugin.getEdictService().getImperialTaxShare(alliance, amount);
+        alliance.getFAccount().deposit((amount - imperial) * rate, FEconomy.TAX_CURRENCY, what + " from " + faction.getName(), faction.getUniqueId());
+        plugin.getEdictService().payTreasury(imperial * rate, "Imperial tax from " + faction.getName(), faction.getUniqueId());
     }
 
 }

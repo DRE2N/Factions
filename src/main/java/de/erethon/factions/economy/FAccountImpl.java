@@ -42,6 +42,11 @@ public class FAccountImpl implements FAccount {
         this.accountId = accountId;
     }
 
+    /** What actually moves: accounts only hold whole units, and the economy refuses to move nothing. */
+    static long rounded(double amount) {
+        return amount < 0 ? -Math.round(-amount) : Math.round(amount);
+    }
+
     @Override
     public boolean canAfford(double amount) {
         return canAfford(amount, FEconomy.TAX_CURRENCY);
@@ -49,29 +54,29 @@ public class FAccountImpl implements FAccount {
 
     @Override
     public boolean canAfford(double amount, String currencyId) {
-        return economyService.getBalance(accountId, OwnerType.FACTION, currencyId).join() >= Math.round(amount);
+        return economyService.getBalance(accountId, OwnerType.FACTION, currencyId).join() >= rounded(amount);
     }
 
     @Override
     public @Nullable Transaction deposit(double amount, String currencyId, String logReason, UUID initiator) {
-        if (amount == 0) {
+        if (rounded(amount) == 0) {
             return null;
         }
         if (amount < 0) {
             return withdraw(-amount, currencyId, logReason, initiator);
         }
-        return economyService.deposit(accountId, OwnerType.FACTION, currencyId, Math.round(amount), logReason, null).join();
+        return economyService.deposit(accountId, OwnerType.FACTION, currencyId, rounded(amount), logReason, null).join();
     }
 
     @Override
     public @Nullable Transaction withdraw(double amount, String currencyId, String logReason, UUID initiator) {
-        if (amount == 0) {
+        if (rounded(amount) == 0) {
             return null;
         }
         if (amount < 0) {
             return deposit(-amount, currencyId, logReason, initiator);
         }
-        return economyService.withdraw(accountId, OwnerType.FACTION, currencyId, Math.round(amount), logReason, null).join();
+        return economyService.withdraw(accountId, OwnerType.FACTION, currencyId, rounded(amount), logReason, null).join();
     }
 
     @Override

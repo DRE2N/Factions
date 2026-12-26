@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 
 /**
  * @author Fyreum
@@ -70,24 +71,29 @@ public class WarPhaseManager extends EConfig {
     public void updateCurrentStage() {
         Factions.log("Updating current war phase stage...");
         cancelRunningTask();
+        switchTo(advance(ZonedDateTime.now(midnight.getZone())));
+    }
 
-        ZonedDateTime currentTime = ZonedDateTime.now(midnight.getZone());
-        if (currentTime.isAfter(midnight.plusDays(1))) {
-            // Day has passed; roll over to the next day.
-            rollOverDay();
-            currentStage = getFirstStageOfTheDay();
-        } else {
-            WarPhaseStage nextStage = (currentStage != null) ? currentStage.getNextStage() : null;
-            if (nextStage == null) {
-                // End of the day reached.
-                rollOverDay();
-                nextStage = getFirstStageOfTheDay();
-            }
+    private void switchTo(@NotNull WarPhaseStage nextStage) {
+        try {
             transitionToNewPhase(nextStage);
+        } catch (RuntimeException e) {
+            // The schedule has to go on, or the war stays in one phase until the next restart
+            plugin.getLogger().log(Level.SEVERE, "The switch to war phase " + nextStage.getWarPhase().name() + " failed halfway", e);
+            currentStage = nextStage;
         }
-
         scheduleNextPhaseSwitch();
         saveData(); // Persist state changes
+    }
+
+    /** The stage after the current one. Moves on to the next day if this one is over. */
+    @NotNull WarPhaseStage advance(@NotNull ZonedDateTime now) {
+        WarPhaseStage nextStage = currentStage == null || now.isAfter(midnight.plusDays(1)) ? null : currentStage.getNextStage();
+        if (nextStage == null) {
+            rollOverDay();
+            nextStage = getFirstStageOfTheDay();
+        }
+        return nextStage;
     }
 
 
@@ -108,7 +114,7 @@ public class WarPhaseManager extends EConfig {
 
         try {
             Factions.log("Scheduling phase switch to " + nextStage.getWarPhase().name() + " in " + delay + " ticks.");
-            runningTask = Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, this::updateCurrentStage, delay);
+            runningTask = Bukkit.getScheduler().runTaskLater(plugin, this::updateCurrentStage, delay); // Spawns and removes entities
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to schedule phase switch task: " + e.getMessage());
             Bukkit.getScheduler().runTaskLater(plugin, this::updateCurrentStage, TickUtil.MINUTE);
@@ -128,6 +134,12 @@ public class WarPhaseManager extends EConfig {
     }
 
     private void initializeStage() {
+        findCurrentStage();
+        WarPhase.UNDEFINED.onChangeTo(currentStage.getWarPhase());
+        new WarPhaseChangeEvent(WarPhase.UNDEFINED, currentStage.getWarPhase()).callEvent();
+    }
+
+    private void findCurrentStage() {
         long currentProgress = getCurrentProgress();
         currentStage = getFirstStageOfTheDay();
 
@@ -151,9 +163,6 @@ public class WarPhaseManager extends EConfig {
             FLogger.ERROR.log("Failed to initialize war phase stage. Using PEACE phase.");
             currentStage = new WarPhaseStage(DAY_DURATION, 0, WarPhase.PEACE);
         }
-
-        WarPhase.UNDEFINED.onChangeTo(currentStage.getWarPhase());
-        new WarPhaseChangeEvent(WarPhase.UNDEFINED, currentStage.getWarPhase()).callEvent();
     }
 
     /**
@@ -197,6 +206,15 @@ public class WarPhaseManager extends EConfig {
     public void initialize() {
         initValue("currentWeek", currentWeek);
         save();
+    }
+
+    /** Sets where the schedule stands. For tests. */
+    void setPosition(@NotNull ZonedDateTime midnight, @NotNull Map<Integer, WarPhaseStage> days) {
+        this.midnight = midnight;
+        schedule.clear();
+        schedule.put(1, days);
+        currentWeek = 1;
+        currentStage = getFirstStageOfTheDay();
     }
 
     @Override
@@ -404,7 +422,11 @@ public class WarPhaseManager extends EConfig {
 
     public void disableDebugMode() {
         this.debugMode = false;
-        this.currentStage = null;
-        updateCurrentStage();
+        cancelRunningTask();
+        WarPhaseStage debugged = currentStage;
+        findCurrentStage();
+        WarPhaseStage scheduled = currentStage;
+        this.currentStage = debugged;
+        switchTo(scheduled);
     }
 }
