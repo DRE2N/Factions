@@ -103,18 +103,19 @@ public class BuildersDepotGUI implements InventoryHolder, Listener {
         int first = selected / palettesPerPage * palettesPerPage;
         for (int i = first; i < Math.min(first + palettesPerPage, palettes.size()); i++) {
             BuildPalette palette = palettes.get(i);
-            inventory.setItem(i - first, item(ItemStack.of(palette.icon()), Component.text(palette.displayName()), costLines(palette)));
+            inventory.setItem(i - first, item(ItemStack.of(palette.icon()), Component.text(palette.displayName()), costLines(palette, usualPrice(palette))));
         }
         if (palettes.size() > palettesPerPage) {
             inventory.setItem(COLUMNS - 1, icon("next", text("more"), List.of()));
         }
 
         BuildPalette palette = palettes.get(selected);
-        List<Component> cost = costLines(palette);
+        List<Component> cost = costLines(palette, usualPrice(palette));
         List<Material> blocks = blocks(palette);
         for (int i = 0; i < BLOCKS_PER_PAGE && page * BLOCKS_PER_PAGE + i < blocks.size(); i++) {
             Material block = blocks.get(page * BLOCKS_PER_PAGE + i);
-            inventory.setItem(COLUMNS + i, item(ItemStack.of(block), Component.translatable(block.translationKey()), cost));
+            inventory.setItem(COLUMNS + i, item(ItemStack.of(block), Component.translatable(block.translationKey()),
+                    costLines(palette, palette.price(block))));
         }
         if (page > 0) {
             inventory.setItem(PREVIOUS_SLOT, icon("previous", text("previous"), List.of()));
@@ -129,17 +130,21 @@ public class BuildersDepotGUI implements InventoryHolder, Listener {
         return new ArrayList<>(palette.blocks());
     }
 
-    private List<Component> costLines(BuildPalette palette) {
+    private static BuildPalette.Price usualPrice(BuildPalette palette) {
+        return new BuildPalette.Price(palette.unitsPerStack(), palette.heronesPerStack());
+    }
+
+    private List<Component> costLines(BuildPalette palette, BuildPalette.Price price) {
         List<Component> lines = new ArrayList<>();
         lines.add(text("stock", palette.resource().displayName(), Component.text(faction.getStorage().getResource(palette.resource())),
                 Component.text(faction.getStorage().getResourceLimit(palette.resource()))));
-        lines.add(text("cost", Component.text(palette.unitsPerStack()), palette.resource().displayName(), Component.text(palette.stackSize())));
+        lines.add(text("cost", Component.text(price.units()), palette.resource().displayName(), Component.text(palette.stackSize())));
         lines.add(text("free", Component.text(BuildPaletteManager.get().getFreeStacksLeft(player.getUniqueId(), palette)),
                 Component.text(palette.dailyFreeStacks())).color(GOOD_COLOR));
-        if (palette.heronesPerStack() > 0) {
-            lines.add(text("price", Component.text(palette.heronesPerStack())));
+        if (price.herones() > 0) {
+            lines.add(text("price", Component.text(price.herones())));
         }
-        switch (BuildPaletteService.status(faction, palette)) {
+        switch (BuildPaletteService.status(faction, palette, price)) {
             case MISSING_BUILDING -> lines.add(text("missingBuilding",
                     Component.translatable("factions.building.buildings." + palette.requiredBuilding() + ".name")).color(BAD_COLOR));
             case MISSING_NODE -> lines.add(text("missingNode", BuildPaletteService.nodeNames(palette)).color(BAD_COLOR));

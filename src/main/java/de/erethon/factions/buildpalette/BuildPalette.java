@@ -7,8 +7,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * A family of building blocks that a town hands out from its storage at the builder's depot.
@@ -24,10 +26,20 @@ import java.util.Locale;
  * @param heronesPerStack  herones a member pays into the town treasury per stack after the free stacks
  * @param requiredBuilding building ID the town needs before the palette is open, or null
  * @param blocks           blocks members can choose from
+ * @param prices           prices of blocks that do not cost the same as the rest
  */
 public record BuildPalette(@NotNull String id, @NotNull String displayName, @NotNull Material icon,
                            @NotNull Resource resource, int unitsPerStack, int stackSize, int dailyFreeStacks,
-                           long heronesPerStack, @Nullable String requiredBuilding, @NotNull List<Material> blocks) {
+                           long heronesPerStack, @Nullable String requiredBuilding, @NotNull List<Material> blocks,
+                           @NotNull Map<Material, Price> prices) {
+
+    /** The cost of one stack, in units of the resource and in herones after the free stacks. */
+    public record Price(int units, long herones) {
+    }
+
+    public @NotNull Price price(@NotNull Material block) {
+        return prices.getOrDefault(block, new Price(unitsPerStack, heronesPerStack));
+    }
 
     public static @NotNull BuildPalette load(@NotNull String id, @NotNull ConfigurationSection config) {
         List<String> errors = validate(config);
@@ -39,18 +51,29 @@ public record BuildPalette(@NotNull String id, @NotNull String displayName, @Not
         for (String raw : config.getStringList("blocks")) {
             blocks.add(Material.matchMaterial(raw));
         }
+        int units = config.getInt("unitsPerStack", 1);
+        long herones = config.getLong("heronesPerStack", 0);
+        Map<Material, Price> prices = new HashMap<>();
+        ConfigurationSection priceConfig = config.getConfigurationSection("blockPrices");
+        if (priceConfig != null) {
+            for (String raw : priceConfig.getKeys(false)) {
+                prices.put(Material.matchMaterial(raw), new Price(priceConfig.getInt(raw + ".unitsPerStack", units),
+                        priceConfig.getLong(raw + ".heronesPerStack", herones)));
+            }
+        }
         String required = config.getString("requiredBuilding", "");
         Material icon = config.contains("icon") ? Material.matchMaterial(config.getString("icon", "")) : blocks.getFirst();
         return new BuildPalette(id,
                 config.getString("displayName", id),
                 icon,
                 resource,
-                config.getInt("unitsPerStack", 1),
+                units,
                 config.getInt("stackSize", 64),
                 config.getInt("dailyFreeStacks", 0),
-                config.getLong("heronesPerStack", 0),
+                herones,
                 required == null || required.isBlank() ? null : required,
-                List.copyOf(blocks));
+                List.copyOf(blocks),
+                Map.copyOf(prices));
     }
 
     /**
@@ -88,7 +111,36 @@ public record BuildPalette(@NotNull String id, @NotNull String displayName, @Not
         checkRange(config, "stackSize", 64, 1, 64, errors);
         checkRange(config, "dailyFreeStacks", 0, 0, 10000, errors);
         checkRange(config, "heronesPerStack", 0, 0, 1_000_000, errors);
+        validatePrices(config, blocks, errors);
         return errors;
+    }
+
+    static void validatePrices(ConfigurationSection config, List<String> blocks, List<String> errors) {
+        if (!config.contains("blockPrices")) {
+            return;
+        }
+        ConfigurationSection prices = config.getConfigurationSection("blockPrices");
+        if (prices == null) {
+            errors.add("blockPrices must list blocks with their prices");
+            return;
+        }
+        List<Material> known = blocks.stream().map(Material::matchMaterial).toList();
+        for (String raw : prices.getKeys(false)) {
+            Material material = Material.matchMaterial(raw);
+            if (material == null || !known.contains(material)) {
+                errors.add("blockPrices has '" + raw + "', which is not a block of this palette");
+                continue;
+            }
+            ConfigurationSection price = prices.getConfigurationSection(raw);
+            if (price == null) {
+                errors.add("the price of '" + raw + "' needs unitsPerStack or heronesPerStack");
+                continue;
+            }
+            List<String> priceErrors = new ArrayList<>();
+            checkRange(price, "unitsPerStack", 1, 1, 10000, priceErrors);
+            checkRange(price, "heronesPerStack", 0, 0, 1_000_000, priceErrors);
+            priceErrors.forEach(error -> errors.add(raw + ": " + error));
+        }
     }
 
     private static void checkRange(ConfigurationSection config, String key, long def, long min, long max, List<String> errors) {

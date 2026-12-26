@@ -8,8 +8,11 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,5 +62,29 @@ class BuildPaletteTest {
         List<String> errors = BuildPalette.validate(config);
         assertTrue(errors.contains("resource is required"), errors.toString());
         assertTrue(errors.contains("blocks must list at least one block"), errors.toString());
+    }
+
+    @Test
+    void checksPricesOfSingleBlocks() throws InvalidConfigurationException {
+        YamlConfiguration config = new YamlConfiguration();
+        config.loadFromString("""
+                resource: wood
+                blocks: [OAK_LOG, OAK_PLANKS]
+                blockPrices:
+                  OAK_PLANKS: {unitsPerStack: 0, heronesPerStack: 4}
+                  STONE: {unitsPerStack: 1}
+                """);
+        List<String> errors = new ArrayList<>();
+        BuildPalette.validatePrices(config, config.getStringList("blocks"), errors);
+        assertTrue(errors.contains("OAK_PLANKS: unitsPerStack must be between 1 and 10000"), errors.toString());
+        assertTrue(errors.contains("blockPrices has 'STONE', which is not a block of this palette"), errors.toString());
+    }
+
+    @Test
+    void blocksCanHaveTheirOwnPrice() {
+        BuildPalette palette = new BuildPalette("wood", "Wood", Material.OAK_LOG, Resource.WOOD, 4, 64, 8, 15, null,
+                List.of(Material.OAK_LOG, Material.OAK_PLANKS), Map.of(Material.OAK_PLANKS, new BuildPalette.Price(1, 4)));
+        assertEquals(new BuildPalette.Price(4, 15), palette.price(Material.OAK_LOG));
+        assertEquals(new BuildPalette.Price(1, 4), palette.price(Material.OAK_PLANKS));
     }
 }

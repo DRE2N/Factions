@@ -33,7 +33,7 @@ public final class BuildPaletteService {
         OPEN, MISSING_BUILDING, MISSING_NODE, NO_STOCK
     }
 
-    public static @NotNull Status status(@NotNull Faction faction, @NotNull BuildPalette palette) {
+    public static @NotNull Status status(@NotNull Faction faction, @NotNull BuildPalette palette, @NotNull BuildPalette.Price cost) {
         if (palette.requiredBuilding() != null && !faction.hasBuilding(palette.requiredBuilding())) {
             return Status.MISSING_BUILDING;
         }
@@ -41,7 +41,7 @@ public final class BuildPaletteService {
         if (plugin != null && plugin.getWarCampaign() != null && !plugin.getWarCampaign().isPaletteOpen(faction, palette.id())) {
             return Status.MISSING_NODE;
         }
-        if (!faction.getStorage().canAfford(palette.resource(), palette.unitsPerStack())) {
+        if (!faction.getStorage().canAfford(palette.resource(), cost.units())) {
             return Status.NO_STOCK;
         }
         return Status.OPEN;
@@ -56,7 +56,8 @@ public final class BuildPaletteService {
         if (!palette.blocks().contains(block) || !faction.isMember(uuid) || PENDING.contains(uuid)) {
             return;
         }
-        Status status = status(faction, palette);
+        BuildPalette.Price cost = palette.price(block);
+        Status status = status(faction, palette, cost);
         if (status == Status.MISSING_BUILDING) {
             player.sendMessage(Component.translatable("factions.depot.missingBuilding",
                     Component.translatable("factions.building.buildings." + palette.requiredBuilding() + ".name")));
@@ -72,7 +73,7 @@ public final class BuildPaletteService {
         }
         BuildPaletteManager manager = BuildPaletteManager.get();
         if (manager.getFreeStacksLeft(uuid, palette) > 0) {
-            faction.getStorage().removeResource(palette.resource(), palette.unitsPerStack());
+            faction.getStorage().removeResource(palette.resource(), cost.units());
             manager.recordFreeStack(uuid, palette);
             give(player, block, palette.stackSize());
             de.erethon.factions.Factions.get().getWarCampaign().award(de.erethon.factions.Factions.get().getFPlayerCache().getByPlayer(player), de.erethon.factions.war.campaign.TrackEvent.PALETTE_STACK);
@@ -80,7 +81,7 @@ public final class BuildPaletteService {
             return;
         }
         Factions plugin = Factions.get();
-        long price = palette.heronesPerStack();
+        long price = cost.herones();
         if (price <= 0 || !plugin.hasEconomyProvider()) {
             player.sendMessage(Component.translatable("factions.depot.noFreeStacks"));
             return;
@@ -97,13 +98,13 @@ public final class BuildPaletteService {
                         return;
                     }
                     FStorage storage = faction.getStorage();
-                    if (!storage.canAfford(palette.resource(), palette.unitsPerStack())) {
+                    if (!storage.canAfford(palette.resource(), cost.units())) {
                         refund(economy, faction, uuid, price, reason);
                         player.sendMessage(Component.translatable("factions.depot.noStock", palette.resource().displayName()));
                         done.run();
                         return;
                     }
-                    storage.removeResource(palette.resource(), palette.unitsPerStack());
+                    storage.removeResource(palette.resource(), cost.units());
                     give(player, block, palette.stackSize());
                     de.erethon.factions.Factions.get().getWarCampaign().award(de.erethon.factions.Factions.get().getFPlayerCache().getByPlayer(player), de.erethon.factions.war.campaign.TrackEvent.PALETTE_STACK);
                     player.sendMessage(Component.translatable("factions.depot.paid", Component.text(price)));
