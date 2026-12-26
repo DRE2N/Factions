@@ -37,6 +37,8 @@ final class DeadLandsBiomes {
 
     /** Repainted chunks make the client rebuild its terrain, so they are spread over several passes. */
     private static final int CHUNKS_PER_PASS = 12;
+    /** Clients are disconnected by packets of more than 2 MB, which the chunks in view of a player can exceed together. */
+    static final int MAX_PACKET_BYTES = 1 << 20;
 
     private record Palette(Holder<Biome> dead, Holder<Biome> deep, Holder<Biome> cleansed) {}
 
@@ -204,7 +206,27 @@ final class DeadLandsBiomes {
     }
 
     private static void send(Player player, List<ChunkBiomeData> chunks) {
-        ((CraftPlayer) player).getHandle().connection.send(new ClientboundChunksBiomesPacket(chunks));
+        for (List<ChunkBiomeData> packet : split(chunks)) {
+            ((CraftPlayer) player).getHandle().connection.send(new ClientboundChunksBiomesPacket(packet));
+        }
+    }
+
+    static List<List<ChunkBiomeData>> split(List<ChunkBiomeData> chunks) {
+        List<List<ChunkBiomeData>> packets = new ArrayList<>();
+        int start = 0, size = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            int length = chunks.get(i).buffer().length;
+            if (i > start && size + length > MAX_PACKET_BYTES) {
+                packets.add(List.copyOf(chunks.subList(start, i)));
+                start = i;
+                size = 0;
+            }
+            size += length;
+        }
+        if (start < chunks.size()) {
+            packets.add(List.copyOf(chunks.subList(start, chunks.size())));
+        }
+        return packets;
     }
 
     /** Same layout as {@link org.bukkit.Chunk#getChunkKey()}. */

@@ -73,6 +73,9 @@ public class RegionCache extends FEntityCache<Region> {
 
     public @NotNull Region reloadRegionClass(@NotNull Region region) {
         region.saveData();
+        if (region instanceof DeadLandsRegion && region.getType() == RegionType.DEAD_LANDS) {
+            return region; // The class stays the same, and a new object would restart the fog and repaint all biomes.
+        }
         if (region instanceof ClaimableRegion claimable && claimable.getOwner() != null) {
             claimable.getOwner().removeRegion(region);
         }

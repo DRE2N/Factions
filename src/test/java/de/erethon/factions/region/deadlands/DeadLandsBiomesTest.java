@@ -1,11 +1,17 @@
 package de.erethon.factions.region.deadlands;
 
 import net.minecraft.core.IdMapper;
+import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket.ChunkBiomeData;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.Strategy;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeadLandsBiomesTest {
 
@@ -39,5 +45,19 @@ class DeadLandsBiomesTest {
                 }
             }
         }
+    }
+
+    @Test
+    void manyChunksAreSplitIntoSmallPackets() {
+        List<ChunkBiomeData> chunks = new ArrayList<>();
+        for (int i = 0; i < 700; i++) {
+            chunks.add(new ChunkBiomeData(new ChunkPos(i, 0), new byte[10_000 + i]));
+        }
+        List<List<ChunkBiomeData>> packets = DeadLandsBiomes.split(chunks);
+        for (List<ChunkBiomeData> packet : packets) {
+            assertTrue(packet.stream().mapToInt(chunk -> chunk.buffer().length).sum() <= DeadLandsBiomes.MAX_PACKET_BYTES);
+        }
+        assertEquals(chunks, packets.stream().flatMap(List::stream).toList());
+        assertTrue(DeadLandsBiomes.split(List.of()).isEmpty());
     }
 }
