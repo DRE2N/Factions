@@ -14,20 +14,16 @@ import de.erethon.factions.util.FException;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -36,10 +32,8 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.io.File;
@@ -51,6 +45,13 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+
+import static de.erethon.factions.recruitment.PosterArt.INK;
+import static de.erethon.factions.recruitment.PosterArt.at;
+import static de.erethon.factions.recruitment.PosterArt.clickArea;
+import static de.erethon.factions.recruitment.PosterArt.paper;
+import static de.erethon.factions.recruitment.PosterArt.shape;
+import static de.erethon.factions.recruitment.PosterArt.spawn;
 
 /**
  * Boards in the cities where factions put up posters, and the requests of players who want to join one.
@@ -64,7 +65,6 @@ public final class RecruitmentService implements Listener {
     private static final long REFRESH_MILLIS = TimeUnit.MINUTES.toMillis(10);
     private static final int LOGIN_DELAY_TICKS = 100;
     private static final int SNIPPET_LENGTH = 60;
-    private static final TextColor INK = TextColor.color(0x3B2A1A);
 
     /** What a poster in the world shows. It is drawn again when this changes. */
     private record Look(int faction, @NotNull String name, @NotNull String text, @Nullable ItemStack banner) {
@@ -227,12 +227,9 @@ public final class RecruitmentService implements Listener {
 
     private static List<Entity> draw(Location base, Look look) {
         List<Entity> entities = new ArrayList<>();
-        entities.add(spawn(at(base, 0, 0.005), BlockDisplay.class, paper -> {
-            paper.setBlock(Material.STRIPPED_BIRCH_WOOD.createBlockData());
-            paper.setTransformation(shape(new Vector3f(-0.45f, 0.05f, 0), new Vector3f(0.9f, 1.9f, 0.02f)));
-        }));
+        entities.add(paper(base));
         if (look.banner() == null) {
-            entities.add(text(base, 0.7, 0.4f, Component.translatable("factions.recruitment.board.free", INK)));
+            entities.add(PosterArt.text(base, 0.7, 0.4f, Component.translatable("factions.recruitment.board.free", INK)));
         } else {
             entities.add(spawn(at(base, 1.15, 0.06), ItemDisplay.class, banner -> {
                 banner.setItemStack(look.banner());
@@ -241,42 +238,11 @@ public final class RecruitmentService implements Listener {
             }));
             // Long names get smaller, so that they stay on the paper.
             float size = Math.clamp(5.5f / look.name().length(), 0.15f, 0.5f);
-            entities.add(text(base, 0.7, size, Component.text(look.name(), INK, TextDecoration.BOLD)));
-            entities.add(text(base, 0.15, 0.32f, Component.text(look.text(), INK)));
+            entities.add(PosterArt.text(base, 0.7, size, Component.text(look.name(), INK, TextDecoration.BOLD)));
+            entities.add(PosterArt.text(base, 0.15, 0.32f, Component.text(look.text(), INK)));
         }
-        entities.add(spawn(at(base, 0, -0.35), Interaction.class, click -> {
-            click.setInteractionWidth(0.95f);
-            click.setInteractionHeight(1.95f);
-            click.setResponsive(true);
-        }));
+        entities.add(clickArea(base));
         return entities;
-    }
-
-    private static Entity text(Location base, double height, float size, Component text) {
-        return spawn(at(base, height, 0.04), TextDisplay.class, display -> {
-            display.text(text);
-            display.setLineWidth(Math.round(0.82f / (0.025f * size)));
-            display.setBackgroundColor(Color.fromARGB(0));
-            display.setShadowed(false);
-            display.setTransformation(shape(new Vector3f(), new Vector3f(size)));
-        });
-    }
-
-    private static Transformation shape(Vector3f translation, Vector3f scale) {
-        return new Transformation(translation, new Quaternionf(), scale, new Quaternionf());
-    }
-
-    /** A point this far above the bottom of a poster and this far in front of the wall. */
-    private static Location at(Location base, double height, double distance) {
-        Location location = base.clone();
-        return location.add(location.getDirection().multiply(distance)).add(0, height, 0);
-    }
-
-    private static <T extends Entity> Entity spawn(Location location, Class<T> type, java.util.function.Consumer<T> setup) {
-        return location.getWorld().spawn(location, type, entity -> {
-            entity.setPersistent(false);
-            setup.accept(entity);
-        });
     }
 
     // Requests

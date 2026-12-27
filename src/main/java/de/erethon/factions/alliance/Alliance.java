@@ -107,6 +107,9 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         for (RegionStructure structure : region.getStructures().values()) {
             structure.onTemporaryOccupy(this);
         }
+        if (oldOwner != this && plugin.getLivingRegions() != null) {
+            plugin.getLivingRegions().onRegionLost(region, oldOwner);
+        }
         FBroadcastUtil.broadcastWar(FMessage.WAR_REGION_OCCUPIED, name, region.getName());
     }
 

@@ -1,0 +1,152 @@
+# Regions that nobody can claim: enemies take them over, players of all alliances push them back.
+enabled: true
+
+# How many regions of each alliance are active. One more for this many players online.
+activeRegions:
+  minimum: 4
+  maximum: 6
+  playersPerRegion: 15
+
+# Threat goes from 0 to 100: calm, from 25 uneasy, from 50 threatened, from 75 occupied. It only rises while someone is online.
+threat:
+  risePerHour: 1.0
+  # On top of that for each occupied region next to it, and for a leader.
+  occupiedNeighbour: 0.5
+  leader: 0.5
+  # Less for a finished incident, more for a failed one.
+  completed: 8
+  failed: 4
+  # Less for these as well.
+  contract: 3
+  leaderDefeated: 25
+  caravanArrived: 3
+  # More if the alliance loses a region at the front next to it.
+  lostBattle: 10
+  # Share of its load a caravan loses in each occupied region on its way.
+  caravanLoss: 0.1
+
+# Shares of the alliances in a region, together 100.
+influence:
+  # For each player who takes part in a finished incident.
+  perPlayer: 0.5
+  maximumPerIncident: 2
+  # What the alliance of the region has if nobody does anything, and how fast it goes back there.
+  homeShare: 60
+  driftPerDay: 2
+  # What a share is worth.
+  tolerated: 25
+  present: 35
+  dominant: 50
+  # More experience from contracts in the region, from "present" on.
+  presentBonus: 0.1
+  # Repair supplies a day for an alliance that dominates a region of another one.
+  dominantSupplies: 5
+
+incidents:
+  # How close someone has to come to a place, and how likely something starts there every five seconds.
+  radius: 64
+  chance: 0.1
+  perRegion: 2
+  # Rest for a place, a shorter one for players with a contract for it.
+  cooldownMinutes: 20
+  contractCooldownMinutes: 3
+  # How many places are looked for in each region.
+  sitesPerRegion: 6
+
+contracts:
+  enabled: true
+  # A day, in the own regions and in those of others.
+  home: 3
+  foreign: 2
+  # For one player, and for a group. The rest is for any number.
+  solo: 2
+  group: 1
+  groupBonus: 0.5
+  # Players of these levels get the same contracts.
+  bands:
+    - { from: 1, to: 5, xp: 25, supplies: 1, items: { "minecraft:bread": 4 } }
+    - { from: 6, to: 10, xp: 45, supplies: 2, items: { "minecraft:iron_ingot": 2 } }
+    - { from: 11, to: 15, xp: 75, supplies: 3, items: { "minecraft:iron_ingot": 4 } }
+    - { from: 16, to: 20, xp: 110, supplies: 4, items: { "minecraft:gold_ingot": 3 } }
+
+leaders:
+  maximumPerAlliance: 2
+  # That one shows up in a threatened region each day, and after a failed incident.
+  chance: 0.35
+  # Days until they move on. After this many moves they stay.
+  moveDays: 2
+  finaleAfterMoves: 3
+  # An event of QuestsXL that starts when such a leader occupies a region. Empty for none.
+  finaleEvent: ""
+
+# Mobs that need help.
+friends: [Arvis_Village_Villager]
+
+themes:
+  bandits:
+    name: { en: Bandits, de: Banditen }
+    minLevel: 1
+    maxLevel: 6
+    enemies: [Bandit_Axe, Bandit_Sword, Bandit_Cutthroat]
+    archers: [Bandit_Bow, Bandit_Crossbow]
+    leaders: [Bandit_Leader]
+    names: [Rudger, Ilka, Bertram, Hanno, Swidger, Marga, Odo, Tilda, Wenzel, Runa]
+    epithets:
+      - { en: Redhand, de: Rothand }
+      - { en: Longfinger, de: Langfinger }
+      - { en: Soft-Step, de: Leisetritt }
+      - { en: Two-Knives, de: Zweimesser }
+      - { en: from the Ditch, de: aus dem Graben }
+  deserters:
+    name: { en: Deserters, de: Deserteure }
+    minLevel: 5
+    maxLevel: 11
+    enemies: [Deserter_Axe, Deserter_Sword, Deserter_Guard, Deserter_Blade_Skirmisher]
+    archers: [Bandit_Longshot_Kiter]
+    leaders: [Deserter_Leader]
+    names: [Albrecht, Gero, Jolanda, Konrad, Lothar, Mechthild, Reinmar, Ursel, Volker, Wiltrud]
+    epithets:
+      - { en: Oathbreaker, de: Wortbruch }
+      - { en: Ironface, de: Eisengesicht }
+      - { en: Broken-Shield, de: Bruchschild }
+      - { en: Without Banner, de: ohne Banner }
+      - { en: Three-Scars, de: Dreinarbe }
+  crypt:
+    name: { en: Undead, de: Untote }
+    minLevel: 6
+    maxLevel: 12
+    enemies: [Crypt_Zombie, Crypt_Skeleton, Crypt_Husk]
+    archers: []
+    leaders: [Crypt_Shadow_Revenant]
+    names: [Osric, Ethelind, Morwen, Severin, Aldous, Hedwig, Corvin, Ysolde]
+    epithets:
+      - { en: the Unburied, de: ohne Grab }
+      - { en: Coldhand, de: Kalthand }
+      - { en: the Sleepless, de: ohne Schlaf }
+      - { en: of the Deep Vault, de: aus der tiefen Gruft }
+  orcs:
+    name: { en: Orcs, de: Orks }
+    minLevel: 11
+    maxLevel: 16
+    enemies: [Orc_Sword, Orc_Spear, Orc_Hammer]
+    archers: [Orc_Crossbow]
+    leaders: [Orc_Leader, Orc_Bruiser]
+    names: [Gorak, Ushna, Mazgur, Drakka, Borzug, Narga, Thokk, Yazgra]
+    epithets:
+      - { en: Skullsplitter, de: Schädelspalter }
+      - { en: Stonejaw, de: Steinkiefer }
+      - { en: the Hungry, de: Nimmersatt }
+      - { en: Ashfist, de: Aschenfaust }
+  cursed:
+    name: { en: Forsworn, de: Eidbrecher }
+    minLevel: 15
+    maxLevel: 25
+    enemies: [CursedKnight, WitheredElf, Grimdelver]
+    archers: [ForswornMage]
+    leaders: [ForswornLeader]
+    names: [Valerian, Sidonie, Thaddeus, Isolde, Leontes, Mirabel, Cassian, Ottilie]
+    epithets:
+      - { en: the Oathless, de: ohne Eid }
+      - { en: Blackcrown, de: Schwarzkrone }
+      - { en: of the Withered Court, de: vom welken Hof }
+      - { en: Ashenheart, de: Aschenherz }

@@ -243,7 +243,8 @@ public final class Mercenaries {
         }
     }
 
-    private static int level(Player player) {
+    /** The level of the character someone plays, or the highest one without Hecate. */
+    public static int level(@NotNull Player player) {
         if (!Bukkit.getPluginManager().isPluginEnabled("Hecate")) {
             return Integer.MAX_VALUE;
         }

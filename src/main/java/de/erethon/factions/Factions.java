@@ -68,6 +68,8 @@ import de.erethon.factions.region.AutomatedChunkManager;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionBorderCalculator;
 import de.erethon.factions.region.RegionManager;
+import de.erethon.factions.region.living.LivingConfig;
+import de.erethon.factions.region.living.LivingRegions;
 import de.erethon.factions.region.TerrainSimulationPublisher;
 import de.erethon.factions.region.protection.BlockProtectionListener;
 import de.erethon.factions.region.protection.EntityProtectionListener;
@@ -266,6 +268,8 @@ public final class Factions extends EPlugin {
         shutDown("dead lands", deadLandsService, DeadLandsService::shutdown);
         shutDown("homes", homeService, HomeService::shutdown);
         shutDown("recruitment", recruitmentService, RecruitmentService::shutdown);
+        shutDown("living regions", livingRegions, LivingRegions::shutdown);
+        livingRegions = null;
         shutDown("landsturm", landsturm, de.erethon.factions.war.landsturm.Landsturm::shutdown);
         shutDown("terrain simulation", terrainSimulationPublisher, TerrainSimulationPublisher::close);
         terrainSimulationPublisher = null;
@@ -297,6 +301,8 @@ public final class Factions extends EPlugin {
     private DeadLandsService deadLandsService;
     private HomeService homeService;
     private RecruitmentService recruitmentService;
+    /** Null without QuestsXL. */
+    private @Nullable LivingRegions livingRegions;
     private AtmosphereService atmosphereService;
 
     public DeadLandsService getDeadLandsService() {
@@ -369,6 +375,11 @@ public final class Factions extends EPlugin {
         landsturm = new de.erethon.factions.war.landsturm.Landsturm(this, new File(WAR, "landsturm-data.yml"));
         mercenaries = new de.erethon.factions.war.landsturm.Mercenaries(this, new File(WAR, "mercenaries-data.yml"));
         loadLandsturm();
+        if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL")) {
+            livingRegions = new LivingRegions(this, readLivingConfig());
+            register(livingRegions);
+            livingRegions.start();
+        }
         de.erethon.factions.war.WarMountBlocker.register(this);
         BoltIntegration.setup(this);
     }
@@ -671,6 +682,27 @@ public final class Factions extends EPlugin {
 
     public @NotNull de.erethon.factions.economy.EconomyRules getEconomyRules() {
         return economyRules;
+    }
+
+    /** Loads living/living.yml: the regions nobody can claim, and what happens in them. */
+    public void loadLiving() {
+        LivingConfig config = readLivingConfig();
+        if (livingRegions != null) livingRegions.apply(config);
+    }
+
+    private @NotNull LivingConfig readLivingConfig() {
+        File folder = new File(getDataFolder(), "living");
+        folder.mkdirs();
+        File file = FileUtil.initFile(this, new File(folder, "living.yml"), "defaults/living.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : LivingConfig.validate(config)) {
+            FLogger.WAR.log("living/living.yml: " + problem);
+        }
+        return LivingConfig.load(config);
+    }
+
+    public @Nullable LivingRegions getLivingRegions() {
+        return livingRegions;
     }
 
     /** Loads war/landsturm.yml: militia for outnumbered defenders and mercenary contracts. */
@@ -1006,6 +1038,8 @@ public final class Factions extends EPlugin {
         qxl.registerComponent(QRegistries.CONDITIONS, "faction_population", PopulationCondition::new);
         qxl.registerComponent(QRegistries.CONDITIONS, "faction_unrest", UnrestCondition::new);
         qxl.registerComponent(QRegistries.CONDITIONS, "war_phase", WarPhaseCondition::new);
+        qxl.registerComponent(QRegistries.CONDITIONS, "region_threat", de.erethon.factions.integration.qxl.condition.RegionThreatCondition::new);
+        qxl.registerComponent(QRegistries.CONDITIONS, "region_standing", de.erethon.factions.integration.qxl.condition.RegionStandingCondition::new);
         // Objectives
         qxl.registerComponent(QRegistries.OBJECTIVES, "change_alliance", ChangeAllianceObjective::new);
         qxl.registerComponent(QRegistries.OBJECTIVES, "faction_create", FactionCreateObjective::new);

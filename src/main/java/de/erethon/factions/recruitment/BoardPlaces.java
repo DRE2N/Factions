@@ -17,7 +17,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Where the faction boards hang. Saved in {@code recruitment/boards.yml}. */
+/** Where boards hang: those of the factions and those with contracts, each in a file of their own. */
 public final class BoardPlaces {
 
     /**
@@ -60,7 +60,7 @@ public final class BoardPlaces {
                 boards.put(id, new Board(id, section.getString("world", ""), section.getInt("x"), section.getInt("y"), section.getInt("z"),
                         BlockFace.valueOf(section.getString("face", "")), Math.max(1, section.getInt("columns")), Math.max(1, section.getInt("rows"))));
             } catch (IllegalArgumentException e) {
-                FLogger.ERROR.log("recruitment/boards.yml: " + id + " has no valid face");
+                FLogger.ERROR.log(file + ": " + id + " has no valid face");
             }
         }
     }
@@ -97,7 +97,7 @@ public final class BoardPlaces {
         try {
             config.save(file);
         } catch (IOException e) {
-            FLogger.ERROR.log("Could not save recruitment/boards.yml: " + e.getMessage());
+            FLogger.ERROR.log("Could not save " + file + ": " + e.getMessage());
         }
     }
 }

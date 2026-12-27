@@ -129,8 +129,13 @@ public class CaravanRouting implements Listener {
         RegionalWarTracker tracker = warRegion.getRegionalWarTracker();
         Faction sender = plugin.getFactionCache().getById(route.senderFactionId());
         Faction contributor = sender != null ? sender : tracker.getOperatingFaction();
+        double lostOnTheWay = plugin.getLivingRegions() == null ? 0 : plugin.getLivingRegions().onCaravanArrived(route.route());
+        if (lostOnTheWay > 0) {
+            FBroadcastUtil.broadcastWar(net.kyori.adventure.text.Component.translatable("factions.living.caravan.robbed",
+                    net.kyori.adventure.text.Component.text(Math.round(lostOnTheWay * 100)), net.kyori.adventure.text.Component.text(warRegion.getName())));
+        }
         if (route.supplies() > 0) {
-            int supplies = route.supplies();
+            int supplies = (int) Math.round(route.supplies() * (1 - lostOnTheWay));
             if (tracker.isLowestRankedAlliance(warRegion.getAlliance())) {
                 supplies = (int) Math.ceil(supplies * 1.15);
             }
@@ -143,11 +148,12 @@ public class CaravanRouting implements Listener {
             int lost = 0;
             int total = 0;
             for (Map.Entry<Resource, Integer> entry : route.cargo().entrySet()) {
-                int accepted = tracker.addToDepot(entry.getKey(), entry.getValue());
+                int brought = (int) Math.round(entry.getValue() * (1 - lostOnTheWay));
+                int accepted = tracker.addToDepot(entry.getKey(), brought);
                 if (accepted > 0) {
                     stored.put(entry.getKey(), accepted);
                 }
-                lost += entry.getValue() - accepted;
+                lost += brought - accepted;
                 total += accepted;
             }
             tracker.addContribution(contributor, "materiel_delivered", total);
