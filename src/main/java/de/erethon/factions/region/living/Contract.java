@@ -32,10 +32,6 @@ public record Contract(@NotNull String id, int band, @NotNull Task task, int reg
         return new Contract(id, band, task, region, recipe, site, board, foreign, players, solo, minutes, name, reason);
     }
 
-    public @NotNull Component groupName() {
-        return Component.translatable("factions.living.group." + (players > 1 ? "group" : solo ? "solo" : "any"), Component.text(players));
-    }
-
     static @NotNull Contract load(@NotNull String id, @NotNull ConfigurationSection config) {
         return new Contract(id, config.getInt("band"), Task.valueOf(config.getString("task", "HUNT")), config.getInt("region"), config.getString("recipe", ""),
                 config.getInt("site"), config.getString("board", ""), config.getBoolean("foreign"), config.getInt("players", 1), config.getBoolean("solo"), config.getInt("minutes", 10),

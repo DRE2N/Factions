@@ -55,6 +55,8 @@ public final class FactionEconomyUi {
     /** Tabs of the window share one step on the way back, as do the war pages. The others are steps of their own. */
     private static final List<String> PAGES = List.of("overview", "population", "resources", "good", "buildings-town", "buildings-ready",
             "buildings-all", "site", "settings");
+    private static final List<String> LIVING_PAGES = List.of("living-contracts", "living-contracts-closed", "living-contracts-empty", "living-wanted", "living-wanted-empty",
+            "living-regions", "living-regions-empty");
     private static final List<String> WAR_PAGES = List.of("war-map", "war-map-officer", "war-region", "war-region-officer",
             "war-score", "war-score-officer", "war-alliance", "war-alliance-officer", "war-edicts", "war-edicts-officer", "war-front", "war-supply", "war-chest");
 
@@ -69,7 +71,7 @@ public final class FactionEconomyUi {
     private FactionEconomyUi() {
         Factions plugin = Factions.get();
         rhea = new Rhea(plugin);
-        for (List<String> pages : List.of(PAGES, WAR_PAGES)) for (String id : pages) {
+        for (List<String> pages : List.of(PAGES, WAR_PAGES, LIVING_PAGES)) for (String id : pages) {
             templates.put(id, RheaTemplate.read(plugin, "rhea/templates/" + id + ".json"));
         }
         war = new FactionWarUi(this);
@@ -188,6 +190,13 @@ public final class FactionEconomyUi {
     /** The war pages are a window of their own with their own tabs. */
     Rhea.DialogBuilder warPage(Player player, String id, Component subtitle, Consumer<Player> refresh) {
         return shell(player, subtitle, id, "war_header").route("war", refresh).live();
+    }
+
+    /** A page of the window with contracts, wanted leaders and regions, which are all one step on the way back. */
+    public Rhea.DialogBuilder livingPage(Player player, String id, Component subtitle, Consumer<Player> refresh) {
+        Rhea.DialogBuilder page = shell(player, subtitle, id, "living_header").route("living", refresh).live();
+        for (String tab : List.of("contracts", "wanted", "regions")) put(page, "nav_" + tab, tr(player, "living_" + tab));
+        return page;
     }
 
     /** @return the areas on the map of the war window, as "war:" with the ID of the region */

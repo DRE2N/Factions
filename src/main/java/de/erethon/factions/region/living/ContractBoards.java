@@ -155,7 +155,7 @@ public final class ContractBoards implements Listener {
             if (!poster.entities().contains(clicked)) continue;
             if (open) {
                 regions.contracts().arrive(player, poster.board());
-                LivingDialogs.showContracts(player, poster.board());
+                LivingUi.showContracts(player, poster.board());
             }
             return true;
         }

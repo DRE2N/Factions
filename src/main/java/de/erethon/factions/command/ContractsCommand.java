@@ -1,7 +1,7 @@
 package de.erethon.factions.command;
 
 import de.erethon.factions.command.logic.FCommand;
-import de.erethon.factions.region.living.LivingDialogs;
+import de.erethon.factions.region.living.LivingUi;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -20,6 +20,6 @@ public class ContractsCommand extends FCommand {
 
     @Override
     public void onExecute(CommandSender sender, String[] args) {
-        LivingDialogs.showContracts((Player) sender, null);
+        LivingUi.showContracts((Player) sender, null);
     }
 }

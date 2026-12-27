@@ -60,6 +60,36 @@ def crown():
     return image
 
 
+def flame():
+    image, pen = canvas()
+    outer = [(18, 1), (22, 9), (28, 14), (31, 22), (29, 29), (24, 34), (18, 35.5), (12, 34), (7, 29), (5, 22), (8, 14), (11, 17), (14, 10)]
+    poly(pen, outer)
+    poly(pen, [(18, 18), (22, 24), (23, 29), (18, 32.5), (13, 29), (14, 24)], 0)
+    return image
+
+
+def skull():
+    image, pen = canvas()
+    pen.ellipse((4 * FINE, 2 * FINE, 32 * FINE, 27 * FINE), 255)
+    poly(pen, [(10, 22), (26, 22), (26, 34), (10, 34)])
+    for x in (12, 24):
+        pen.ellipse(((x - 4) * FINE, 12 * FINE, (x + 4) * FINE, 20.5 * FINE), 0)
+    poly(pen, [(18, 20), (20.4, 25), (15.6, 25)], 0)
+    for x in (14.6, 21.4):
+        poly(pen, [(x - .9, 28), (x + .9, 28), (x + .9, 35), (x - .9, 35)], 0)
+    return image
+
+
+def scroll():
+    image, pen = canvas()
+    poly(pen, [(8, 3), (28, 3), (28, 33), (8, 33)])
+    for y in (2, 28):
+        pen.rounded_rectangle((3 * FINE, y * FINE, 33 * FINE, (y + 6) * FINE), 3 * FINE, 255)
+    for y, right in ((12.5, 24), (17.5, 24), (22.5, 20)):
+        poly(pen, [(12, y), (right, y), (right, y + 2.4), (12, y + 2.4)], 0)
+    return image
+
+
 def shade(mask):
     """White that gets a little darker towards the bottom, so that the text colour tints it."""
     light = Image.new("L", (1, SIZE))
@@ -69,8 +99,9 @@ def shade(mask):
     return Image.merge("RGBA", (light, light, light, mask.resize((SIZE, SIZE), Image.LANCZOS)))
 
 
-icons = Image.new("RGBA", (SIZE * 3, SIZE))
-for i, icon in enumerate((shield(), swords(), crown())):
+ICONS = (shield(), swords(), crown(), flame(), skull(), scroll())
+icons = Image.new("RGBA", (SIZE * len(ICONS), SIZE))
+for i, icon in enumerate(ICONS):
     cell = shade(icon)
     if cell.crop((SIZE - 1, 0, SIZE, SIZE)).getbbox() is None:
         # Keeps all icons equally wide.

@@ -5,7 +5,6 @@ import de.erethon.aergia.scoreboard.ScoreboardLines;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.dialog.FDialogFactory;
-import de.erethon.factions.event.FPlayerCrossRegionEvent;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.CapitalRegion;
 import de.erethon.factions.region.PvERegion;
@@ -746,14 +745,6 @@ public final class LivingRegions implements Listener {
         long occupied = passed.stream().filter(region -> threat(region) == Threat.OCCUPIED).count();
         passed.forEach(region -> changeThreat(region, -config.threat().caravanArrived()));
         return 1 - Math.pow(1 - config.threat().caravanLoss(), occupied);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onCross(FPlayerCrossRegionEvent event) {
-        Region region = event.getNewRegion();
-        Player player = event.getFPlayer().getPlayer();
-        if (player == null || !isActive(region) || threat(region) == Threat.CALM) return;
-        player.sendActionBar(FDialogFactory.localize(player, text("threat.entered", Component.text(region.getName(true)), threat(region).displayName())));
     }
 
     // Finding sites

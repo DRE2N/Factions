@@ -13,6 +13,12 @@ import de.erethon.factions.war.War;
 import de.erethon.factions.war.WarPhase;
 import de.erethon.factions.war.WarScore;
 import de.erethon.rhea.RheaText;
+import de.erethon.factions.dialog.FDialogFactory;
+import de.erethon.factions.region.living.Leader;
+import de.erethon.factions.region.living.LivingRegions;
+import de.erethon.factions.region.living.LivingUi;
+import de.erethon.factions.region.living.Theme;
+import de.erethon.factions.region.living.Threat;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -47,6 +53,10 @@ public final class PlayerListDisplay {
     private static final String SHIELD = "\uE630";
     private static final String SWORDS = "\uE631";
     private static final String CROWN = "\uE632";
+    private static final String FLAME = "\uE633";
+    private static final String SKULL = "\uE634";
+    private static final String SCROLL = "\uE635";
+    private static final int METER_WIDTH = 140;
     /** Two halves, moved together by the pixel that follows every glyph. */
     private static final String RULE = "\uE640\uE610\uE641";
     private static final char BAR_START = '\uE650';
@@ -104,9 +114,69 @@ public final class PlayerListDisplay {
             }
         }
         Component title = Component.text("Erethon", GOLD);
-        if (!painted) return stack(List.of(title, place, Component.empty()));
-        return stack(List.of(Component.empty(), title.font(TITLE_FONT), Component.text(RULE, NamedTextColor.WHITE).font(TEXT_FONT),
-                place.font(BOLD_FONT), Component.empty())).shadowColor(ShadowColor.none());
+        List<Component> lines = new ArrayList<>();
+        if (!painted) {
+            lines.addAll(List.of(title, place));
+        } else {
+            lines.addAll(List.of(Component.empty(), title.font(TITLE_FONT), Component.text(RULE, NamedTextColor.WHITE).font(TEXT_FONT), place.font(BOLD_FONT)));
+        }
+        LivingRegions living = plugin.getLivingRegions();
+        if (living != null && living.isActive(region)) lines.addAll(danger(danger(player, living, region), painted));
+        lines.add(Component.empty());
+        return painted ? stack(lines).shadowColor(ShadowColor.none()) : stack(lines);
+    }
+
+    // -- Enemies in the region
+
+    /** What is going on in a region enemies fight for. */
+    record Danger(@NotNull Component name, @NotNull TextColor color, double value, @Nullable String enemies, @Nullable String leader, long contracts) {
+    }
+
+    private static Danger danger(Player player, LivingRegions living, Region region) {
+        Threat threat = living.threat(region);
+        Theme theme = living.theme(region);
+        Leader leader = living.leaderIn(region.getId());
+        return new Danger(FDialogFactory.localize(player, threat.displayName()), threat.color(), living.threatValue(region), theme == null ? null : theme.name().in(player.locale()),
+                leader == null ? null : leader.fullName(player.locale()), LivingUi.openContracts(player, living, region));
+    }
+
+    static @NotNull List<Component> danger(@NotNull Danger danger, boolean painted) {
+        TextColor color = painted ? soften(danger.color()) : danger.color();
+        Component state = Component.empty().append(danger.name().color(color)).append(Component.text(" " + Math.round(danger.value()) + " %", color));
+        Component enemies = danger.enemies() == null ? null : Component.text(danger.enemies(), CREAM);
+        Component leader = danger.leader() == null ? null : icon(SKULL, BLADES, danger.leader(), painted);
+        Component contracts = danger.contracts() == 0 ? null : icon(SCROLL, CROWN_GOLD, Component.translatable("factions.playerList.contracts." + (danger.contracts() == 1 ? "one" : "many"), Component.text(danger.contracts())), painted);
+        Component gap = Component.text(painted ? space(12) : "  ").font(painted ? TEXT_FONT : null);
+        List<Component> lines = new ArrayList<>();
+        if (!painted) {
+            lines.add(join(gap, state, enemies));
+        } else {
+            lines.add(Component.empty().append(icon(FLAME, color, state, true)).append(enemies == null ? Component.empty() : gap.append(enemies.font(BOLD_FONT))));
+            lines.add(meter(danger.value() / Threat.MAXIMUM, color));
+        }
+        if (leader != null || contracts != null) lines.add(join(gap, leader, contracts));
+        return lines;
+    }
+
+    private static Component join(Component gap, @Nullable Component first, @Nullable Component second) {
+        if (first == null || second == null) return first == null ? second : first;
+        return Component.empty().append(first).append(gap).append(second);
+    }
+
+    private static Component icon(String icon, TextColor iconColor, String text, boolean painted) {
+        return icon(icon, iconColor, Component.text(text), painted);
+    }
+
+    /** Without the fonts there is only the text. */
+    private static Component icon(String icon, TextColor iconColor, Component text, boolean painted) {
+        if (!painted) return text.colorIfAbsent(iconColor);
+        return Component.empty().append(Component.text(icon + space(ICON_GAP), iconColor).font(TEXT_FONT)).append(text.colorIfAbsent(CREAM).font(BOLD_FONT));
+    }
+
+    private static Component meter(double fraction, TextColor color) {
+        int inside = METER_WIDTH - 2 * BAR_CAP, filled = Math.clamp(Math.round(inside * fraction), 0, inside);
+        return Component.empty().font(TEXT_FONT).append(Component.text(BAR_START + "\uE610" + pieces(filled), filled > 0 ? color : NOBODY))
+                .append(Component.text(pieces(inside - filled) + BAR_END + "\uE610", filled < inside ? NOBODY : color));
     }
 
     private static boolean isUnclaimed(Region region) {

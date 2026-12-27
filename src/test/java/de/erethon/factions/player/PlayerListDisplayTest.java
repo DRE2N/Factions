@@ -44,6 +44,19 @@ class PlayerListDisplayTest {
         assertTrue(text.chars().noneMatch(letter -> letter >= 0xE600 && letter < 0xE700));
     }
 
+    @Test
+    void enemiesInTheRegionAreShown() {
+        PlayerListDisplay.Danger danger = new PlayerListDisplay.Danger(Component.text("besetzt"), NamedTextColor.RED, 82, "Orks", "Thokk Schädelspalter", 0);
+        String plain = text(PlayerListDisplay.danger(danger, false)), painted = text(PlayerListDisplay.danger(danger, true));
+        assertEquals("besetzt 82 %  Orks\nThokk Schädelspalter", plain);
+        assertTrue(painted.contains("\uE633") && painted.contains("\uE634"));
+        assertFalse(painted.contains("\uE635"));
+    }
+
+    private static String text(List<Component> lines) {
+        return String.join("\n", lines.stream().map(PlainTextComponentSerializer.plainText()::serialize).toList());
+    }
+
     private static String war(int red, int green, boolean painted) {
         List<PlayerListDisplay.Side> sides = List.of(new PlayerListDisplay.Side("Bund", NamedTextColor.RED, red, 35),
                 new PlayerListDisplay.Side("Konföderation", NamedTextColor.GREEN, green, 20));

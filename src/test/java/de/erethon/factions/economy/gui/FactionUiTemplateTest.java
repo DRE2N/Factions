@@ -162,6 +162,12 @@ class FactionUiTemplateTest {
         labels.put("war-supply", Map.of("switch_town", List.of("war_town"), "switch_chest", List.of("war_chest"), "change", List.of("war_choose_target", "war_change_target"),
                 "load_name", List.of("war_route_searching", "war_route_none", "war_not_planned", "war_too_little", "war_due"), "send", List.of("war_send"), "to_name", List.of("war_no_target")));
         labels.put("war-chest", Map.of("send", List.of("war_send_caravan"), "donate_0", List.of("war_all"), "from_name", List.of("war_chest")));
+        labels.put("living-contracts", Map.of("header", List.of("living_header"), "nav_contracts", List.of("living_contracts"), "nav_wanted", List.of("living_wanted"),
+                "nav_regions", List.of("living_regions"), "way_label", List.of("living_way_label"), "group_label", List.of("living_players"), "time_label", List.of("living_time"),
+                "group_value", List.of("living_any"), "reward_label_0", List.of("living_xp", "living_supplies"), "do", List.of("living_take", "living_way")));
+        labels.put("living-contracts-closed", Map.of("state", List.of("living_done", "living_fetch", "living_elsewhere")));
+        labels.put("living-wanted", Map.of("trait_name_0_0", List.of("living_trait_armored", "living_trait_brutal", "living_trait_swift", "living_trait_calls_archers", "living_trait_flees_once")));
+        labels.put("living-contracts-empty", Map.of("empty_text", List.of("living_no_alliance", "living_no_contracts", "living_no_leaders", "living_no_regions")));
         List<String> tooLong = new ArrayList<>();
         for (String language : List.of("english", "german")) {
             YamlConfiguration file = YamlConfiguration.loadConfiguration(new File("src/main/resources/languages/" + language + ".yml"));

@@ -1,0 +1,82 @@
+/* The window with contracts, wanted leaders and the state of the regions. It shares the paint of the economy window. */
+aside .nav { flex: 1; width: auto; }
+.nav [data-rhea-slot] { width: 170px; }
+.view > *, .view > [data-rhea-group] > * { position: absolute; }
+.view > [data-rhea-group]:not([class]) { position: static; }
+.btn, .poster, .region { cursor: pointer; background: center / 100% 100% no-repeat; }
+.btn { height: 28px; }
+.btn.main { background-image: url('assets/paint-button.png'); font-weight: 700; }
+.btn span { position: absolute; left: 4px; right: 7px; top: 0; height: 26px; text-align: center; align-content: center; }
+.pager { width: 36px; height: 26px; background: none; font-size: 20px; line-height: 24px; font-weight: 700; }
+.pager span { position: absolute; inset: 0; text-align: center; align-content: center; }
+.pager-prev { left: 548px; top: 243px; } .pager-next { left: 640px; top: 243px; }
+.page-count { left: 588px; top: 243px; width: 48px; height: 24px; text-align: center; align-content: center; }
+.nothing { left: 0; top: 0; width: 678px; height: 236px; background: url('assets/paint-panel-wide.png') center / 100% 100% no-repeat; }
+.nothing-icon { left: 311px; top: 58px; width: 56px; height: 56px; }
+.nothing-text { left: 139px; top: 128px; width: 400px; height: 44px; font-size: 17px; line-height: 21px; text-align: center; }
+
+.listing { left: 0; top: 0; width: 300px; height: 238px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.row { left: 6px; width: 288px; height: 36px; cursor: pointer; }
+.row-0 { top: 4px; } .row-1 { top: 43px; } .row-2 { top: 82px; } .row-3 { top: 121px; } .row-4 { top: 160px; } .row-5 { top: 199px; }
+.row > * { position: absolute; }
+.row .row-icon { left: 8px; top: 7px; width: 22px; height: 22px; }
+.row-name { left: 40px; top: 1px; width: 214px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 700; }
+.row-region { left: 40px; top: 19px; width: 146px; height: 15px; font-size: 13px; line-height: 15px; color: #b9c2c2; }
+.row-far { left: 190px; top: 19px; width: 64px; height: 15px; font-size: 13px; line-height: 15px; color: #b9c2c2; text-align: right; }
+.row .row-state { left: 262px; top: 9px; width: 18px; height: 18px; }
+.row-mark { left: 0; top: 34px; width: 288px; height: 2px; background: none; }
+[data-rhea-selected~="contract-list"] .pager-prev { left: 190px; } [data-rhea-selected~="contract-list"] .page-count { left: 226px; width: 36px; } [data-rhea-selected~="contract-list"] .pager-next { left: 262px; }
+.done-text { left: 4px; top: 245px; width: 100px; height: 18px; font-weight: 700; }
+.done-bar { left: 106px; top: 251px; width: 78px; }
+.detail { left: 308px; top: 0; width: 370px; height: 238px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
+.task-icon { left: 322px; top: 10px; width: 38px; height: 38px; }
+.contract-name { left: 372px; top: 6px; width: 294px; height: 25px; font-size: 20px; line-height: 24px; font-weight: 700; }
+.contract-task { left: 372px; top: 31px; width: 294px; height: 18px; font-size: 14px; line-height: 17px; color: #c3c9c8; }
+.reason { left: 322px; top: 56px; width: 344px; height: 34px; color: #c3c9c8; }
+.tile { top: 95px; width: 83px; height: 64px; background: #1c2529; }
+.tile-0 { left: 322px; } .tile-1 { left: 409px; } .tile-2 { left: 496px; } .tile-3 { left: 583px; }
+.tile > * { position: absolute; }
+.tile > [data-rhea-slot] { left: 1px; width: 81px; text-align: center; }
+.tile .tile-icon { left: 32px; top: 5px; width: 20px; height: 20px; }
+.tile-value { top: 26px; height: 17px; font-size: 14px; line-height: 17px; font-weight: 700; } .tile-label { top: 43px; height: 15px; font-size: 12px; line-height: 14px; color: #b9c2c2; }
+.tile-bar { left: 8px; top: 59px; width: 67px; height: 3px; background: none; }
+.reward-heading { left: 322px; top: 163px; width: 340px; }
+.view > .reward { top: 184px; width: 83px; height: 48px; }
+.reward-0 { left: 322px; } .reward-1 { left: 409px; } .reward-2 { left: 496px; } .reward-3 { left: 583px; }
+.reward .reward-icon { left: 0; top: 4px; width: 24px; height: 24px; }
+.reward-value { left: 29px; top: 6px; width: 54px; height: 20px; font-size: 16px; line-height: 19px; font-weight: 700; }
+.reward-label { left: 0; top: 30px; width: 83px; height: 15px; font-size: 12px; line-height: 14px; color: #b9c2c2; }
+.do { left: 308px; top: 241px; width: 150px; }
+.do:not(.selected), .state:not(.selected), .state-icon:not(.selected) { display: none; }
+.view > .state-icon { left: 312px; top: 245px; width: 20px; height: 20px; }
+.state { left: 338px; top: 243px; width: 338px; height: 24px; font-size: 16px; line-height: 20px; align-content: center; font-weight: 700; }
+
+.poster { width: 222px; height: 117px; background-image: url('assets/paint-card-1.png'); }
+.poster-0, .poster-3 { left: 0; } .poster-1, .poster-4 { left: 228px; } .poster-2, .poster-5 { left: 456px; }
+.poster-0, .poster-1, .poster-2 { top: 0; } .poster-3, .poster-4, .poster-5 { top: 121px; }
+.poster > * { position: absolute; }
+.poster .poster-icon { left: 10px; top: 7px; width: 32px; height: 32px; }
+.poster-name { left: 50px; top: 4px; width: 162px; height: 20px; font-size: 16px; line-height: 19px; font-weight: 700; }
+.poster-theme { left: 50px; top: 24px; width: 162px; height: 17px; font-size: 13px; line-height: 16px; color: #b9c2c2; }
+.poster .poster-pin { left: 12px; top: 43px; width: 15px; height: 15px; }
+.poster-region { left: 32px; top: 42px; width: 118px; height: 17px; line-height: 16px; } .poster-far { left: 152px; top: 42px; width: 58px; height: 17px; line-height: 16px; text-align: right; color: #b9c2c2; }
+.poster .trait-icon { top: 61px; width: 18px; height: 18px; } .trait-name { top: 79px; width: 66px; height: 14px; font-size: 11px; line-height: 13px; text-align: center; color: #c3c9c8; }
+.trait-icon.trait-0 { left: 34px; } .trait-icon.trait-1 { left: 102px; } .trait-icon.trait-2 { left: 170px; }
+.trait-name.trait-0 { left: 10px; } .trait-name.trait-1 { left: 78px; } .trait-name.trait-2 { left: 146px; }
+.poster .fact-icon { top: 96px; width: 14px; height: 14px; } .fact-value { top: 95px; width: 40px; height: 16px; font-size: 13px; line-height: 15px; font-weight: 700; }
+.fact-icon.fact-0 { left: 12px; } .fact-icon.fact-1 { left: 82px; } .fact-icon.fact-2 { left: 152px; }
+.fact-value.fact-0 { left: 31px; } .fact-value.fact-1 { left: 101px; } .fact-value.fact-2 { left: 171px; }
+
+.region { width: 336px; height: 76px; background-image: url('assets/paint-entry.png'); }
+.region-0, .region-2, .region-4 { left: 0; } .region-1, .region-3, .region-5 { left: 342px; }
+.region-0, .region-1 { top: 0; } .region-2, .region-3 { top: 80px; } .region-4, .region-5 { top: 160px; }
+.region > * { position: absolute; }
+.region .region-flag { left: 12px; top: 10px; width: 22px; height: 22px; }
+.region-name { left: 44px; top: 3px; width: 166px; height: 20px; font-size: 16px; line-height: 19px; font-weight: 700; }
+.region-sub { left: 44px; top: 23px; width: 166px; height: 17px; font-size: 13px; line-height: 16px; color: #b9c2c2; }
+.region-threat { left: 214px; top: 3px; width: 108px; height: 20px; font-size: 15px; line-height: 19px; font-weight: 700; text-align: right; }
+.region-standing { left: 214px; top: 23px; width: 108px; height: 17px; font-size: 13px; line-height: 16px; text-align: right; }
+.region-bar { left: 12px; top: 43px; width: 310px; background: none; }
+.region .region-skull { left: 12px; top: 54px; width: 15px; height: 15px; } .region-leader { left: 32px; top: 53px; width: 172px; height: 17px; font-size: 13px; line-height: 16px; }
+.region .region-scroll { left: 208px; top: 54px; width: 15px; height: 15px; } .region-open { left: 228px; top: 53px; width: 26px; height: 17px; font-size: 13px; line-height: 16px; font-weight: 700; }
+.region-far { left: 256px; top: 53px; width: 66px; height: 17px; font-size: 13px; line-height: 16px; text-align: right; color: #b9c2c2; }
