@@ -387,6 +387,12 @@ public final class LivingRegions implements Listener {
         Leader leader = Leader.create(nextLeader++, theme, region.getId(), day, random);
         for (int i = 0; i < 10 && used.contains(leader.name()); i++) leader = Leader.create(leader.id(), theme, region.getId(), day, random);
         leaders.put(leader.id(), leader);
+        // Whatever happened there before is no reason to wait for someone new.
+        Site hideout = hideout(leader);
+        if (hideout != null) {
+            siteReadyAt.remove(hideout.id());
+            leaderHeld.remove(hideout.id());
+        }
         return leader;
     }
 
@@ -655,9 +661,10 @@ public final class LivingRegions implements Listener {
         Region region = run == null ? null : plugin.getRegionManager().getRegionById(run.region());
         if (region == null) return;
         long now = System.currentTimeMillis();
-        siteReadyAt.put(run.site(), now + TimeUnit.MINUTES.toMillis(config.incidents().contractCooldownMinutes()));
-        siteUsedAt.put(run.site(), now);
         boolean tried = !event.getParticipants().isEmpty();
+        // Nobody has to wait for something that ended before anyone took part.
+        siteReadyAt.put(run.site(), now + (tried ? TimeUnit.MINUTES.toMillis(config.incidents().contractCooldownMinutes()) : FAILED_START_MILLIS));
+        siteUsedAt.put(run.site(), now);
         switch (event.getOutcome()) {
             case "completed" -> completed(event, run, region);
             case "failed", "timed_out" -> {
