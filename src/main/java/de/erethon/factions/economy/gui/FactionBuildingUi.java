@@ -38,6 +38,7 @@ import java.util.stream.Stream;
 public final class FactionBuildingUi {
     private static final int ROWS = 5;
     private static final int COSTS = 4;
+    private static final String FIELDS = "BlockDependentResourceProduction";
 
     /** Which buildings the list shows. Each one is a page of its own, because the chosen button is painted. */
     private enum Filter {
@@ -48,7 +49,7 @@ public final class FactionBuildingUi {
 
     /**
      * What a building takes and gives each day.
-     * @param measured if the outputs are those of the last day. Otherwise, an amount of zero depends on the surroundings.
+     * @param measured if the outputs are those of the last day or counted from the fields of a site. Otherwise, an amount of zero depends on the surroundings.
      */
     private record Flow(Map<Resource, Integer> inputs, Map<Resource, Integer> outputs, boolean measured) { }
 
@@ -391,14 +392,29 @@ public final class FactionBuildingUi {
         return effects.stream().filter(effect -> effect.getId().equals(id)).findFirst().orElse(null);
     }
 
-    /** What the building needs, and what it really made on the last day if that is known. */
+    /** What the building needs, and what it really made on the last day. Without a report it is what the building makes as it stands now. */
     private static Flow flow(Faction faction, BuildSite site) {
         Flow planned = configured(site.getConfiguredEffects());
         EconomyCycleReport report = faction.getEconomy().getLastReport();
-        if (report.productionChains().stream().noneMatch(chain -> chain.siteId().equals(site.getUUIDString()))) return planned;
+        if (report.productionChains().stream().noneMatch(chain -> chain.siteId().equals(site.getUUIDString()))) return expected(faction, site, planned);
         Map<Resource, Integer> outputs = new EnumMap<>(Resource.class);
         planned.outputs().keySet().forEach(resource -> outputs.put(resource, (int) Math.round(made(report, site, resource))));
         return new Flow(planned.inputs(), outputs, true);
+    }
+
+    private static Flow expected(Faction faction, BuildSite site, Flow planned) {
+        Map<Resource, Double> amounts = new EnumMap<>(Resource.class);
+        planned.outputs().forEach((resource, amount) -> amounts.put(resource, (double) amount));
+        boolean fields = false;
+        for (BuildingEffectData effect : site.getConfiguredEffects()) {
+            if (!effect.getId().equals(FIELDS)) continue;
+            fields = true;
+            BlockDependentResourceProduction.amounts(effect, site::getBlockCount).forEach((resource, amount) -> amounts.merge(resource, amount, Double::sum));
+        }
+        Map<Resource, Integer> outputs = new EnumMap<>(Resource.class);
+        amounts.forEach((resource, amount) -> outputs.put(resource,
+                (int) Math.round(amount * faction.getEconomy().getProductionFactors(resource).total())));
+        return new Flow(planned.inputs(), outputs, fields);
     }
 
     /** What the building made of a good on the last day, with all bonuses. */
@@ -427,6 +443,7 @@ public final class FactionBuildingUi {
         else showTown(player, faction, Math.max(0, sites(faction).indexOf(chosen.getFirst())) / ROWS, chosen.getFirst());
     }
 
+    /** What the config says. Goods from fields count as 0, since their amount depends on the blocks of each site. */
     private static Flow configured(Collection<BuildingEffectData> effects) {
         Map<Resource, Integer> inputs = new EnumMap<>(Resource.class), outputs = new EnumMap<>(Resource.class);
         for (BuildingEffectData effect : effects) {
@@ -436,7 +453,7 @@ public final class FactionBuildingUi {
             if (goods == null) continue;
             for (String key : goods.getKeys(false)) {
                 Resource resource = Resource.getById(key);
-                if (resource != null) (input ? inputs : outputs).merge(resource, goods.getInt(key), Integer::sum);
+                if (resource != null) (input ? inputs : outputs).merge(resource, effect.getId().equals(FIELDS) ? 0 : goods.getInt(key), Integer::sum);
             }
         }
         return new Flow(inputs, outputs, false);

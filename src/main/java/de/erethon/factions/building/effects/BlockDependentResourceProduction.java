@@ -7,11 +7,14 @@ import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.util.FLogger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 
 public class BlockDependentResourceProduction extends ResourceProduction {
 
@@ -36,24 +39,53 @@ public class BlockDependentResourceProduction extends ResourceProduction {
         if (!site.hasResourceInputsAvailable()) {
             return;
         }
-        Map<Resource, Double> toBeAdded = new HashMap<>();
+        Map<Resource, Double> toBeAdded = amounts(production, productionPerBlock, maximumCountedBlocks, site::getBlockCount);
         FLogger.ECONOMY.log("Producing resources for " + site.getBuilding().getId() + " with " + productionPerBlock.size() + " block modifiers");
-        for (Map.Entry<Material, Double> entry : productionPerBlock.entrySet()) {
-            int blockCount = Math.min(site.getBlockCount(entry.getKey()), maximumCountedBlocks);
-            for (Map.Entry<Resource, Integer> resource : production.entrySet()) {
-                double amount = blockCount * entry.getValue() * resource.getValue() * site.getInputShare();
-                toBeAdded.merge(resource.getKey(), amount, Double::sum);
-            }
-        }
         for (Map.Entry<Resource, Double> entry : toBeAdded.entrySet()) {
             FactionResourceAttribute attribute = faction.getOrCreateAttribute(
                     entry.getKey().name(),
                     FactionResourceAttribute.class,
                     () -> new FactionResourceAttribute(entry.getKey(), 0)
             );
-            FLogger.ECONOMY.log("Adding " + entry.getKey().name() + " to " + attribute + " with amount " + entry.getValue() + " from " + site.getBuilding().getId());
-            attribute.setBaseValue(attribute.getBaseValue() + entry.getValue());
+            double amount = entry.getValue() * site.getInputShare();
+            FLogger.ECONOMY.log("Adding " + entry.getKey().name() + " to " + attribute + " with amount " + amount + " from " + site.getBuilding().getId());
+            attribute.setBaseValue(attribute.getBaseValue() + amount);
         }
+    }
+
+    /** What a building with this effect makes per day with the given blocks, before any bonus of the town. */
+    public static @NotNull Map<Resource, Double> amounts(@NotNull BuildingEffectData data, @NotNull ToIntFunction<Material> blockCounts) {
+        Map<Resource, Integer> production = new HashMap<>();
+        ConfigurationSection goods = data.getConfigurationSection("production");
+        if (goods != null) {
+            for (String key : goods.getKeys(false)) {
+                Resource resource = Resource.getById(key.toLowerCase(Locale.ROOT));
+                if (resource != null) {
+                    production.put(resource, goods.getInt(key));
+                }
+            }
+        }
+        Map<Material, Double> perBlock = new HashMap<>();
+        ConfigurationSection blocks = data.getConfigurationSection("blockModifiers");
+        if (blocks != null) {
+            for (String key : blocks.getKeys(false)) {
+                Material material = Material.matchMaterial(key);
+                if (material != null) {
+                    perBlock.put(material, blocks.getDouble(key, 1.0));
+                }
+            }
+        }
+        return amounts(production, perBlock, data.getInt("maximumCountedBlocks", 200), blockCounts);
+    }
+
+    private static Map<Resource, Double> amounts(Map<Resource, Integer> production, Map<Material, Double> perBlock, int maximum,
+                                                 ToIntFunction<Material> blockCounts) {
+        Map<Resource, Double> amounts = new HashMap<>();
+        perBlock.forEach((material, modifier) -> {
+            int blockCount = Math.min(blockCounts.applyAsInt(material), maximum);
+            production.forEach((resource, amount) -> amounts.merge(resource, blockCount * modifier * amount, Double::sum));
+        });
+        return amounts;
     }
 
     @Override
@@ -64,9 +96,12 @@ public class BlockDependentResourceProduction extends ResourceProduction {
 
     @Override
     public @NotNull List<Component> getDetailLines() {
+        Map<Resource, Long> amounts = new HashMap<>();
+        amounts(production, productionPerBlock, maximumCountedBlocks, site::getBlockCount)
+                .forEach((resource, amount) -> amounts.put(resource, Math.round(amount)));
         return List.of(
                 Component.translatable("factions.building.effect.block_efficiency", Component.text(getEfficiencyPercent())),
-                Component.translatable("factions.building.effect.resource_production", Component.text(formatResources(production)))
+                Component.translatable("factions.building.effect.resource_production", Component.text(formatResources(amounts)))
         );
     }
 
