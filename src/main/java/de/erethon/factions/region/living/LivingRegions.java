@@ -1,5 +1,7 @@
 package de.erethon.factions.region.living;
 
+import de.erethon.aergia.Aergia;
+import de.erethon.aergia.scoreboard.ScoreboardLines;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.dialog.FDialogFactory;
@@ -96,6 +98,8 @@ public final class LivingRegions implements Listener {
     private final Map<String, Running> running = new LinkedHashMap<>();
     private final Map<Integer, Long> siteReadyAt = new HashMap<>();
     private final Map<Integer, Long> siteUsedAt = new HashMap<>();
+    /** Places where a leader was fought last and won. Something else gets its turn there first. */
+    private final Set<Integer> leaderHeld = new HashSet<>();
     private final Random random = new Random();
     private final List<BukkitTask> tasks = new ArrayList<>();
     private LivingConfig config;
@@ -104,6 +108,7 @@ public final class LivingRegions implements Listener {
     private int nextLeader = 1;
     private int finaleLeader;
     private boolean scanning;
+    private ScoreboardLines sidebar;
 
     public LivingRegions(@NotNull Factions plugin, @NotNull LivingConfig config) {
         this.plugin = plugin;
@@ -120,12 +125,18 @@ public final class LivingRegions implements Listener {
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::startIncidents, INCIDENT_TICKS, INCIDENT_TICKS));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::minute, 200, STATE_TICKS));
         contracts.boards().start();
+        if (Bukkit.getPluginManager().isPluginEnabled("Aergia")) {
+            sidebar = new LivingSidebar(this);
+            Aergia.inst().getEScoreboard().addScores(sidebar);
+        }
     }
 
     public void shutdown() {
         tasks.forEach(BukkitTask::cancel);
         tasks.clear();
         contracts.boards().shutdown();
+        if (sidebar != null && Bukkit.getPluginManager().isPluginEnabled("Aergia")) Aergia.inst().getEScoreboard().removeScores(sidebar);
+        sidebar = null;
         save();
     }
 
@@ -345,6 +356,21 @@ public final class LivingRegions implements Listener {
 
     // Leaders
 
+    /** The place where a leader can always be found, or null if there is none in the region. */
+    public @Nullable Site hideout(@NotNull Leader leader) {
+        List<Site> places = sites.accepted(leader.region());
+        return places.isEmpty() ? null : places.get(Math.floorMod(leader.id() * 31 + leader.moves(), places.size()));
+    }
+
+    private boolean isHideout(@Nullable Leader leader, Site site) {
+        Site hideout = leader == null ? null : hideout(leader);
+        return hideout != null && hideout.id() == site.id();
+    }
+
+    boolean isLeaderRecipe(@NotNull String id) {
+        return recipes().stream().anyMatch(recipe -> recipe.rules().leader() && recipe.id().equals(id));
+    }
+
     public @Nullable Leader tryNewLeader(@NotNull Region region) {
         if (leaderIn(region.getId()) != null || random.nextDouble() >= config.leaders().chance()) return null;
         long here = leaders.values().stream().map(leader -> plugin.getRegionManager().getRegionById(leader.region()))
@@ -427,7 +453,8 @@ public final class LivingRegions implements Listener {
             if (siteReadyAt.getOrDefault(site.id(), 0L) > now) continue;
             Contract contract = contracts.openAt(player, site.id());
             RegionalRecipe recipe = null;
-            if (contract != null) {
+            if (isHideout(leaderIn(region.getId()), site) && (contract == null || !leaderHeld.contains(site.id()))) recipe = leaderRecipe(player, region, site);
+            if (recipe == null && contract != null) {
                 recipe = recipes().stream().filter(other -> other.id().equals(contract.recipe())).findFirst().orElse(null);
                 if (recipe != null && recipe.rules().leader() && leaderIn(region.getId()) == null) recipe = null;
             }
@@ -437,6 +464,17 @@ public final class LivingRegions implements Listener {
         }
     }
 
+    /** The fight against the leader of a region. */
+    private @Nullable RegionalRecipe leaderRecipe(Player player, Region region, Site site) {
+        Theme theme = theme(region);
+        if (theme == null) return null;
+        boolean foreign = plugin.getFPlayerCache().getByPlayer(player).getAlliance() != region.getAlliance();
+        int players = nearby(site, config.incidents().radius()).size();
+        return recipes().stream().filter(recipe -> recipe.rules().leader() && recipe.rules().group().players() <= players && fitsSite(recipe, site)
+                && recipe.rules().fits(threat(region).ordinal(), foreign, theme.id(), true)).findFirst().orElse(null);
+    }
+
+    /** Something for a place. Leaders are not part of it, since they wait at their own. */
     private @Nullable RegionalRecipe choose(Player player, Region region, Site site) {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         Theme theme = theme(region);
@@ -444,7 +482,7 @@ public final class LivingRegions implements Listener {
         boolean foreign = fPlayer.getAlliance() != region.getAlliance();
         int players = nearby(site, config.incidents().radius()).size();
         List<RegionalRecipe> fitting = recipes().stream().filter(recipe -> recipe.rules().group().players() <= players && fitsSite(recipe, site)
-                && recipe.rules().fits(threat(region).ordinal(), foreign, theme.id(), leaderIn(region.getId()) != null)).toList();
+                && recipe.rules().fits(threat(region).ordinal(), foreign, theme.id(), false)).toList();
         int total = fitting.stream().mapToInt(recipe -> recipe.rules().weight()).sum();
         if (total <= 0) return null;
         int pick = random.nextInt(total);
@@ -465,9 +503,18 @@ public final class LivingRegions implements Listener {
 
     /** Whether this player can start something and be asked to fight. */
     private static boolean canTakePart(Player player) {
-        if (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.ADVENTURE) return false;
+        if (!isPlaying(player)) return false;
         QPlayer character = QuestsXL.get().getDatabaseManager().getCurrentPlayer(player);
         return character != null && character.isDataLoaded() && !character.isClosed();
+    }
+
+    static boolean isPlaying(@NotNull Player player) {
+        return player.getGameMode() == GameMode.SURVIVAL || player.getGameMode() == GameMode.ADVENTURE;
+    }
+
+    /** How long nothing starts at a place, in milliseconds. */
+    long restOf(int site) {
+        return Math.max(0, siteReadyAt.getOrDefault(site, 0L) - System.currentTimeMillis());
     }
 
     public @Nullable Site nearest(@NotNull Location location, @NotNull Region region, int radius) {
@@ -513,6 +560,7 @@ public final class LivingRegions implements Listener {
         }
         running.put(event, new Running(region.getId(), site.id(), recipe, recipe.rules().leader() && leader != null ? leader.id() : 0));
         siteUsedAt.put(site.id(), now);
+        leaderHeld.remove(site.id());
         return true;
     }
 
@@ -616,6 +664,7 @@ public final class LivingRegions implements Listener {
                 if (!tried) return;
                 changeThreat(region, config.threat().failed());
                 Leader leader = leaderIn(region.getId());
+                if (run.leader() != 0) leaderHeld.add(run.site());
                 if (leader != null) leader.hold();
                 else if (tryNewLeader(region) != null) tell(present(event), "leader.appeared", Component.text(leaderIn(region.getId()).name()), Component.text(region.getName(true)));
             }

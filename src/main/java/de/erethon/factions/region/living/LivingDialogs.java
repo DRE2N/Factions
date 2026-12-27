@@ -8,11 +8,14 @@ import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
 import de.erethon.factions.region.PvERegion;
 import de.erethon.factions.region.Region;
+import de.erethon.factions.region.RegionMap;
 import de.erethon.factions.region.living.Contract.Task;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -104,8 +107,27 @@ public final class LivingDialogs {
                 showContract(clicker, contract, board);
             }));
         }
+        // Letters only lead somewhere once they have been picked up.
+        boolean open = !contracts.isDone(player, contract) && (contract.task() != Task.DELIVER || contracts.isCarrying(player, contract));
+        if (open && place != null && place.getWorld().equals(player.getWorld())) {
+            buttons.add(FDialogFactory.closingButton(text("contract.way"), null, clicker -> lead(clicker, contract)));
+        }
         buttons.add(FDialogFactory.button(text("board.title"), null, clicker -> showContracts(clicker, board)));
         FDialogFactory.showMultiAction(player, Component.text(contract.name().in(player.locale())), body, buttons);
+    }
+
+    private static void lead(Player player, Contract contract) {
+        LivingRegions living = living();
+        // The team may have moved the place since the window was opened.
+        Location place = living == null ? null : living.contracts().destination(contract);
+        if (place != null) lead(player, place, contract.name().in(player.locale()));
+    }
+
+    private static void lead(Player player, Location place, String name) {
+        RegionMap map = Bukkit.getServicesManager().load(RegionMap.class);
+        if (place.getWorld().equals(player.getWorld()) && map != null
+                && map.navigate(player, place.getBlockX(), place.getBlockZ(), Component.text(name))) return;
+        LivingRegions.tell(List.of(player), "contract.noWay", Component.text(place.getBlockX() + ", " + place.getBlockZ()));
     }
 
     private static void showWanted(Player player, @Nullable Board board) {
@@ -135,8 +157,22 @@ public final class LivingDialogs {
         body.add(text("wanted.days", Component.text(Math.max(1, living.day() - leader.since() + 1))));
         body.add(text("wanted.moves", Component.text(leader.moves() + 1)));
         body.add(text("wanted.held", Component.text(leader.held())));
-        FDialogFactory.showMultiAction(player, Component.text(leader.fullName(player.locale())), body,
-                List.of(FDialogFactory.button(text("wanted.title"), null, clicker -> showWanted(clicker, board))));
+        List<Button> buttons = new ArrayList<>();
+        Location hideout = hideout(living, leader);
+        if (hideout != null) {
+            body.add(text("contract.place", Component.text(hideout.getBlockX() + ", " + hideout.getBlockZ())));
+            if (hideout.getWorld().equals(player.getWorld())) {
+                buttons.add(FDialogFactory.closingButton(text("contract.way"), null, clicker -> lead(clicker, hideout, leader.fullName(clicker.locale()))));
+            }
+        }
+        buttons.add(FDialogFactory.button(text("wanted.title"), null, clicker -> showWanted(clicker, board)));
+        FDialogFactory.showMultiAction(player, Component.text(leader.fullName(player.locale())), body, buttons);
+    }
+
+    private static @Nullable Location hideout(LivingRegions living, Leader leader) {
+        SiteStore.Site site = living.hideout(leader);
+        World world = site == null ? null : Bukkit.getWorld(site.world());
+        return world == null ? null : new Location(world, site.x(), site.y(), site.z());
     }
 
     private static void showRegions(Player player, @Nullable Board board) {

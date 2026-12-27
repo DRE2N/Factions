@@ -104,7 +104,10 @@ public final class Contracts {
                 if (!rules.fits(regions.threat(region).ordinal(), foreign, theme.id(), leader != null)) continue;
                 List<Site> fitting = regions.sites().accepted(region.getId()).stream().filter(site -> LivingRegions.fitsSite(recipe, site)).toList();
                 if (fitting.isEmpty()) continue;
+                // Drawn in any case, so that a leader does not change where everything else is.
                 Site site = fitting.get(random.nextInt(fitting.size()));
+                if (rules.leader() && leader != null) site = regions.hideout(leader);
+                if (site == null) continue;
                 Map<String, String> texts = LivingRegions.texts(region, theme, leader);
                 offers.add(new ContractPlanner.Offer(new Contract("", band.from(), Contract.Task.valueOf(rules.task().name()), region.getId(), recipe.id(), site.id(), "", foreign,
                         rules.group().players(), rules.group() == RegionalRules.Group.SOLO, rules.minutes(), text(recipe.name(), texts), text(rules.reason(), texts)),
@@ -179,7 +182,14 @@ public final class Contracts {
 
     /** What a player still has to do at a place, or null. */
     @Nullable Contract openAt(@NotNull Player player, int site) {
-        return of(player).stream().filter(contract -> contract.task() != Contract.Task.DELIVER && contract.site() == site && !isDone(player, contract)).findFirst().orElse(null);
+        return of(player).stream().filter(contract -> contract.task() != Contract.Task.DELIVER && siteOf(contract) == site && !isDone(player, contract)).findFirst().orElse(null);
+    }
+
+    /** A contract for a leader follows them to their hideout. */
+    private int siteOf(Contract contract) {
+        Leader leader = regions.isLeaderRecipe(contract.recipe()) ? regions.leaderIn(contract.region()) : null;
+        Site hideout = leader == null ? null : regions.hideout(leader);
+        return hideout == null ? contract.site() : hideout.id();
     }
 
     /** Where a contract leads, or null if the place is gone. */
@@ -188,7 +198,7 @@ public final class Contracts {
             Board board = boards.places().all().stream().filter(other -> other.id().equals(contract.board())).findFirst().orElse(null);
             return board == null || board.loadedWorld() == null ? null : new Location(board.loadedWorld(), board.x(), board.y(), board.z());
         }
-        Site site = regions.sites().get(contract.site());
+        Site site = regions.sites().get(siteOf(contract));
         return site == null || Bukkit.getWorld(site.world()) == null ? null : new Location(Bukkit.getWorld(site.world()), site.x(), site.y(), site.z());
     }
 

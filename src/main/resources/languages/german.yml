@@ -1751,7 +1751,15 @@ living:
     carrying: "<yellow>Du hast die Briefe dabei."
     fetch: "<yellow>Hol die Briefe an einer anderen Tafel ab."
     take: "Briefe mitnehmen"
+    way: "Weg zeigen"
+    noWay: "<red>Die Karte kann den Weg gerade nicht zeigen. Ort: <white><arg:0>"
     done: "<green>Auftrag erledigt: <gold><arg:0></gold> <gray>(<arg:1>)"
+  sidebar:
+    region: "<gold><arg:0></gold> <dark_gray>·</dark_gray> <arg:1>"
+    leader: "<gray>Anführer"
+    mode: "<red>Nur im Überlebensmodus"
+    rest: "<gray>Wieder in <arg:0> Min."
+    contracts: "<gray>Aufträge: <white>/contracts"
   wanted:
     title: "Gesucht"
     none: "<gray>Im Moment wird niemand gesucht."

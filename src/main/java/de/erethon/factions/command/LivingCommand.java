@@ -79,7 +79,8 @@ public class LivingCommand extends FCommand {
                 }
                 Leader leader = living.newLeader(region);
                 MessageUtil.sendMessage(sender, "<green>In <gold>" + region.getName() + "</gold> hat jetzt <gold>" + leader.fullName(Locale.GERMAN) + "</gold> das Sagen: "
-                        + String.join(", ", leader.traits().stream().map(trait -> trait.id()).toList()));
+                        + String.join(", ", leader.traits().stream().map(trait -> trait.id()).toList())
+                        + hideout(living, leader));
             }
             case "newday" -> {
                 living.newDay(living.activeRegions().isEmpty());
@@ -232,6 +233,11 @@ public class LivingCommand extends FCommand {
         }
         living.setThreat(region, threat);
         MessageUtil.sendMessage(sender, "<green>Bedrohung in " + region.getName() + ": " + Math.round(living.threatValue(region)));
+    }
+
+    private static String hideout(LivingRegions living, Leader leader) {
+        Site site = living.hideout(leader);
+        return site == null ? "<red> (kein angenommener Ort)" : " <gray>(Ort " + site.id() + ": " + site.x() + ", " + site.y() + ", " + site.z() + ")";
     }
 
     private void start(Player player, LivingRegions living, String id) {

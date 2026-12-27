@@ -1751,7 +1751,15 @@ living:
     carrying: "<yellow>You are carrying the letters."
     fetch: "<yellow>Pick up the letters at another board."
     take: "Take the letters"
+    way: "Show the way"
+    noWay: "<red>The map cannot show the way right now. Place: <white><arg:0>"
     done: "<green>Contract done: <gold><arg:0></gold> <gray>(<arg:1>)"
+  sidebar:
+    region: "<gold><arg:0></gold> <dark_gray>·</dark_gray> <arg:1>"
+    leader: "<gray>Leader"
+    mode: "<red>Survival mode only"
+    rest: "<gray>Again in <arg:0> min"
+    contracts: "<gray>Contracts: <white>/contracts"
   wanted:
     title: "Wanted"
     none: "<gray>Nobody is wanted right now."
