@@ -50,7 +50,8 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
         }
     }
 
-    /** Players of similar level, who get the same contracts. */
+    /** Players of similar level, who get the same contracts.
+     * @param xp percent of a level */
     public record Band(int from, int to, int xp, int supplies, @NotNull Map<String, Integer> items) {
 
         public boolean overlaps(int lower, int upper) {
@@ -74,9 +75,9 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
             int from = whole(entry.get("from"), 1);
             Map<String, Integer> items = new LinkedHashMap<>();
             if (entry.get("items") instanceof Map<?, ?> map) map.forEach((id, amount) -> items.put(id.toString(), Math.max(1, whole(amount, 1))));
-            bands.add(new Band(from, Math.max(from, whole(entry.get("to"), 100)), Math.max(0, whole(entry.get("xp"), 0)), Math.max(0, whole(entry.get("supplies"), 0)), items));
+            bands.add(new Band(from, Math.max(from, whole(entry.get("to"), 100)), Math.clamp(whole(entry.get("xp"), 0), 0, 100), Math.max(0, whole(entry.get("supplies"), 0)), items));
         }
-        if (bands.isEmpty()) bands.add(new Band(1, 100, 25, 2, Map.of()));
+        if (bands.isEmpty()) bands.add(new Band(1, 100, 3, 2, Map.of()));
         bands.sort(java.util.Comparator.comparingInt(Band::from));
         Map<String, Theme> themes = new LinkedHashMap<>();
         ConfigurationSection definitions = section(config, "themes");
@@ -179,6 +180,7 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
             for (String key : List.of("xp", "supplies")) {
                 if (!(band.get(key) instanceof Integer amount) || amount < 0) problems.add("contracts.bands from level " + from + " needs " + key + " as a whole number, 0 or more.");
             }
+            if (band.get("xp") instanceof Integer share && share > 100) problems.add("contracts.bands from level " + from + ": xp is a percentage of a level, 100 at most.");
             if (!(band.get("items") instanceof Map<?, ?> items)) {
                 if (band.get("items") != null) problems.add("contracts.bands from level " + from + " needs items as pairs of item and amount.");
             } else if (items.values().stream().anyMatch(amount -> !(amount instanceof Integer number) || number < 1)) {

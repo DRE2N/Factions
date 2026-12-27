@@ -1010,6 +1010,7 @@ war:
     arrived: "<green>Eine Karawane hat <gold><arg:0></gold> Reparaturvorräte nach <gold><arg:1></gold> geliefert."
   chest:
     dailyCap: "<yellow>Du hast der Kriegskasse heute schon alles gegeben, was geht (<gold><arg:0></gold> Güter pro Tag)."
+    ownLand: "<yellow>Lieferungen gehen nur auf dem Gebiet deiner Allianz."
     disbandedTown: "<gray>Die Vorräte der aufgelösten Stadt <gold><arg:0></gold> gingen in die Kriegskasse: <gold><arg:1></gold>."
     dispatched: "<green><gold><arg:0></gold> hat eine Karawane der Kriegskasse mit <gold><arg:1></gold> von <gold><arg:2></gold> nach <gold><arg:3></gold> geschickt. Beschützt sie unterwegs!"
     donated: "<green><gold><arg:0></gold> hat <gold><arg:1> <arg:2></gold> in die Kriegskasse gegeben."

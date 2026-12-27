@@ -1,5 +1,8 @@
 package de.erethon.factions.region.living;
 
+import de.erethon.hecate.Hecate;
+import de.erethon.hecate.data.HCharacter;
+import de.erethon.hecate.progression.LevelUtil;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
@@ -278,8 +281,13 @@ public final class Contracts {
         return item == null ? null : item.rollRandomStack().getBukkitStack();
     }
 
+    private static long experience(Player player, double share) {
+        HCharacter character = Hecate.getInstance().getDatabaseManager().getCurrentCharacter(player);
+        return character == null ? 0 : LevelUtil.characterReward(share, 0, character.getLevel());
+    }
+
     /** What a contract is worth to someone. */
-    public record Reward(int xp, int supplies, @NotNull Map<String, Integer> items) {
+    public record Reward(long xp, int supplies, @NotNull Map<String, Integer> items) {
     }
 
     public @NotNull Reward reward(@NotNull Player player, @NotNull Contract contract) {
@@ -290,7 +298,7 @@ public final class Contracts {
         if (region instanceof PvERegion pve && regions.standing(pve, alliance(player)).ordinal() >= Influence.Standing.PRESENT.ordinal()) xp += regions.config().influence().presentBonus();
         Map<String, Integer> items = new java.util.LinkedHashMap<>();
         band.items().forEach((id, amount) -> items.put(id, (int) Math.round(amount * factor)));
-        return new Reward((int) Math.round(band.xp() * xp), (int) Math.round(band.supplies() * factor), items);
+        return new Reward(experience(player, band.xp() / 100.0 * xp), (int) Math.round(band.supplies() * factor), items);
     }
 
     // Saving

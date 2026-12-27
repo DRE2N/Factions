@@ -882,6 +882,7 @@ public final class Factions extends EPlugin {
         register(atmosphereService = new AtmosphereService(this, deadLandsService));
         atmosphereService.start();
         if (Bukkit.getPluginManager().isPluginEnabled("Hephaestus")) {
+            register(new de.erethon.factions.war.logistics.WarSupplyItems(this));
             register(gearNormalizer = new de.erethon.factions.war.gear.GearNormalizer(this));
         }
     }

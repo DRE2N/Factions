@@ -53,6 +53,9 @@ import java.util.Optional;
 
 public class ObjectiveGuard extends Vindicator {
 
+    /** Share of the health a guard regenerates each time. */
+    private static final double REGENERATION = 0.0005;
+
     private Factions plugin = Factions.get();
 
     private ServerPlayer dataPlayer;
@@ -79,6 +82,7 @@ public class ObjectiveGuard extends Vindicator {
         ServerLevel level = ((CraftWorld) world).getHandle();
         setPos(x, y, z);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(plugin.getFConfig().getDefaultObjectiveGuardHealth());
+        getAttribute(Attributes.ADVANTAGE_PHYSICAL).setBaseValue(plugin.getFConfig().getDefaultGuardAttack());
         if (alliance.hasPolicy(FPolicy.STRONGER_OBJECTIVE_GUARDS)) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * 1.5);
         }
@@ -86,7 +90,7 @@ public class ObjectiveGuard extends Vindicator {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * (1 + plugin.getWarCampaign().getConfig().getCouncilGuardHealth()));
         }
         if (alliance.hasPolicy(FPolicy.OBJECTIVE_GUARDS_REGEN)) {
-            getAttribute(Attributes.STAT_HEALTH_REGEN).setBaseValue(0.1);
+            getAttribute(Attributes.STAT_HEALTH_REGEN).setBaseValue(getMaxHealth() * REGENERATION);
         }
         setHealth(getMaxHealth());
         createPlayerStuff(level);

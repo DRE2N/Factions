@@ -23,7 +23,7 @@ public final class LogisticsConfig {
         MIN_CARGO("muster.minCargoPerCaravan", 10, 1, 100000, false),
         MAX_CARGO("muster.maxCargoPerCaravan", 200, 1, 100000, false),
         CARAVAN_SPEED("caravan.blocksPerMinute", 120, 10, 1000, false),
-        CARAVAN_HEALTH("caravan.health", 400, 1, 1024, false),
+        CARAVAN_HEALTH("caravan.health", 13000, 1, 100000, false),
         STRONGER_CARAVANS_BONUS("caravan.strongerCaravansHealthBonus", 0.5, 0, 10, true),
         RAID_LOOT_SHARE("raid.lootShare", 0.3, 0, 1, true),
         RAID_WAR_SCORE("raid.warScore", 5, 0, 1000, false),

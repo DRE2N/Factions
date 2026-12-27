@@ -59,6 +59,7 @@ public class CaravanGuard extends Vindicator {
         //syncAttributes = false; Don't think we still need this
         setPos(carrier.getX(), carrier.getY(), carrier.getZ());
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(plugin.getFConfig().getDefaultObjectiveGuardHealth());
+        getAttribute(Attributes.ADVANTAGE_PHYSICAL).setBaseValue(plugin.getFConfig().getDefaultGuardAttack());
         setHealth(getMaxHealth());
         createPlayerStuff((ServerLevel) carrier.level());
         setSilent(true); // Vindicators are loud and annoying

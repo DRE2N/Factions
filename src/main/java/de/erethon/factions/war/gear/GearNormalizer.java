@@ -4,6 +4,7 @@ import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import de.erethon.factions.Factions;
 import de.erethon.hephaestus.items.HItem;
 import de.erethon.hephaestus.items.HItemStack;
+import de.erethon.hephaestus.items.upgrades.HAttributeModifyingUpgrade;
 import de.erethon.hephaestus.items.upgrades.HRolledUpgrade;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
@@ -40,6 +41,7 @@ import java.util.UUID;
 public class GearNormalizer implements Listener {
 
     private static final NamespacedKey MODIFIER_KEY = new NamespacedKey("factions", "gear_normalization");
+    private static final NamespacedKey STRENGTH_KEY = new NamespacedKey("factions", "weapon_normalization");
     private static final List<EquipmentSlot> SLOTS = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
             EquipmentSlot.FEET, EquipmentSlot.HAND, EquipmentSlot.OFF_HAND);
 
@@ -108,6 +110,13 @@ public class GearNormalizer implements Listener {
             return;
         }
         Map<Attribute, Double> deltas = computeDeltas(player, config);
+        double strength = strengthFactor(player, config);
+        for (Attribute power : List.of(Attribute.ADVANTAGE_PHYSICAL, Attribute.ADVANTAGE_MAGICAL)) {
+            AttributeInstance instance = player.getAttribute(power);
+            if (instance != null && Math.abs(strength - 1) > 1.0E-6) {
+                instance.addTransientModifier(new AttributeModifier(STRENGTH_KEY, strength - 1, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+            }
+        }
         deltas.forEach((attribute, delta) -> {
             AttributeInstance instance = player.getAttribute(attribute);
             if (instance != null && Math.abs(delta) > 1.0E-6) {
@@ -121,8 +130,24 @@ public class GearNormalizer implements Listener {
             AttributeInstance instance = player.getAttribute(attribute);
             if (instance != null) {
                 instance.removeModifier(MODIFIER_KEY);
+                instance.removeModifier(STRENGTH_KEY);
             }
         }
+    }
+
+    /** The strength of a weapon multiplies everything, so it cannot be evened out with a difference. */
+    private static double strengthFactor(@NotNull Player player, @NotNull GearNormalizationConfig config) {
+        HItemStack weapon = HItemStack.getFromStack(player.getInventory().getItemInMainHand());
+        if (weapon == null || weapon.getItem() == null || !scales(weapon.getItemLevel(), config)) {
+            return 1;
+        }
+        double current = expectedValue(weapon.getItem(), HItemStack.WEAPON_STRENGTH, weapon.getItemLevel());
+        double baseline = expectedValue(weapon.getItem(), HItemStack.WEAPON_STRENGTH, config.baselineItemLevel());
+        return current <= 0 || baseline <= 0 ? 1 : baseline / current;
+    }
+
+    private static boolean scales(int level, @NotNull GearNormalizationConfig config) {
+        return level > config.baselineItemLevel() || level < config.baselineItemLevel() && config.liftLowerGear();
     }
 
     static @NotNull Map<Attribute, Double> computeDeltas(@NotNull Player player, @NotNull GearNormalizationConfig config) {
@@ -137,9 +162,9 @@ public class GearNormalizer implements Listener {
                 continue;
             }
             int level = hStack.getItemLevel();
-            if (level != config.baselineItemLevel() && (level > config.baselineItemLevel() || config.liftLowerGear())) {
+            if (scales(level, config)) {
                 HItem item = hStack.getItem();
-                for (Map.Entry<String, Double> entry : hStack.getRolledBaseAttributes().entrySet()) {
+                for (Map.Entry<String, Double> entry : hStack.getBaseAttributes().entrySet()) {
                     double current = expectedValue(item, entry.getKey(), level);
                     double baseline = expectedValue(item, entry.getKey(), config.baselineItemLevel());
                     if (current <= 0 || baseline < 0) {
@@ -150,13 +175,18 @@ public class GearNormalizer implements Listener {
             }
             if (config.capOrbs()) {
                 for (HRolledUpgrade upgrade : hStack.getUpgrades()) {
-                    if (upgrade.getUpgrade() == null || upgrade.getUpgrade().getMinimumLevel() <= config.baselineItemLevel()
-                            || upgrade.getValues() == null) {
+                    if (!(upgrade.getUpgrade() instanceof HAttributeModifyingUpgrade orb) || upgrade.getValues() == null
+                            || !scales(upgrade.getSourceItemLevel(), config)) {
                         continue;
                     }
-                    for (String key : upgrade.getValues().keySet()) {
-                        upgrade.getValues().getDouble(key).ifPresent(value -> add(deltas, key, -value));
-                    }
+                    orb.getAttributeDefinition().forEach((attribute, perLevel) -> attribute.unwrapKey().ifPresent(id -> {
+                        String key = id.identifier().toString();
+                        double current = expectedValue(perLevel, upgrade.getSourceItemLevel());
+                        double baseline = expectedValue(perLevel, config.baselineItemLevel());
+                        if (current > 0 && baseline > 0) {
+                            upgrade.getValues().getDouble(key).ifPresent(value -> add(deltas, key, value * (baseline / current - 1)));
+                        }
+                    }));
                 }
             }
         }
@@ -165,7 +195,10 @@ public class GearNormalizer implements Listener {
 
     /** Expected roll of an attribute at an item level: the weighted mean of the range midpoints. */
     static double expectedValue(@NotNull HItem item, @NotNull String attributeKey, int level) {
-        Map<Integer, Map<double[], Integer>> perLevel = item.getBaseAttributeDefinitions().get(attributeKey);
+        return expectedValue(item.getBaseAttributeDefinitions().get(attributeKey), level);
+    }
+
+    static double expectedValue(@Nullable Map<Integer, Map<double[], Integer>> perLevel, int level) {
         if (perLevel == null || perLevel.isEmpty()) {
             return -1;
         }

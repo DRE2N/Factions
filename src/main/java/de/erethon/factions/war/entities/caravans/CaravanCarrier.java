@@ -93,8 +93,7 @@ public class CaravanCarrier extends Ravager {
         if (alliance != null && alliance.hasPolicy(de.erethon.factions.policy.FPolicy.STRONGER_CARAVANS)) {
             maxHealth *= 1 + logistics.getStrongerCaravansHealthBonus();
         }
-        // Minecraft caps max health at 1024.
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.min(1024, maxHealth));
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(maxHealth);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.33);
         setHealth(getMaxHealth());
         setNoAi(false);

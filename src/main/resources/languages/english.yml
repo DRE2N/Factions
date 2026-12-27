@@ -1010,6 +1010,7 @@ war:
     arrived: "<green>A caravan delivered <gold><arg:0></gold> repair supplies to <gold><arg:1></gold>."
   chest:
     dailyCap: "<yellow>You already gave the war chest all you can today (<gold><arg:0></gold> goods per day)."
+    ownLand: "<yellow>Supplies can only be delivered on land of your alliance."
     disbandedTown: "<gray>The stores of the disbanded town <gold><arg:0></gold> went to the war chest: <gold><arg:1></gold>."
     dispatched: "<green><gold><arg:0></gold> sent a war chest caravan with <gold><arg:1></gold> from <gold><arg:2></gold> to <gold><arg:3></gold>. Protect it on the road!"
     donated: "<green><gold><arg:0></gold> gave <gold><arg:1> <arg:2></gold> to the war chest."

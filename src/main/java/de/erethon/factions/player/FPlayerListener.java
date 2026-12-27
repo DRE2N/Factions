@@ -30,7 +30,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
  */
 public class FPlayerListener implements Listener {
 
-    private static final int SCALED_PVP_LEVEL = 18;
+    private static final int SCALED_PVP_LEVEL = 20;
 
     final Factions plugin = Factions.get();
     final Hecate hecate = Hecate.getInstance();

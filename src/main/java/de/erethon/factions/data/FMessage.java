@@ -325,6 +325,7 @@ public enum FMessage implements Message {
     WAR_CHEST_DAILY_CAP("war.chest.dailyCap"),
     WAR_CHEST_DISBANDED_TOWN("war.chest.disbandedTown"),
     WAR_CHEST_DISPATCHED("war.chest.dispatched"),
+    WAR_CHEST_OWN_LAND("war.chest.ownLand"),
     WAR_CHEST_DONATED("war.chest.donated"),
     WAR_CHEST_EMPTY("war.chest.empty"),
     WAR_CHEST_FULL("war.chest.full"),

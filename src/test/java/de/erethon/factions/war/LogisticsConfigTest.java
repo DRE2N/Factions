@@ -44,7 +44,7 @@ class LogisticsConfigTest {
     @Test
     void rejectsOutOfRangeAndBrokenValues() {
         YamlConfiguration file = defaultFile();
-        file.set("caravan.health", 5000);
+        file.set("caravan.health", 500000);
         file.set("raid.lootShare", 1.5);
         file.set("muster.minCargoPerCaravan", 500);
         file.set("muster.shareOptions", List.of(10, 10, 200, 0, 25));
@@ -74,7 +74,7 @@ class LogisticsConfigTest {
     @Test
     void loadClampsCaravanHealthToMinecraftCap() {
         YamlConfiguration file = defaultFile();
-        file.set("caravan.health", 10000);
-        assertEquals(1024, LogisticsConfig.load(file).getCaravanHealth());
+        file.set("caravan.health", 1000000);
+        assertEquals(100000, LogisticsConfig.load(file).getCaravanHealth());
     }
 }

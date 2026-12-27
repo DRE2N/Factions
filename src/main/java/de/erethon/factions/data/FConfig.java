@@ -83,8 +83,9 @@ public class FConfig extends EConfig {
     private int warDailyVictoryPointPool = 10;
     private int warDailyWinnerBonus = 2;
     private int warCapitalVictoryPointPool = 60;
-    private double defaultCrystalCarrierHealth = 2000;
-    private double defaultObjectiveGuardHealth = 200;
+    private double defaultCrystalCarrierHealth = 60000;
+    private double defaultObjectiveGuardHealth = 6500;
+    private double defaultGuardAttack = 250;
     private double crystalCarrierSpeedBuff = 0.3;
     private List<String> commandsDisabledInWarZone = new ArrayList<>();
 
@@ -148,6 +149,7 @@ public class FConfig extends EConfig {
         initValue("war.capitalVictoryPointPool", warCapitalVictoryPointPool);
         initValue("war.defaultCrystalCarrierHealth", defaultCrystalCarrierHealth);
         initValue("war.defaultObjectiveGuardHealth", defaultObjectiveGuardHealth);
+        initValue("war.defaultGuardAttack", defaultGuardAttack);
         initValue("war.crystalCarrierSpeedBuff", crystalCarrierSpeedBuff);
         initValue("war.disabledCommands", commandsDisabledInWarZone);
         for (Resource resource : Resource.values()) {
@@ -216,6 +218,7 @@ public class FConfig extends EConfig {
         warCapitalVictoryPointPool = config.getInt("war.capitalVictoryPointPool", warCapitalVictoryPointPool);
         defaultCrystalCarrierHealth = config.getDouble("war.defaultCrystalCarrierHealth", defaultCrystalCarrierHealth);
         defaultObjectiveGuardHealth = config.getDouble("war.defaultObjectiveGuardHealth", defaultObjectiveGuardHealth);
+        defaultGuardAttack = config.getDouble("war.defaultGuardAttack", defaultGuardAttack);
         crystalCarrierSpeedBuff = config.getDouble("war.crystalCarrierSpeedBuff", crystalCarrierSpeedBuff);
         commandsDisabledInWarZone = getStringList("war.disabledCommands", commandsDisabledInWarZone);
         defaultResourceLimits = new HashMap<>();
@@ -445,6 +448,10 @@ public class FConfig extends EConfig {
 
     public double getDefaultCrystalCarrierHealth() {
         return defaultCrystalCarrierHealth;
+    }
+
+    public double getDefaultGuardAttack() {
+        return defaultGuardAttack;
     }
 
     public double getDefaultObjectiveGuardHealth() {
