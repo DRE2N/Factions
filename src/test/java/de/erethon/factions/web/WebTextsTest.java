@@ -2,6 +2,7 @@ package de.erethon.factions.web;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -64,6 +65,47 @@ class WebTextsTest {
         skill.set("availablePlaceholders.5", "storedPercent");
         skill.set("storedShare", 0.4);
         assertEquals(new WebTexts.Description("Hält 2,5 s, ×1,5–2 Schaden, 40%.", List.of("Bonus: 1–8 ✨")), WebTexts.description(skill, "de"));
+    }
+
+    @Test
+    void readsTheShortTextsOfSkills() throws InvalidConfigurationException {
+        YamlConfiguration skill = new YamlConfiguration();
+        skill.loadFromString("""
+                cooldown: 8
+                energyBuildUpFromUse: 10
+                range: 4.5
+                stunTicks: 16
+                leaps: 3
+                rearMultiplier: 1.35
+                bleedMin: 3.0
+                bleedMax: 5.5
+                sealTicks: 50
+                coefficients:
+                  players: {damage: {minecraft:advantage_physical: 1.3}, burn: {minecraft:advantage_physical: 2}, blast: {minecraft:advantage_magical: 2}}
+                  entities: {damage: {minecraft:advantage_physical: 2.0}, burn: {minecraft:advantage_physical: 2}, blast: {minecraft:advantage_magical: 2}}
+                tooltip:
+                  reach: range
+                  text:
+                    de:
+                    - Verursache {damage} Schaden und _blute_ {bleed} s. Heile dich um {heal}.
+                    - "**Reaktivieren:** Bis zu {leaps}-mal {rearMultiplier:more} mehr, eine Kuppel absorbiert bis zu {absorb} Schaden, nach {sealSeconds} s."
+                    - Verursache {blast} Schaden und lass das Ziel {burn} s lang brennen. Absorbiert jeden Treffer, bis zu {absorb} Schaden.
+                    en:
+                    - Deal {damage} damage and heal yourself for {heal}. Burn for {burn} s and strike for {damage} damage, {rearMultiplier:more} more from behind.
+                  details:
+                  - scaling: damage
+                  - {scaling: blast, label: {de: Explosion, en: Blast}}
+                  - {label: {de: Stun, en: Stun}, value: '{stunTicks:seconds} s'}
+                  - {label: {de: Bonus, en: Bonus}, value: {de: '{rearMultiplier:bonus}', en: '{rearMultiplier:bonus}'}}
+                  - {label: {de: Heilung, en: Heal}, value: '{heal} Leben'}
+                """);
+        assertEquals(new WebTexts.Description("Verursache Schaden und blute 3–5,5 s. Heile dich.\n"
+                        + "Reaktivieren: Bis zu 3-mal 35 % mehr, eine Kuppel absorbiert Schaden, nach 2,5 s.\n"
+                        + "Verursache 200 % ✨ Schaden und lass das Ziel brennen. Absorbiert jeden Treffer.",
+                        List.of("Abklingzeit: 8 s", "Energie erhalten: 10", "Reichweite: 4,5 Blöcke", "Schaden: ⚔ ×2 Kreaturen / ×1,3 Spieler",
+                                "Explosion: ✨ ×2", "Stun: 0,8 s", "Bonus: +35 %")),
+                WebTexts.description(skill, "de"));
+        assertEquals("Deal damage and heal yourself. Burn and strike, 35% more from behind.", WebTexts.description(skill, "en").text());
     }
 
     @Test
