@@ -8,8 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Locale;
 
 /**
- * One entry on the boards of an alliance. Everyone in it who is in the same range of levels has the same ones for a day.
+ * One entry on the boards of an alliance. Everyone in it has the same ones for a day.
  *
+ * @param minLevel the levels of the region, both 0 if it does not matter
  * @param region  where to go
  * @param recipe  the incident that waits there, empty for deliveries
  * @param site    the id of the place in the region
@@ -17,7 +18,7 @@ import java.util.Locale;
  * @param foreign whether the region belongs to another alliance
  * @param players how many it is made for
  */
-public record Contract(@NotNull String id, int band, @NotNull Task task, int region, @NotNull String recipe, int site, @NotNull String board, boolean foreign,
+public record Contract(@NotNull String id, int minLevel, int maxLevel, @NotNull Task task, int region, @NotNull String recipe, int site, @NotNull String board, boolean foreign,
                        int players, boolean solo, int minutes, @NotNull LocalText name, @NotNull LocalText reason) {
 
     public enum Task {
@@ -28,18 +29,24 @@ public record Contract(@NotNull String id, int band, @NotNull Task task, int reg
         }
     }
 
+    /** Whether someone of a level can do it without stronger company. */
+    public boolean isInReach(int level, int reach) {
+        return level + reach >= minLevel;
+    }
+
     @NotNull Contract withId(@NotNull String id) {
-        return new Contract(id, band, task, region, recipe, site, board, foreign, players, solo, minutes, name, reason);
+        return new Contract(id, minLevel, maxLevel, task, region, recipe, site, board, foreign, players, solo, minutes, name, reason);
     }
 
     static @NotNull Contract load(@NotNull String id, @NotNull ConfigurationSection config) {
-        return new Contract(id, config.getInt("band"), Task.valueOf(config.getString("task", "HUNT")), config.getInt("region"), config.getString("recipe", ""),
+        return new Contract(id, config.getInt("minLevel"), config.getInt("maxLevel"), Task.valueOf(config.getString("task", "HUNT")), config.getInt("region"), config.getString("recipe", ""),
                 config.getInt("site"), config.getString("board", ""), config.getBoolean("foreign"), config.getInt("players", 1), config.getBoolean("solo"), config.getInt("minutes", 10),
                 LocalText.read(config.getConfigurationSection("name"), id), LocalText.read(config.getConfigurationSection("reason"), ""));
     }
 
     void save(@NotNull ConfigurationSection config) {
-        config.set("band", band);
+        config.set("minLevel", minLevel);
+        config.set("maxLevel", maxLevel);
         config.set("task", task.name());
         config.set("region", region);
         config.set("recipe", recipe);

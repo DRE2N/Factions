@@ -20,10 +20,12 @@ import java.util.Map;
  * @param upkeep        herone the town pays every economy cycle for land beyond {@code freeRegions}
  * @param memberView    members who are not leaders or officers see three numbers and one delivery task
  * @param deliveries    which item members hand in for a resource, and how many items make one unit
+ * @param townContracts what towns may offer other players for goods
  * @param disbanding    what happens to towns whose members have all been away for a long time
  */
 public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean memberView, int deliveryBatch,
-                           @NotNull Map<Resource, Delivery> deliveries, @NotNull Disbanding disbanding) {
+                           @NotNull Map<Resource, Delivery> deliveries, @NotNull TownContracts townContracts,
+                           @NotNull Disbanding disbanding) {
 
     /**
      * Upkeep per cycle: {@code heronePerRegion * (regions - freeRegions) ^ growth}. If the town cannot pay, its
@@ -37,6 +39,20 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
     }
 
     public record Delivery(@NotNull Material item, int itemsPerUnit) {
+    }
+
+    /**
+     * Contracts a town posts for goods.
+     *
+     * @param perTown        contracts a town may have open at once
+     * @param days           how long a contract hangs
+     * @param maximumUnits   most units one contract may ask for
+     * @param maximumPerUnit most herones for one unit, so that nobody empties the treasury for a friend
+     */
+    public record TownContracts(boolean enabled, int perTown, int days, int maximumUnits, double maximumPerUnit) {
+        public long maximumReward(int units) {
+            return (long) Math.floor(maximumPerUnit * units);
+        }
     }
 
     /**
@@ -59,7 +75,7 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
     }
 
     public static @NotNull EconomyRules defaults() {
-        return new EconomyRules(true, new Upkeep(false, 3, 25, 1.3, 0.25), true, 64, Map.of(),
+        return new EconomyRules(true, new Upkeep(false, 3, 25, 1.3, 0.25), true, 64, Map.of(), new TownContracts(true, 5, 7, 1000, 5),
                 new Disbanding(false, 21, 0.5, 25, 14, 90, true));
     }
 
@@ -82,7 +98,14 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
             }
         }
         return new EconomyRules(config.getBoolean("offlineSafe", true), upkeep, config.getBoolean("memberView", true),
-                Math.clamp(config.getInt("deliveryBatch", 64), 1, 2304), deliveries, disbanding(config.getConfigurationSection("disbanding"), d.disbanding()));
+                Math.clamp(config.getInt("deliveryBatch", 64), 1, 2304), deliveries,
+                townContracts(config.getConfigurationSection("townContracts"), d.townContracts()), disbanding(config.getConfigurationSection("disbanding"), d.disbanding()));
+    }
+
+    private static @NotNull TownContracts townContracts(@Nullable ConfigurationSection s, @NotNull TownContracts d) {
+        if (s == null) return d;
+        return new TownContracts(s.getBoolean("enabled", d.enabled()), Math.max(1, s.getInt("perTown", d.perTown())), Math.clamp(s.getInt("days", d.days()), 1, 60),
+                Math.clamp(s.getInt("maximumUnits", d.maximumUnits()), 1, 100_000), Math.clamp(s.getDouble("maximumPerUnit", d.maximumPerUnit()), 0.01, 10_000));
     }
 
     private static @NotNull Disbanding disbanding(@Nullable ConfigurationSection s, @NotNull Disbanding d) {
@@ -127,6 +150,17 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
             if (penalty < 0 || penalty > 1) {
                 problems.add("upkeep.unpaidProductionPenalty must be between 0 and 1.");
             }
+        }
+        ConfigurationSection town = config.getConfigurationSection("townContracts");
+        if (town != null) {
+            if (town.contains("enabled") && !town.isBoolean("enabled")) problems.add("townContracts.enabled must be true or false.");
+            Map.of("perTown", 100, "days", 60, "maximumUnits", 100_000).forEach((key, most) -> {
+                if (town.contains(key) && (!town.isInt(key) || town.getInt(key) < 1 || town.getInt(key) > most)) {
+                    problems.add("townContracts." + key + " must be a whole number between 1 and " + most + ".");
+                }
+            });
+            double price = town.getDouble("maximumPerUnit", 5);
+            if (price < 0.01 || price > 10_000) problems.add("townContracts.maximumPerUnit must be between 0.01 and 10000.");
         }
         ConfigurationSection dis = config.getConfigurationSection("disbanding");
         if (dis != null) {

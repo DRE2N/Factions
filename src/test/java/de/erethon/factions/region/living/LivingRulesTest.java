@@ -142,8 +142,12 @@ class LivingRulesTest {
     }
 
     private static ContractPlanner.Offer offer(int region, int site, Contract.Task task, boolean foreign, int players, boolean solo) {
+        return offer(1, region, site, task, foreign, players, solo);
+    }
+
+    private static ContractPlanner.Offer offer(int level, int region, int site, Contract.Task task, boolean foreign, int players, boolean solo) {
         LocalText text = new LocalText("a", "a");
-        return new ContractPlanner.Offer(new Contract("", 1, task, region, task.name(), site, "", foreign, players, solo, 10, text, text), 10);
+        return new ContractPlanner.Offer(new Contract("", level, level + 4, task, region, task.name(), site, "", foreign, players, solo, 10, text, text), 10);
     }
 
     @Test
@@ -160,16 +164,35 @@ class LivingRulesTest {
         for (long seed = 0; seed < 200; seed++) {
             List<Contract> plan = ContractPlanner.plan(offers, rules, seed);
             assertEquals(plan, ContractPlanner.plan(offers, rules, seed));
-            assertEquals(5, plan.size());
-            assertEquals(2, plan.stream().filter(Contract::foreign).count());
-            assertEquals(2, plan.stream().filter(contract -> contract.players() == 1 && contract.solo()).count());
-            assertEquals(1, plan.stream().filter(contract -> contract.players() > 1).count());
+            assertEquals(8, plan.size());
+            assertEquals(3, plan.stream().filter(Contract::foreign).count());
+            assertEquals(3, plan.stream().filter(contract -> contract.players() == 1 && contract.solo()).count());
+            assertEquals(2, plan.stream().filter(contract -> contract.players() > 1).count());
             assertTrue(plan.stream().map(Contract::task).distinct().count() >= 4);
         }
         // Better a few that do not fit the mix than an empty board.
         assertEquals(2, ContractPlanner.plan(List.of(offers.get(0), offers.get(4)), rules, 1).size());
         assertEquals(1, ContractPlanner.plan(List.of(offers.get(0), offers.get(3)), rules, 1).size(), "one place cannot have two contracts");
         assertEquals(List.of(), ContractPlanner.plan(List.of(), rules, 1));
+    }
+
+    @Test
+    void everyLevelHasContracts() throws Exception {
+        LivingConfig.ContractRules rules = LivingConfig.load(defaults()).contracts();
+        List<ContractPlanner.Offer> offers = new ArrayList<>();
+        for (int region = 0; region < 8; region++) {
+            for (Contract.Task task : List.of(Contract.Task.HUNT, Contract.Task.SCOUT, Contract.Task.RESCUE, Contract.Task.REPAIR)) {
+                for (int site = 0; site < 4; site++) offers.add(offer(1 + region % 4 * 5, region, region * 10 + site, task, region > 3, site == 3 ? 3 : 1, site < 2));
+            }
+        }
+        for (long seed = 0; seed < 200; seed++) {
+            List<Contract> plan = ContractPlanner.plan(offers, rules, seed);
+            assertEquals(8, plan.size());
+            assertTrue(plan.stream().filter(contract -> contract.isInReach(1, rules.reach())).count() >= 2, plan.toString());
+            for (int level : List.of(6, 11, 16)) assertTrue(plan.stream().anyMatch(contract -> contract.minLevel() == level), level + ": " + plan);
+        }
+        assertTrue(offers.get(4 * 4).contract().isInReach(4, 2));
+        assertFalse(offers.get(4 * 4).contract().isInReach(3, 2));
     }
 
     @Test

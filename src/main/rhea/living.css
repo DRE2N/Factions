@@ -1,6 +1,6 @@
 /* The window with contracts, wanted leaders and the state of the regions. It shares the paint of the economy window. */
 aside .nav { flex: 1; width: auto; }
-.nav [data-rhea-slot] { width: 170px; }
+.nav [data-rhea-slot] { width: 122px; }
 .view > *, .view > [data-rhea-group] > * { position: absolute; }
 .view > [data-rhea-group]:not([class]) { position: static; }
 .btn, .poster, .region { cursor: pointer; background: center / 100% 100% no-repeat; }
@@ -47,7 +47,8 @@ aside .nav { flex: 1; width: auto; }
 .reward-value { left: 29px; top: 6px; width: 54px; height: 20px; font-size: 16px; line-height: 19px; font-weight: 700; }
 .reward-label { left: 0; top: 30px; width: 83px; height: 15px; font-size: 12px; line-height: 14px; color: #b9c2c2; }
 .do { left: 308px; top: 241px; width: 150px; }
-.do:not(.selected), .state:not(.selected), .state-icon:not(.selected) { display: none; }
+.post { left: 528px; top: 241px; width: 150px; }
+.post:not(.selected), .do:not(.selected), .state:not(.selected), .state-icon:not(.selected) { display: none; }
 .view > .state-icon { left: 312px; top: 245px; width: 20px; height: 20px; }
 .state { left: 338px; top: 243px; width: 338px; height: 24px; font-size: 16px; line-height: 20px; align-content: center; font-weight: 700; }
 

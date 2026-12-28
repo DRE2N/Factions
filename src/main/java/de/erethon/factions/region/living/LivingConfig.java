@@ -38,7 +38,8 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
     public record IncidentRules(int radius, double chance, int perRegion, int cooldownMinutes, int contractCooldownMinutes, int sitesPerRegion) {
     }
 
-    public record ContractRules(boolean enabled, int home, int foreign, int solo, int group, double groupBonus, @NotNull List<Band> bands) {
+    /** @param reach how many levels a contract may start above a player */
+    public record ContractRules(boolean enabled, int home, int foreign, int solo, int group, double groupBonus, int reach, @NotNull List<Band> bands) {
 
         /** The band for a level, the nearest one if none has it. */
         public @NotNull Band band(int level) {
@@ -50,13 +51,9 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
         }
     }
 
-    /** Players of similar level, who get the same contracts.
+    /** What players of similar level are paid.
      * @param xp percent of a level */
     public record Band(int from, int to, int xp, int supplies, @NotNull Map<String, Integer> items) {
-
-        public boolean overlaps(int lower, int upper) {
-            return lower <= to && upper >= from;
-        }
     }
 
     public record LeaderRules(int maximumPerAlliance, double chance, int moveDays, int finaleAfterMoves, @NotNull String finaleEvent) {
@@ -100,8 +97,9 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
                 new IncidentRules(Math.clamp(incidents.getInt("radius", 64), 24, 96), number(incidents, "chance", 0.1, 1), Math.clamp(incidents.getInt("perRegion", 2), 1, 10),
                         Math.clamp(incidents.getInt("cooldownMinutes", 20), 1, 1440), Math.clamp(incidents.getInt("contractCooldownMinutes", 3), 1, 1440),
                         Math.clamp(incidents.getInt("sitesPerRegion", 6), 1, 30)),
-                new ContractRules(contracts.getBoolean("enabled", true), Math.clamp(contracts.getInt("home", 3), 0, 10), Math.clamp(contracts.getInt("foreign", 2), 0, 10),
-                        Math.clamp(contracts.getInt("solo", 2), 0, 10), Math.clamp(contracts.getInt("group", 1), 0, 10), number(contracts, "groupBonus", 0.5, 10), List.copyOf(bands)),
+                new ContractRules(contracts.getBoolean("enabled", true), Math.clamp(contracts.getInt("home", 5), 0, 10), Math.clamp(contracts.getInt("foreign", 3), 0, 10),
+                        Math.clamp(contracts.getInt("solo", 3), 0, 10), Math.clamp(contracts.getInt("group", 2), 0, 10), number(contracts, "groupBonus", 0.5, 10),
+                        Math.clamp(contracts.getInt("reach", 2), 0, 100), List.copyOf(bands)),
                 new LeaderRules(Math.clamp(leaders.getInt("maximumPerAlliance", 2), 0, 20), number(leaders, "chance", 0.35, 1), Math.clamp(leaders.getInt("moveDays", 2), 1, 60),
                         Math.clamp(leaders.getInt("finaleAfterMoves", 3), 1, 50), leaders.getString("finaleEvent", "")),
                 List.copyOf(config.getStringList("friends")), Map.copyOf(themes));
@@ -143,6 +141,7 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
             if (!section.isBoolean("enabled")) problems.add("contracts.enabled must be true or false.");
             for (String key : List.of("home", "foreign", "solo", "group")) integer(section, key, 0, 10, path, problems);
             decimal(section, "groupBonus", 0, 10, path, problems);
+            if (section.contains("reach")) integer(section, "reach", 0, 100, path, problems);
             if (section.getInt("solo") + section.getInt("group") > section.getInt("home") + section.getInt("foreign")) {
                 problems.add("contracts has more solo and group contracts than there are contracts in all.");
             }

@@ -1,6 +1,10 @@
 package de.erethon.factions.region.living;
 
 import de.erethon.factions.alliance.Alliance;
+import de.erethon.factions.economy.EconomyRules;
+import de.erethon.factions.economy.contract.TownContract;
+import de.erethon.factions.economy.contract.TownContracts;
+import de.erethon.factions.faction.Faction;
 import de.erethon.factions.recruitment.BoardPlaces;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
 import de.erethon.factions.recruitment.PosterArt;
@@ -32,15 +36,44 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
 
-/** The boards with the contracts in the cities. A board shows what is there for the alliance its region belongs to. */
+/**
+ * The boards with the contracts in the cities. A board shows what is there for the alliance its region belongs to,
+ * and every player only sees what they have not done yet.
+ */
 public final class ContractBoards implements Listener {
 
     private static final int INTERVAL_TICKS = 100;
     private static final long TURN_MILLIS = 20_000;
 
-    /** Null for an empty poster. */
-    private record Poster(@NotNull Board board, @Nullable Contract contract, @NotNull List<Entity> entities) {
+    /** Players further away than this do not read a board. */
+    private static final int READING_DISTANCE = 48;
+
+    /** A place on a board. Its notices hang on top of each other, and every player sees one of them. */
+    private static final class Poster {
+        private final Board board;
+        /** The paper and the area to click. */
+        private final List<Entity> paper;
+        /** By a {@link Contract}, a {@link TownContract} or null for an empty poster. */
+        private final Map<Record, List<Entity>> notices = new HashMap<>();
+        private final Map<UUID, Record> readers = new HashMap<>();
+
+        private Poster(Board board, List<Entity> paper) {
+            this.board = board;
+            this.paper = paper;
+        }
+
+        private boolean isIntact() {
+            return Stream.concat(paper.stream(), notices.values().stream().flatMap(List::stream)).allMatch(Entity::isValid);
+        }
+
+        private void remove() {
+            paper.forEach(Entity::remove);
+            notices.values().forEach(entities -> entities.forEach(Entity::remove));
+        }
     }
 
     private final LivingRegions regions;
@@ -60,7 +93,7 @@ public final class ContractBoards implements Listener {
 
     void shutdown() {
         if (task != null) task.cancel();
-        shown.values().forEach(ContractBoards::remove);
+        shown.values().forEach(Poster::remove);
         shown.clear();
     }
 
@@ -83,25 +116,66 @@ public final class ContractBoards implements Listener {
         for (Board board : places.all()) {
             World world = board.loadedWorld();
             if (world == null) continue;
-            List<Contract> contracts = null;
+            Map<Player, List<Record>> readers = null;
             for (int slot = 0; slot < board.size(); slot++) {
                 Location location = board.poster(world, slot);
                 if (!world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) continue;
-                if (contracts == null) contracts = regions.contracts().of(alliance(board));
-                int index = turn(slot, board.size(), contracts.size(), System.currentTimeMillis());
-                Contract contract = index < 0 ? null : contracts.get(index);
+                if (readers == null) readers = readers(board, world);
                 String key = board.id() + "/" + slot;
-                Poster current = shown.get(key);
-                boolean keep = current != null && current.board().equals(board) && java.util.Objects.equals(current.contract(), contract)
-                        && current.entities().stream().allMatch(Entity::isValid);
-                wanted.put(key, keep ? current : new Poster(board, contract, draw(location, contract)));
+                Poster poster = shown.get(key);
+                if (poster == null || !poster.board.equals(board) || !poster.isIntact()) poster = new Poster(board, List.of(PosterArt.paper(location), PosterArt.clickArea(location)));
+                hang(poster, location, slot, readers);
+                wanted.put(key, poster);
             }
         }
         shown.forEach((key, poster) -> {
-            if (wanted.get(key) != poster) remove(poster);
+            if (wanted.get(key) != poster) poster.remove();
         });
         shown.clear();
         shown.putAll(wanted);
+    }
+
+    /** The players close to a board, with what there is for them. */
+    private Map<Player, List<Record>> readers(Board board, World world) {
+        List<Record> notices = notices(alliance(board));
+        Map<Player, List<Record>> readers = new HashMap<>();
+        for (Player player : new Location(world, board.x(), board.y(), board.z()).getNearbyPlayers(READING_DISTANCE)) {
+            readers.put(player, notices.stream().filter(notice -> !(notice instanceof Contract contract) || !regions.contracts().isDone(player, contract)).toList());
+        }
+        return readers;
+    }
+
+    private void hang(Poster poster, Location location, int slot, Map<Player, List<Record>> readers) {
+        poster.readers.clear();
+        readers.forEach((player, notices) -> {
+            int index = turn(slot, poster.board.size(), notices.size(), System.currentTimeMillis());
+            poster.readers.put(player.getUniqueId(), index < 0 ? null : notices.get(index));
+        });
+        poster.notices.entrySet().removeIf(entry -> {
+            if (poster.readers.containsValue(entry.getKey())) return false;
+            entry.getValue().forEach(Entity::remove);
+            return true;
+        });
+        for (Record notice : poster.readers.values()) {
+            if (poster.notices.containsKey(notice)) continue;
+            List<Entity> entities = draw(location, notice);
+            entities.forEach(entity -> entity.setVisibleByDefault(false));
+            poster.notices.put(notice, entities);
+        }
+        for (Player player : readers.keySet()) {
+            Record own = poster.readers.get(player.getUniqueId());
+            poster.notices.forEach((notice, entities) -> entities.forEach(entity -> {
+                if (Objects.equals(own, notice)) player.showEntity(regions.plugin(), entity);
+                else player.hideEntity(regions.plugin(), entity);
+            }));
+        }
+    }
+
+    /** What the towns need, then the contracts of the day. */
+    private List<Record> notices(@Nullable Alliance alliance) {
+        List<Record> notices = new ArrayList<>(regions.plugin().getTownContracts().of(alliance));
+        notices.addAll(regions.contracts().of(alliance));
+        return notices;
     }
 
     /** Which contract hangs in a place, or -1 for none. They take turns when there are more than places. */
@@ -111,29 +185,43 @@ public final class ContractBoards implements Listener {
         return index < contracts ? index : -1;
     }
 
-    private static void remove(Poster poster) {
-        poster.entities().forEach(Entity::remove);
-    }
-
-    private List<Entity> draw(Location base, @Nullable Contract contract) {
+    private List<Entity> draw(Location base, @Nullable Record notice) {
         List<Entity> entities = new ArrayList<>();
-        entities.add(PosterArt.paper(base));
-        entities.add(PosterArt.clickArea(base));
-        if (contract == null) {
+        if (notice instanceof TownContract town) {
+            drawTown(base, town, entities);
+            return entities;
+        }
+        if (!(notice instanceof Contract contract)) {
             entities.add(PosterArt.text(base, 0.9, 0.4f, LivingRegions.text("board.empty").color(PosterArt.INK)));
             return entities;
         }
-        entities.add(PosterArt.spawn(PosterArt.at(base, 1.35, 0.06), ItemDisplay.class, icon -> {
-            icon.setItemStack(new ItemStack(icon(contract.task())));
-            icon.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            icon.setTransformation(PosterArt.shape(new Vector3f(), new Vector3f(0.5f, 0.5f, 0.05f)));
-        }));
+        entities.add(icon(base, icon(contract.task())));
         Region region = regions.plugin().getRegionManager().getRegionById(contract.region());
-        LivingConfig.Band band = regions.config().contracts().band(contract.band());
         entities.add(PosterArt.text(base, 0.8, 0.45f, contract.task().displayName().color(PosterArt.INK).decorate(TextDecoration.BOLD)));
         if (region != null) entities.add(PosterArt.text(base, 0.5, 0.34f, Component.text(region.getName(true), PosterArt.INK)));
-        entities.add(PosterArt.text(base, 0.2, 0.3f, LivingRegions.text("board.level", Component.text(band.from()), Component.text(band.to())).color(PosterArt.INK)));
+        if (contract.minLevel() > 0) {
+            entities.add(PosterArt.text(base, 0.2, 0.3f, LivingRegions.text("board.level", Component.text(contract.minLevel()), Component.text(contract.maxLevel())).color(PosterArt.INK)));
+        }
         return entities;
+    }
+
+    private void drawTown(Location base, TownContract contract, List<Entity> entities) {
+        TownContracts service = regions.plugin().getTownContracts();
+        Faction faction = service.faction(contract);
+        EconomyRules.Delivery delivery = service.delivery(contract.resource());
+        if (faction == null || delivery == null) return;
+        entities.add(icon(base, delivery.item()));
+        entities.add(PosterArt.text(base, 0.8, 0.45f, contract.resource().displayName().color(PosterArt.INK).decorate(TextDecoration.BOLD)));
+        entities.add(PosterArt.text(base, 0.5, 0.34f, Component.text(faction.getName(), PosterArt.INK)));
+        entities.add(PosterArt.text(base, 0.2, 0.3f, LivingRegions.text("board.reward", Component.text(contract.unpaid())).color(PosterArt.INK)));
+    }
+
+    private static Entity icon(Location base, Material material) {
+        return PosterArt.spawn(PosterArt.at(base, 1.35, 0.06), ItemDisplay.class, icon -> {
+            icon.setItemStack(new ItemStack(material));
+            icon.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            icon.setTransformation(PosterArt.shape(new Vector3f(), new Vector3f(0.5f, 0.5f, 0.05f)));
+        });
     }
 
     private static Material icon(Contract.Task task) {
@@ -152,10 +240,12 @@ public final class ContractBoards implements Listener {
     private boolean click(Player player, Entity clicked, boolean open) {
         if (!(clicked instanceof Interaction)) return false;
         for (Poster poster : shown.values()) {
-            if (!poster.entities().contains(clicked)) continue;
+            if (!poster.paper.contains(clicked)) continue;
             if (open) {
-                regions.contracts().arrive(player, poster.board());
-                LivingUi.showContracts(player, poster.board());
+                Record notice = poster.readers.get(player.getUniqueId());
+                regions.contracts().arrive(player, poster.board);
+                if (notice instanceof TownContract town) LivingUi.showDeliveries(player, poster.board, town.id());
+                else LivingUi.showContracts(player, poster.board, notice instanceof Contract contract ? contract.id() : null);
             }
             return true;
         }

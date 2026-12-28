@@ -35,6 +35,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -44,7 +45,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/** The contracts of a day and who has done them. Each alliance has its own for each band of levels. */
+/** The contracts of a day and who has done them. Each alliance has its own, the same for all levels. */
 public final class Contracts {
 
     private static final double RUNNING_SPEED = 330;
@@ -53,7 +54,8 @@ public final class Contracts {
     private final LivingRegions regions;
     private final File file;
     private final ContractBoards boards;
-    private final Map<String, List<Contract>> written = new TreeMap<>();
+    /** By alliance. */
+    private final Map<Integer, List<Contract>> written = new TreeMap<>();
     /** By character. */
     private final Map<UUID, Set<String>> done = new HashMap<>();
     private final Map<UUID, String> carrying = new HashMap<>();
@@ -73,8 +75,9 @@ public final class Contracts {
         return regions.config().contracts();
     }
 
-    private static String key(Alliance alliance, int band) {
-        return alliance.getId() + "/" + band;
+    /** Whether the boards are blank although they should not be. */
+    boolean isBlank() {
+        return rules().enabled() && written.isEmpty();
     }
 
     /** Writes new contracts for everyone. Those of the day before are gone. */
@@ -84,22 +87,22 @@ public final class Contracts {
         carrying.clear();
         if (!rules().enabled()) return;
         for (Alliance alliance : regions.plugin().getAllianceCache()) {
-            for (Band band : rules().bands()) {
-                long seed = regions.day() * 1_000_003L + alliance.getId() * 1009L + band.from();
-                List<Contract> plan = ContractPlanner.plan(offers(alliance, band, new Random(~seed)), rules(), seed);
-                List<Contract> named = new ArrayList<>();
-                for (int i = 0; i < plan.size(); i++) named.add(plan.get(i).withId(regions.day() + "-" + key(alliance, band.from()).replace('/', '-') + "-" + i));
-                written.put(key(alliance, band.from()), named);
-            }
+            long seed = regions.day() * 1_000_003L + alliance.getId() * 1009L;
+            List<Contract> plan = ContractPlanner.plan(offers(alliance, new Random(~seed)), rules(), seed);
+            List<Contract> named = new ArrayList<>();
+            for (int i = 0; i < plan.size(); i++) named.add(plan.get(i).withId(regions.day() + "-" + alliance.getId() + "-" + i));
+            named.sort(Comparator.comparingInt(Contract::minLevel));
+            written.put(alliance.getId(), named);
         }
     }
 
-    private List<ContractPlanner.Offer> offers(Alliance alliance, Band band, Random random) {
+    private List<ContractPlanner.Offer> offers(Alliance alliance, Random random) {
         List<ContractPlanner.Offer> offers = new ArrayList<>();
         List<RegionalRecipe> recipes = regions.recipes();
         for (Region region : regions.activeRegions()) {
             Theme theme = regions.theme(region);
-            if (theme == null || !(region instanceof PvERegion pve) || !band.overlaps(pve.getLowerLevelBound(), Math.max(pve.getLowerLevelBound(), pve.getUpperLevelBound()))) continue;
+            if (theme == null || !(region instanceof PvERegion pve)) continue;
+            int lower = Math.max(1, pve.getLowerLevelBound());
             boolean foreign = region.getAlliance() != alliance;
             Leader leader = regions.leaderIn(region.getId());
             for (RegionalRecipe recipe : recipes) {
@@ -112,7 +115,7 @@ public final class Contracts {
                 if (rules.leader() && leader != null) site = regions.hideout(leader);
                 if (site == null) continue;
                 Map<String, String> texts = LivingRegions.texts(region, theme, leader);
-                offers.add(new ContractPlanner.Offer(new Contract("", band.from(), Contract.Task.valueOf(rules.task().name()), region.getId(), recipe.id(), site.id(), "", foreign,
+                offers.add(new ContractPlanner.Offer(new Contract("", lower, Math.max(lower, pve.getUpperLevelBound()), Contract.Task.valueOf(rules.task().name()), region.getId(), recipe.id(), site.id(), "", foreign,
                         rules.group().players(), rules.group() == RegionalRules.Group.SOLO, rules.minutes(), text(recipe.name(), texts), text(rules.reason(), texts)),
                         rules.weight() * (1 + regions.threatValue(region) / 50)));
             }
@@ -124,7 +127,7 @@ public final class Contracts {
             boolean foreign = region.getAlliance() != alliance;
             double distance = own.stream().filter(board -> board != target).mapToDouble(board -> Math.hypot(board.x() - target.x(), board.z() - target.z())).min().orElse(0);
             String name = region.getName(true).replaceAll("[;=]", " ");
-            offers.add(new ContractPlanner.Offer(new Contract("", band.from(), Contract.Task.DELIVER, region.getId(), "", 0, target.id(), foreign, 1, true,
+            offers.add(new ContractPlanner.Offer(new Contract("", 0, 0, Contract.Task.DELIVER, region.getId(), "", 0, target.id(), foreign, 1, true,
                     Math.max(2, (int) Math.ceil(distance / RUNNING_SPEED)), new LocalText("Letters for " + name, "Briefe für " + name),
                     new LocalText("Take the letters to the board there.", "Bring die Briefe zur Tafel dort.")), DELIVERY_WEIGHT));
         }
@@ -164,13 +167,22 @@ public final class Contracts {
     public @NotNull List<Contract> of(@NotNull Player player) {
         Alliance alliance = alliance(player);
         if (alliance == null || !regions.config().enabled() || !rules().enabled()) return List.of();
-        return written.getOrDefault(key(alliance, rules().band(Mercenaries.level(player)).from()), List.of());
+        return written.getOrDefault(alliance.getId(), List.of());
     }
 
-    /** Everything on the boards of an alliance, for all levels. */
+    /** What a player has not done yet. */
+    public @NotNull List<Contract> openFor(@NotNull Player player) {
+        return of(player).stream().filter(contract -> !isDone(player, contract)).toList();
+    }
+
+    /** Whether a player is strong enough for a contract. With stronger company it counts for the others too. */
+    public boolean isInReach(@NotNull Player player, @NotNull Contract contract) {
+        return contract.isInReach(Mercenaries.level(player), rules().reach());
+    }
+
+    /** Everything on the boards of an alliance. */
     @NotNull List<Contract> of(@Nullable Alliance alliance) {
-        if (alliance == null) return List.of();
-        return rules().bands().stream().flatMap(band -> written.getOrDefault(key(alliance, band.from()), List.of()).stream()).toList();
+        return alliance == null ? List.of() : written.getOrDefault(alliance.getId(), List.of());
     }
 
     public boolean isDone(@NotNull Player player, @NotNull Contract contract) {
@@ -185,7 +197,7 @@ public final class Contracts {
 
     /** What a player still has to do at a place, or null. */
     @Nullable Contract openAt(@NotNull Player player, int site) {
-        return of(player).stream().filter(contract -> contract.task() != Contract.Task.DELIVER && siteOf(contract) == site && !isDone(player, contract)).findFirst().orElse(null);
+        return of(player).stream().filter(contract -> contract.task() != Contract.Task.DELIVER && siteOf(contract) == site && !isDone(player, contract) && isInReach(player, contract)).findFirst().orElse(null);
     }
 
     /** A contract for a leader follows them to their hideout. */
@@ -258,6 +270,7 @@ public final class Contracts {
         if (supplies > 0) given.add(LivingRegions.text("reward.supplies", Component.text(supplies)));
         LivingRegions.tell(List.of(player), "contract.done", Component.text(contract.name().in(player.locale())), Component.join(JoinConfiguration.commas(true), given));
         player.playSound(player.getLocation(), Sound.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1, 1);
+        boards.update();
     }
 
     /** The war chest has a daily limit per player, which counts here too. */
@@ -291,7 +304,8 @@ public final class Contracts {
     }
 
     public @NotNull Reward reward(@NotNull Player player, @NotNull Contract contract) {
-        Band band = rules().band(contract.band());
+        // By the level of the player, so that helping weaker ones pays as well.
+        Band band = rules().band(Mercenaries.level(player));
         double factor = contract.players() > 1 ? 1 + rules().groupBonus() : 1;
         Region region = regions.plugin().getRegionManager().getRegionById(contract.region());
         double xp = factor;
@@ -308,6 +322,7 @@ public final class Contracts {
         ConfigurationSection lists = saved.getConfigurationSection("written");
         if (lists != null) {
             for (String key : lists.getKeys(false)) {
+                if (!key.matches("\\d+")) continue;
                 ConfigurationSection list = lists.getConfigurationSection(key);
                 List<Contract> contracts = new ArrayList<>();
                 if (list != null) {
@@ -319,7 +334,7 @@ public final class Contracts {
                         }
                     }
                 }
-                written.put(key, contracts);
+                written.put(Integer.valueOf(key), contracts);
             }
         }
         ConfigurationSection finished = saved.getConfigurationSection("done");

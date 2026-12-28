@@ -56,7 +56,7 @@ public final class FactionEconomyUi {
     private static final List<String> PAGES = List.of("overview", "population", "resources", "good", "buildings-town", "buildings-ready",
             "buildings-all", "site", "settings");
     private static final List<String> LIVING_PAGES = List.of("living-contracts", "living-contracts-closed", "living-contracts-empty", "living-wanted", "living-wanted-empty",
-            "living-regions", "living-regions-empty");
+            "living-regions", "living-regions-empty", "living-towns", "living-towns-officer", "living-towns-empty", "living-towns-empty-officer");
     private static final List<String> WAR_PAGES = List.of("war-map", "war-map-officer", "war-region", "war-region-officer",
             "war-score", "war-score-officer", "war-alliance", "war-alliance-officer", "war-edicts", "war-edicts-officer", "war-front", "war-supply", "war-chest");
 
@@ -195,7 +195,7 @@ public final class FactionEconomyUi {
     /** A page of the window with contracts, wanted leaders and regions, which are all one step on the way back. */
     public Rhea.DialogBuilder livingPage(Player player, String id, Component subtitle, Consumer<Player> refresh) {
         Rhea.DialogBuilder page = shell(player, subtitle, id, "living_header").route("living", refresh).live();
-        for (String tab : List.of("contracts", "wanted", "regions")) put(page, "nav_" + tab, tr(player, "living_" + tab));
+        for (String tab : List.of("contracts", "towns", "wanted", "regions")) put(page, "nav_" + tab, tr(player, "living_" + tab));
         return page;
     }
 

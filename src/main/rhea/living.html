@@ -5,12 +5,14 @@
     <div class="header-title" data-rhea-slot="header"></div><div class="faction-name" data-rhea-slot="faction"></div></header>
   <aside>
     <div class="nav" data-rhea-action="go:contracts" data-rhea-selected="contracts"><img src="icons/scroll.svg" alt=""><span data-rhea-slot="nav_contracts"></span></div>
+    <div class="nav" data-rhea-action="go:towns" data-rhea-selected="towns"><img src="icons/chest.svg" alt=""><span data-rhea-slot="nav_towns"></span></div>
     <div class="nav" data-rhea-action="go:wanted" data-rhea-selected="wanted"><img src="icons/skull.svg" alt=""><span data-rhea-slot="nav_wanted"></span></div>
     <div class="nav" data-rhea-action="go:regions" data-rhea-selected="regions"><img src="icons/map.svg" alt=""><span data-rhea-slot="nav_regions"></span></div>
   </aside>
 
   <section class="view" data-rhea-selected="empty">
     <div class="nothing"></div><div class="ic nothing-icon" data-rhea-icon="empty_icon"></div><div class="nothing-text" data-rhea-slot="empty_text"></div>
+    <div class="btn main post" data-rhea-selected="officer" data-rhea-action="contract:post"><span data-rhea-slot="post"></span></div>
   </section>
 
   <section class="view" data-rhea-selected="contract-list">
@@ -33,6 +35,7 @@
     <div class="reward reward-2" data-rhea-group><div class="ic reward-icon" data-rhea-icon="reward_icon_2"></div><div class="reward-value" data-rhea-slot="reward_value_2"></div><div class="reward-label" data-rhea-slot="reward_label_2"></div></div>
     <div class="reward reward-3" data-rhea-group><div class="ic reward-icon" data-rhea-icon="reward_icon_3"></div><div class="reward-value" data-rhea-slot="reward_value_3"></div><div class="reward-label" data-rhea-slot="reward_label_3"></div></div>
     <div class="btn main do" data-rhea-selected="open" data-rhea-action="contract:do"><span data-rhea-slot="do"></span></div>
+    <div class="btn main post" data-rhea-selected="officer" data-rhea-action="contract:post"><span data-rhea-slot="post"></span></div>
     <div class="ic state-icon" data-rhea-selected="closed" data-rhea-icon="state_icon"></div><div class="state" data-rhea-selected="closed" data-rhea-slot="state"></div>
   </section>
 

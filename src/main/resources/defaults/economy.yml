@@ -37,6 +37,17 @@ deliveries:
   BRICKS: { item: BRICKS, itemsPerUnit: 1 }
   CANDLES: { item: CANDLE, itemsPerUnit: 1 }
 
+# Contracts leaders and officers post on the contract boards: the town pays players of its alliance for goods.
+# The reward leaves the treasury when a contract is posted. What is left over after the last day goes back.
+townContracts:
+  enabled: true
+  # Open contracts per town.
+  perTown: 5
+  days: 7
+  # Most units in one contract, and most Herone for one unit.
+  maximumUnits: 1000
+  maximumPerUnit: 5
+
 # Towns whose members have all been away for a long time. Off by default.
 disbanding:
   enabled: false

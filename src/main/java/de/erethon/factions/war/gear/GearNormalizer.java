@@ -49,6 +49,7 @@ public class GearNormalizer implements Listener {
     private final Set<UUID> normalized = new HashSet<>();
     private final Set<UUID> pending = new HashSet<>();
     private final Map<UUID, Integer> requestedItemLevels = new HashMap<>();
+    private final Map<UUID, Integer> regionItemLevels = new HashMap<>();
 
     public GearNormalizer(@NotNull Factions plugin) {
         this.plugin = plugin;
@@ -78,13 +79,26 @@ public class GearNormalizer implements Listener {
         refresh(player);
     }
 
+    /** Lowers better gear to the level a player is brought down to in a region. A level of 0 or less removes it again. */
+    public void setRegionItemLevel(@NotNull Player player, int itemLevel) {
+        Integer wanted = itemLevel > 0 && plugin.getGearNormalizationConfig().enabled() ? Math.min(itemLevel, GearNormalizationConfig.MAX_ITEM_LEVEL) : null;
+        Integer before = wanted == null ? regionItemLevels.remove(player.getUniqueId()) : regionItemLevels.put(player.getUniqueId(), wanted);
+        if (!java.util.Objects.equals(before, wanted)) {
+            refresh(player);
+        }
+    }
+
     private @Nullable GearNormalizationConfig configFor(@NotNull Player player) {
         GearNormalizationConfig config = plugin.getGearNormalizationConfig();
         if (isActive(player)) {
             return config;
         }
         Integer itemLevel = requestedItemLevels.get(player.getUniqueId());
-        return itemLevel == null ? null : new GearNormalizationConfig(true, itemLevel, true, config.capOrbs());
+        if (itemLevel != null) {
+            return new GearNormalizationConfig(true, itemLevel, true, config.capOrbs());
+        }
+        Integer regionLevel = regionItemLevels.get(player.getUniqueId());
+        return regionLevel == null ? null : new GearNormalizationConfig(true, regionLevel, false, config.capOrbs());
     }
 
     public boolean isActive(@NotNull Player player) {
@@ -275,7 +289,8 @@ public class GearNormalizer implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         boolean requested = requestedItemLevels.remove(event.getPlayer().getUniqueId()) != null;
-        if (normalized.remove(event.getPlayer().getUniqueId()) || requested) {
+        boolean lowered = regionItemLevels.remove(event.getPlayer().getUniqueId()) != null;
+        if (normalized.remove(event.getPlayer().getUniqueId()) || requested || lowered) {
             clear(event.getPlayer());
         }
     }

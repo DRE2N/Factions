@@ -7,12 +7,12 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 /** Counts and takes items by their Hephaestus or Minecraft ID. */
-final class Items {
+public final class Items {
 
     private Items() {
     }
 
-    static int count(@NotNull Player player, @NotNull String id) {
+    public static int count(@NotNull Player player, @NotNull String id) {
         int count = 0;
         for (ItemStack stack : player.getInventory().getStorageContents()) {
             if (matches(stack, id)) count += stack.getAmount();
@@ -20,7 +20,7 @@ final class Items {
         return count;
     }
 
-    static void take(@NotNull Player player, @NotNull String id, int amount) {
+    public static void take(@NotNull Player player, @NotNull String id, int amount) {
         ItemStack[] contents = player.getInventory().getStorageContents();
         for (int slot = 0; slot < contents.length && amount > 0; slot++) {
             ItemStack stack = contents[slot];

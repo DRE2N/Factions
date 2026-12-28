@@ -6,6 +6,8 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.data.db.dao.FStateDao;
+import de.erethon.factions.economy.contract.TownContract;
+import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.entity.FLegalEntity;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
@@ -205,6 +207,21 @@ public class FDatabaseManager extends EDatabaseManager {
                 )
                 """);
 
+            handle.execute("""
+                CREATE TABLE IF NOT EXISTS f_town_contracts (
+                    id UUID PRIMARY KEY,
+                    faction_id INTEGER NOT NULL,
+                    alliance_id INTEGER NOT NULL,
+                    author UUID NOT NULL,
+                    resource TEXT NOT NULL,
+                    amount INTEGER NOT NULL,
+                    delivered INTEGER NOT NULL DEFAULT 0,
+                    reward BIGINT NOT NULL,
+                    paid BIGINT NOT NULL DEFAULT 0,
+                    expires BIGINT NOT NULL
+                )
+                """);
+
             handle.execute("INSERT INTO f_schema_version (version) VALUES (1) ON CONFLICT (version) DO NOTHING");
         }), asyncExecutor);
     }
@@ -386,6 +403,46 @@ public class FDatabaseManager extends EDatabaseManager {
     public void saveWarHistoryEntry(WarHistory.Entry entry, String state) {
         awaitReady();
         stateDao.upsertWarHistory(entry.getEndDate(), state);
+    }
+
+    public List<TownContract> loadTownContracts() {
+        awaitReady();
+        return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM f_town_contracts")
+                .map((rs, ctx) -> {
+                    Resource resource = Resource.getById(rs.getString("resource"));
+                    return resource == null ? null : new TownContract(rs.getObject("id", UUID.class), rs.getInt("faction_id"), rs.getInt("alliance_id"),
+                            rs.getObject("author", UUID.class), resource, rs.getInt("amount"), rs.getInt("delivered"), rs.getLong("reward"), rs.getLong("paid"), rs.getLong("expires"));
+                })
+                .list()).stream().filter(java.util.Objects::nonNull).toList();
+    }
+
+    public CompletableFuture<Void> insertTownContract(TownContract contract) {
+        return CompletableFuture.runAsync(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO f_town_contracts (id, faction_id, alliance_id, author, resource, amount, reward, expires)
+                VALUES (:id, :faction, :alliance, :author, :resource, :amount, :reward, :expires)
+                """)
+                .bind("id", contract.id()).bind("faction", contract.faction()).bind("alliance", contract.alliance()).bind("author", contract.author())
+                .bind("resource", contract.resource().getId()).bind("amount", contract.amount()).bind("reward", contract.reward()).bind("expires", contract.expires())
+                .execute()), asyncExecutor);
+    }
+
+    /** Adds to what has been delivered and paid. Changes may arrive in any order. */
+    public void changeTownContract(UUID id, int units, long pay) {
+        logged(CompletableFuture.runAsync(() -> jdbi.useHandle(handle -> handle.createUpdate(
+                "UPDATE f_town_contracts SET delivered = delivered + :units, paid = paid + :pay WHERE id = :id")
+                .bind("units", units).bind("pay", pay).bind("id", id).execute()), asyncExecutor), id);
+    }
+
+    public void deleteTownContract(UUID id) {
+        logged(CompletableFuture.runAsync(() -> jdbi.useHandle(handle -> handle.createUpdate("DELETE FROM f_town_contracts WHERE id = :id")
+                .bind("id", id).execute()), asyncExecutor), id);
+    }
+
+    private static void logged(CompletableFuture<Void> change, UUID contract) {
+        change.exceptionally(error -> {
+            FLogger.ERROR.log("Could not save the town contract " + contract + ": " + error.getMessage());
+            return null;
+        });
     }
 
     private void saveFactionEconomy(Faction faction, String state) {

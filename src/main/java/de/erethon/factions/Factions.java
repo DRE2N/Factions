@@ -268,6 +268,7 @@ public final class Factions extends EPlugin {
         shutDown("dead lands", deadLandsService, DeadLandsService::shutdown);
         shutDown("homes", homeService, HomeService::shutdown);
         shutDown("recruitment", recruitmentService, RecruitmentService::shutdown);
+        shutDown("town contracts", townContracts, de.erethon.factions.economy.contract.TownContracts::shutdown);
         shutDown("living regions", livingRegions, LivingRegions::shutdown);
         livingRegions = null;
         shutDown("landsturm", landsturm, de.erethon.factions.war.landsturm.Landsturm::shutdown);
@@ -303,6 +304,7 @@ public final class Factions extends EPlugin {
     private RecruitmentService recruitmentService;
     /** Null without QuestsXL. */
     private @Nullable LivingRegions livingRegions;
+    private de.erethon.factions.economy.contract.TownContracts townContracts;
     private AtmosphereService atmosphereService;
 
     public DeadLandsService getDeadLandsService() {
@@ -375,6 +377,7 @@ public final class Factions extends EPlugin {
         landsturm = new de.erethon.factions.war.landsturm.Landsturm(this, new File(WAR, "landsturm-data.yml"));
         mercenaries = new de.erethon.factions.war.landsturm.Mercenaries(this, new File(WAR, "mercenaries-data.yml"));
         loadLandsturm();
+        townContracts = new de.erethon.factions.economy.contract.TownContracts(this);
         if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL")) {
             livingRegions = new LivingRegions(this, readLivingConfig());
             register(livingRegions);
@@ -1208,6 +1211,10 @@ public final class Factions extends EPlugin {
 
     public @NotNull FPolicyConfig getFPolicyConfig() {
         return fPolicyConfig;
+    }
+
+    public @NotNull de.erethon.factions.economy.contract.TownContracts getTownContracts() {
+        return townContracts;
     }
 
     public @NotNull FDatabaseManager getDatabaseManager() {

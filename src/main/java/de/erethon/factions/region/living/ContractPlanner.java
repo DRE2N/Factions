@@ -19,7 +19,7 @@ final class ContractPlanner {
     private ContractPlanner() {
     }
 
-    /** Keeps to the numbers of the rules where the offers allow it, and mixes tasks and regions. The same seed gives the same contracts. */
+    /** Keeps to the numbers of the rules where the offers allow it, and mixes tasks, regions and levels. The same seed gives the same contracts. */
     static @NotNull List<Contract> plan(@NotNull List<Offer> offers, @NotNull LivingConfig.ContractRules rules, long seed) {
         Random random = new Random(seed);
         int amount = rules.home() + rules.foreign();
@@ -27,6 +27,7 @@ final class ContractPlanner {
         int[] groups = {rules.solo(), Math.max(0, amount - rules.solo() - rules.group()), rules.group()};
         Map<Contract.Task, Integer> tasks = new HashMap<>();
         Map<Integer, Integer> regions = new HashMap<>();
+        Map<LivingConfig.Band, Integer> levels = new HashMap<>();
         Set<Integer> sites = new HashSet<>();
         List<Offer> left = new ArrayList<>(offers);
         Map<Offer, Double> luck = new HashMap<>();
@@ -43,6 +44,11 @@ final class ContractPlanner {
                 if (groups[group(contract)] <= 0) score *= 0.05;
                 score /= 1 + 3 * tasks.getOrDefault(contract.task(), 0);
                 score /= 1 + regions.getOrDefault(contract.region(), 0);
+                if (contract.minLevel() > 0) {
+                    LivingConfig.Band band = rules.band(contract.minLevel());
+                    // Everyone can do the lowest ones, but beginners nothing else.
+                    score /= 1 + (band == rules.bands().getFirst() ? 1 : 3) * levels.getOrDefault(band, 0);
+                }
                 if (score > bestScore) {
                     best = offer;
                     bestScore = score;
@@ -56,6 +62,7 @@ final class ContractPlanner {
             groups[group(contract)]--;
             tasks.merge(contract.task(), 1, Integer::sum);
             regions.merge(contract.region(), 1, Integer::sum);
+            if (contract.minLevel() > 0) levels.merge(rules.band(contract.minLevel()), 1, Integer::sum);
             if (contract.task() != Contract.Task.DELIVER) sites.add(contract.site());
         }
         return chosen;

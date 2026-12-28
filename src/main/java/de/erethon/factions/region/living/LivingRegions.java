@@ -75,6 +75,9 @@ public final class LivingRegions implements Listener {
     private static final int SITE_DISTANCE = 72;
     private static final int[] RINGS = {7, 12, 18, 26, 36, 46};
     private static final int RING_POINTS = 8;
+    /** Of this many points next to each other, the most open one is used. */
+    private static final int POINT_CHOICES = 4;
+    private static final int UNKNOWN_CLUTTER = 1000;
     private static final int MAX_SLOPE = 6;
     private static final long FAILED_START_MILLIS = 30_000;
 
@@ -258,6 +261,9 @@ public final class LivingRegions implements Listener {
             newDay(first);
         } else if (states.values().stream().noneMatch(state -> state.active) && sites.all().stream().anyMatch(site -> site.status() == Status.ACCEPTED)) {
             newDay(true);
+        } else if (contracts.isBlank()) {
+            contracts.write();
+            save();
         }
         // Nothing gets worse while nobody could do anything about it.
         if (!Bukkit.getOnlinePlayers().isEmpty()) passMinute();
@@ -580,19 +586,47 @@ public final class LivingRegions implements Listener {
         for (int radius : RINGS) {
             double turn = random.nextDouble() * Math.PI;
             for (int point = 0; point < RING_POINTS; point++) {
-                double angle = turn + 2 * Math.PI * point / RING_POINTS;
-                int x = site.x() + (int) Math.round(Math.cos(angle) * radius);
-                int z = site.z() + (int) Math.round(Math.sin(angle) * radius);
-                if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
-                Block block = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-                if (!block.isSolid() || Math.abs(block.getY() - site.y()) > MAX_SLOPE || !block.getRelative(0, 1, 0).isPassable() || !block.getRelative(0, 2, 0).isPassable()
-                        || block.getRelative(0, 1, 0).isLiquid() || plugin.getRegionManager().getRegionByLocation(block.getLocation()) != region) continue;
+                Block best = null;
+                int least = Integer.MAX_VALUE;
+                for (int choice = 0; choice < POINT_CHOICES; choice++) {
+                    double angle = turn + 2 * Math.PI * (point + choice / (double) POINT_CHOICES) / RING_POINTS;
+                    Block ground = ground(world, region, site, site.x() + (int) Math.round(Math.cos(angle) * radius), site.z() + (int) Math.round(Math.sin(angle) * radius));
+                    int clutter = ground == null ? Integer.MAX_VALUE : clutter(ground);
+                    if (clutter >= least) continue;
+                    best = ground;
+                    least = clutter;
+                }
+                if (best == null) continue;
                 String id = centerId(site) + "." + radius + "." + point;
-                places.add(new OfferedSite(place(id, site.world(), x, block.getY() + 1, z), Set.of("spot")));
-                places.add(new OfferedSite(place(id + ".ground", site.world(), x, block.getY(), z), Set.of("ground")));
+                places.add(new OfferedSite(place(id, site.world(), best.getX(), best.getY() + 1, best.getZ()), Set.of("spot")));
+                places.add(new OfferedSite(place(id + ".ground", site.world(), best.getX(), best.getY(), best.getZ()), Set.of("ground")));
             }
         }
         return places;
+    }
+
+    /** The block to stand on, or null if nobody can. */
+    private @Nullable Block ground(World world, Region region, Site site, int x, int z) {
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return null;
+        Block block = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        if (!block.isSolid() || Math.abs(block.getY() - site.y()) > MAX_SLOPE || !block.getRelative(0, 1, 0).isPassable() || !block.getRelative(0, 2, 0).isPassable()
+                || block.getRelative(0, 1, 0).isLiquid() || plugin.getRegionManager().getRegionByLocation(block.getLocation()) != region) return null;
+        return block;
+    }
+
+    /** How badly something that stands here can be seen: slopes, plants and leaves around it. */
+    private static int clutter(Block ground) {
+        int clutter = 0;
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if (!ground.getWorld().isChunkLoaded(ground.getX() + x >> 4, ground.getZ() + z >> 4)) return UNKNOWN_CLUTTER;
+                int slope = Math.abs(ground.getWorld().getHighestBlockYAt(ground.getX() + x, ground.getZ() + z, HeightMap.MOTION_BLOCKING_NO_LEAVES) - ground.getY());
+                clutter += Math.min(slope, 4) * 3;
+                if (!ground.getRelative(x, 1, z).isEmpty()) clutter++;
+                if (!ground.getRelative(x, 2, z).isEmpty()) clutter += 2;
+            }
+        }
+        return ground.getWorld().getHighestBlockYAt(ground.getX(), ground.getZ(), HeightMap.MOTION_BLOCKING) > ground.getY() ? clutter + 6 : clutter;
     }
 
     private static NamedLocation place(String id, String world, int x, int y, int z) {
@@ -604,7 +638,7 @@ public final class LivingRegions implements Listener {
         int players = Math.max(recipe.rules().group().players(), Math.max(1, near.size()));
         int lower = region instanceof PvERegion pve ? Math.max(1, pve.getLowerLevelBound()) : 1;
         int upper = region instanceof PvERegion pve ? Math.max(lower, pve.getUpperLevelBound()) : lower;
-        int level = Math.clamp((int) Math.round(near.stream().mapToInt(Mercenaries::level).average().orElse(lower)), lower, upper);
+        int level = Math.clamp((int) Math.round(near.stream().mapToInt(Mercenaries::level).map(own -> region instanceof PvERegion pve ? pve.fightingLevel(own) : own).average().orElse(lower)), lower, upper);
         double health = 1 + 0.5 * (players - 1);
         double damage = 1;
         double speed = 1;

@@ -211,13 +211,8 @@ public class FPlayerListener implements Listener {
         if (region == null) {
             return -1;
         }
-        if (region instanceof PvERegion pve && pve.getLowerLevelBound() != -1 && pve.getUpperLevelBound() != -1) {
-            if (character.getLevel() <= pve.getUpperLevelBound()) {
-                return -1;
-            }
-            return pve.getLowerLevelBound() + Math.round((pve.getUpperLevelBound() - pve.getLowerLevelBound()) / 2.0f);
-        }
-        return -1;
+        int level = region instanceof PvERegion pve ? pve.fightingLevel(character.getLevel()) : character.getLevel();
+        return level == character.getLevel() ? -1 : level;
     }
 
     private void setScaledLevel(Player player, Region region) {
@@ -237,6 +232,8 @@ public class FPlayerListener implements Listener {
             if (pvp != normalizer.isActive(player)) {
                 normalizer.setActive(player, pvp);
             }
+            boolean quest = questScaledLevels.containsKey(player.getUniqueId());
+            normalizer.setRegionItemLevel(player, pvp || quest ? 0 : scaledLevel);
         }
     }
 

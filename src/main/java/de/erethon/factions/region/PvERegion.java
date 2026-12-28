@@ -89,6 +89,12 @@ public class PvERegion extends Region {
         return upperLevelBound;
     }
 
+    /** The level someone fights at here. Whoever is above the levels of the region is brought down to their middle. */
+    public int fightingLevel(int level) {
+        if (lowerLevelBound == -1 || upperLevelBound == -1 || level <= upperLevelBound) return level;
+        return lowerLevelBound + Math.round((upperLevelBound - lowerLevelBound) / 2.0f);
+    }
+
     /* Alliance influence */
 
     public void addInfluence(Alliance alliance, double amount) {

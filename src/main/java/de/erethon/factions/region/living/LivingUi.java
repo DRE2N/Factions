@@ -3,7 +3,12 @@ package de.erethon.factions.region.living;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.dialog.FDialogFactory;
+import de.erethon.factions.economy.EconomyRules;
+import de.erethon.factions.economy.contract.TownContract;
+import de.erethon.factions.economy.contract.TownContractDialogs;
+import de.erethon.factions.economy.contract.TownContracts;
 import de.erethon.factions.economy.gui.FactionEconomyUi;
+import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
 import de.erethon.factions.region.LazyChunk;
@@ -32,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import static de.erethon.factions.region.living.LivingRegions.text;
 
@@ -44,6 +50,7 @@ public final class LivingUi {
     private static final TextColor GOLD = TextColor.color(0xF0C878);
     private static final TextColor SOFT = TextColor.color(0xB9C2C2);
     private static final TextColor DIM = TextColor.color(0x7F8B8D);
+    private static final TextColor TOO_STRONG = TextColor.color(0xE0685F);
     private static final TextColor DONE = Threat.CALM.color();
     private static final TextColor CHOSEN = TextColor.color(0xC8323A);
     private static final TextColor TRACK = TextColor.color(0x0B0F11);
@@ -78,40 +85,50 @@ public final class LivingUi {
 
     /** @param board the one the player stands at, or null anywhere else */
     public static void showContracts(@NotNull Player player, @Nullable Board board) {
-        showContracts(player, board, null, 0);
+        showContracts(player, board, null);
+    }
+
+    /** @param chosen the contract to show, or null for the first open one */
+    static void showContracts(@NotNull Player player, @Nullable Board board, @Nullable String chosen) {
+        LivingRegions living = living();
+        if (living == null) return;
+        List<String> ids = living.contracts().openFor(player).stream().map(Contract::id).toList();
+        showContracts(player, board, chosen, Math.max(0, ids.indexOf(chosen)) / PER_PAGE);
     }
 
     private static void showContracts(Player player, @Nullable Board board, @Nullable String chosen, int wantedPage) {
         LivingRegions living = living();
         if (living == null) return;
         Contracts contracts = living.contracts();
-        List<Contract> all = contracts.of(player);
-        if (all.isEmpty()) {
-            showEmpty(player, board, "living-contracts-empty", "scroll", alliance(player) == null ? "no_alliance" : "no_contracts", clicker -> showContracts(clicker, board, null, 0));
+        List<Contract> open = contracts.openFor(player);
+        int total = contracts.of(player).size();
+        if (open.isEmpty()) {
+            showEmpty(player, board, "living-contracts-empty", "scroll", alliance(player) == null ? "no_alliance" : total > 0 ? "all_done" : "no_contracts", clicker -> showContracts(clicker, board, null, 0));
             return;
         }
-        Contract contract = all.stream().filter(other -> other.id().equals(chosen)).findFirst()
-                .orElseGet(() -> all.stream().filter(other -> !contracts.isDone(player, other)).findFirst().orElse(all.getFirst()));
-        int shown = clampPage(wantedPage, all.size());
-        boolean done = contracts.isDone(player, contract);
+        Contract contract = open.stream().filter(other -> other.id().equals(chosen)).findFirst()
+                .orElseGet(() -> open.stream().filter(other -> contracts.isInReach(player, other)).findFirst().orElse(open.getFirst()));
+        int shown = clampPage(wantedPage, open.size());
         boolean carrying = contracts.isCarrying(player, contract);
-        boolean take = !done && contract.task() == Task.DELIVER && !carrying && board != null && !board.id().equals(contract.board());
+        boolean take = contract.task() == Task.DELIVER && !carrying && board != null && !board.id().equals(contract.board());
         // Letters only lead somewhere once they have been picked up.
         Location place = contracts.destination(contract);
-        boolean way = !done && !take && (contract.task() != Task.DELIVER || carrying) && place != null && place.getWorld().equals(player.getWorld());
+        boolean way = !take && (contract.task() != Task.DELIVER || carrying) && place != null && place.getWorld().equals(player.getWorld());
 
         Rhea.DialogBuilder page = page(player, take || way ? "living-contracts" : "living-contracts-closed", board,
                 clicker -> showContracts(clicker, board, contract.id(), shown));
-        for (int i = 0; i < PER_PAGE && shown * PER_PAGE + i < all.size(); i++) row(player, page, i, all.get(shown * PER_PAGE + i), contract, board, shown);
-        pager(player, page, shown, all.size(), (clicker, next) -> showContracts(clicker, board, contract.id(), next));
-        long finished = all.stream().filter(other -> contracts.isDone(player, other)).count();
-        page.slot("done_text", tr(player, "done_count", Component.text(finished), Component.text(all.size())));
-        page.meter("done_bar", track((double) finished / all.size(), DONE));
+        for (int i = 0; i < PER_PAGE && shown * PER_PAGE + i < open.size(); i++) row(player, page, i, open.get(shown * PER_PAGE + i), contract, board, shown);
+        pager(player, page, shown, open.size(), (clicker, next) -> showContracts(clicker, board, contract.id(), next));
+        int finished = total - open.size();
+        page.slot("done_text", tr(player, "done_count", Component.text(finished), Component.text(total)));
+        page.meter("done_bar", track((double) finished / total, DONE));
 
         Region region = region(contract.region());
-        page.icon("task_icon", icon(contract.task()), done ? DIM : NamedTextColor.WHITE);
+        page.icon("task_icon", icon(contract.task()), NamedTextColor.WHITE);
         page.slot("contract_name", Component.text(contract.name().in(player.locale())));
-        page.slot("contract_task", local(player, contract.task().displayName()).append(Component.text(region == null ? "" : "  ·  " + region.getName(true), SOFT)));
+        page.slot("contract_task", local(player, contract.task().displayName()).append(Component.text(region == null ? "" : "  ·  " + region.getName(true), SOFT))
+                .append(contract.minLevel() <= 0 ? Component.empty() : Component.text("  ·  ", SOFT).append(tr(player, "levels", Component.text(contract.minLevel()), Component.text(contract.maxLevel()))
+                        .color(contracts.isInReach(player, contract) ? SOFT : TOO_STRONG))));
         page.slot("reason", Component.text(contract.reason().in(player.locale())));
         if (region != null) {
             Threat threat = living.threat(region);
@@ -147,24 +164,21 @@ public final class LivingUi {
                 if (target != null) lead(clicker, target, contract.name().in(clicker.locale()));
             });
         } else {
-            page.icon("state_icon", done ? "check" : contract.task() == Task.DELIVER ? "mail" : "alert", done ? DONE : GOLD);
-            page.slot("state", tr(player, done ? "done" : contract.task() == Task.DELIVER && !carrying ? "fetch" : "elsewhere"));
+            page.icon("state_icon", contract.task() == Task.DELIVER ? "mail" : "alert", GOLD);
+            page.slot("state", tr(player, contract.task() == Task.DELIVER && !carrying ? "fetch" : "elsewhere"));
         }
         page.show(player);
     }
 
     private static void row(Player player, Rhea.DialogBuilder page, int i, Contract contract, Contract chosen, @Nullable Board board, int shown) {
         LivingRegions living = living();
-        boolean done = living.contracts().isDone(player, contract);
+        boolean dim = !living.contracts().isInReach(player, contract);
         Region region = region(contract.region());
-        page.icon("row_icon_" + i, icon(contract.task()), done ? DIM : NamedTextColor.WHITE);
-        page.slot("row_name_" + i, Component.text(contract.name().in(player.locale()), done ? DIM : NamedTextColor.WHITE));
-        if (region != null) page.slot("row_region_" + i, Component.text(region.getName(true), done ? DIM : living.threat(region).color()));
-        if (done) page.icon("row_state_" + i, "check", DONE);
-        else {
-            page.slot("row_far_" + i, Component.text(distance(player, living.contracts().destination(contract))));
-            if (contract.players() > 1) page.icon("row_state_" + i, "users", SOFT);
-        }
+        page.icon("row_icon_" + i, icon(contract.task()), dim ? DIM : NamedTextColor.WHITE);
+        page.slot("row_name_" + i, Component.text(contract.name().in(player.locale()), dim ? DIM : NamedTextColor.WHITE));
+        if (region != null) page.slot("row_region_" + i, Component.text(region.getName(true), dim ? DIM : living.threat(region).color()));
+        page.slot("row_far_" + i, dim ? tr(player, "from_level", Component.text(contract.minLevel())).color(TOO_STRONG) : Component.text(distance(player, living.contracts().destination(contract))));
+        if (contract.players() > 1) page.icon("row_state_" + i, "users", SOFT);
         if (contract.id().equals(chosen.id())) page.meter("row_mark_" + i, 1, CHOSEN);
         page.action("contract:" + i, clicker -> showContracts(clicker, board, contract.id(), shown));
     }
@@ -195,6 +209,83 @@ public final class LivingUi {
         }
         Component readable = FactionEconomyUi.printable(name);
         return id.startsWith("minecraft:") || !id.contains(":") ? readable.hoverEvent(item.asHoverEvent()) : readable;
+    }
+
+    // What the towns need
+
+    /** @param chosen the contract to show, or null for the first one */
+    public static void showDeliveries(@NotNull Player player, @Nullable Board board, @Nullable UUID chosen) {
+        List<TownContract> all = Factions.get().getTownContracts().of(alliance(player));
+        int index = 0;
+        for (int i = 0; i < all.size(); i++) if (all.get(i).id().equals(chosen)) index = i;
+        showDeliveries(player, board, chosen, index / PER_PAGE);
+    }
+
+    private static void showDeliveries(Player player, @Nullable Board board, @Nullable UUID chosen, int wantedPage) {
+        TownContracts towns = Factions.get().getTownContracts();
+        List<TownContract> all = towns.of(alliance(player));
+        boolean officer = towns.mayPost(player);
+        if (all.isEmpty()) {
+            Rhea.DialogBuilder empty = page(player, officer ? "living-towns-empty-officer" : "living-towns-empty", board, clicker -> showDeliveries(clicker, board, null, 0))
+                    .icon("empty_icon", "chest", DIM).slot("empty_text", tr(player, alliance(player) == null ? "no_alliance" : "no_towns"));
+            if (officer) post(player, empty, board);
+            empty.show(player);
+            return;
+        }
+        TownContract contract = all.stream().filter(other -> other.id().equals(chosen)).findFirst().orElse(all.getFirst());
+        int shown = clampPage(wantedPage, all.size());
+        Rhea.DialogBuilder page = page(player, officer ? "living-towns-officer" : "living-towns", board, clicker -> showDeliveries(clicker, board, contract.id(), shown));
+        for (int i = 0; i < PER_PAGE && shown * PER_PAGE + i < all.size(); i++) {
+            TownContract other = all.get(shown * PER_PAGE + i);
+            boolean full = towns.room(other) <= 0;
+            page.icon("row_icon_" + i, other.resource().getId(), full ? DIM : NamedTextColor.WHITE);
+            page.slot("row_name_" + i, local(player, other.resource().displayName()).color(full ? DIM : NamedTextColor.WHITE));
+            page.slot("row_region_" + i, Component.text(towns.faction(other).getName(), full ? DIM : SOFT));
+            page.slot("row_far_" + i, Component.text(number(player, other.unpaid()), full ? DIM : GOLD));
+            page.icon("row_state_" + i, "coins", full ? DIM : GOLD);
+            if (other.id().equals(contract.id())) page.meter("row_mark_" + i, 1, CHOSEN);
+            page.action("contract:" + i, clicker -> showDeliveries(clicker, board, other.id(), shown));
+        }
+        pager(player, page, shown, all.size(), (clicker, next) -> showDeliveries(clicker, board, contract.id(), next));
+
+        Faction faction = towns.faction(contract);
+        EconomyRules.Delivery delivery = towns.delivery(contract.resource());
+        long perUnit = delivery.itemsPerUnit();
+        Location home = faction.getFHome() != null ? faction.getFHome() : middle(faction.getCoreRegion());
+        page.icon("task_icon", contract.resource().getId(), NamedTextColor.WHITE);
+        page.slot("contract_name", local(player, contract.resource().displayName()));
+        page.slot("contract_task", Component.text(faction.getName(), SOFT));
+        page.slot("reason", tr(player, "town_goods", FactionEconomyUi.printable(TownContractDialogs.itemName(player, delivery.item())))
+                .append(Component.newline()).append(tr(player, "town_where")));
+        page.icon("threat_icon", "chest", SOFT);
+        page.slot("threat_value", Component.text(number(player, contract.open() * perUnit)));
+        page.slot("threat_label", tr(player, "town_open"));
+        page.meter("threat_bar", track((double) contract.delivered() / contract.amount(), DONE));
+        page.icon("way_icon", "pin", SOFT);
+        page.slot("way_value", Component.text(distance(player, home)));
+        page.slot("way_label", tr(player, "way_label"));
+        if (home != null && home.getWorld().equals(player.getWorld())) page.action("tile:way", clicker -> lead(clicker, home, faction.getName()));
+        page.icon("group_icon", "user", SOFT);
+        page.slot("group_value", Component.text(number(player, towns.held(player, contract))));
+        page.slot("group_label", tr(player, "town_held"));
+        long hours = Math.max(1, (contract.expires() - System.currentTimeMillis()) / 3_600_000);
+        page.icon("time_icon", "clock", SOFT);
+        page.slot("time_value", tr(player, hours < 48 ? "town_hours" : "town_days", Component.text(hours < 48 ? hours : hours / 24)));
+        page.slot("time_label", tr(player, "town_left"));
+        page.slot("reward_heading", tr(player, "reward"));
+        reward(page, 0, "coins", number(player, contract.unpaid()), tr(player, "town_herones"));
+        page.slot("do", tr(player, "town_deliver"));
+        page.action("contract:do", clicker -> TownContractDialogs.show(clicker, contract.id(), board));
+        if (officer) post(player, page, board);
+        page.show(player);
+    }
+
+    private static void post(Player player, Rhea.DialogBuilder page, @Nullable Board board) {
+        page.slot("post", tr(player, "town_post")).action("contract:post", clicker -> TownContractDialogs.choose(clicker, board));
+    }
+
+    private static String number(Player player, long value) {
+        return NumberFormat.getIntegerInstance(player.locale()).format(value);
     }
 
     // Leaders
@@ -296,7 +387,7 @@ public final class LivingUi {
 
     /** How many contracts a player still has to do in a region. */
     public static long openContracts(@NotNull Player player, @NotNull LivingRegions living, @NotNull Region region) {
-        return living.contracts().of(player).stream().filter(contract -> contract.region() == region.getId() && !living.contracts().isDone(player, contract)).count();
+        return living.contracts().of(player).stream().filter(contract -> contract.region() == region.getId() && !living.contracts().isDone(player, contract) && living.contracts().isInReach(player, contract)).count();
     }
 
     public static @NotNull Component standing(@NotNull LivingRegions living, @NotNull Region region, @Nullable Alliance alliance) {
@@ -326,6 +417,7 @@ public final class LivingUi {
         Component subtitle = alliance == null ? Component.empty() : Component.text(alliance.getName().replace('_', ' '));
         return FactionEconomyUi.get().livingPage(player, id, subtitle, refresh)
                 .action("go:contracts", clicker -> showContracts(clicker, board, null, 0))
+                .action("go:towns", clicker -> showDeliveries(clicker, board, null))
                 .action("go:wanted", clicker -> showWanted(clicker, board, 0))
                 .action("go:regions", clicker -> showRegions(clicker, board, 0));
     }
@@ -407,7 +499,7 @@ public final class LivingUi {
     /** Where there is something to do in a region: an open contract, else the leader, else its middle. */
     private static @Nullable Location target(Player player, LivingRegions living, Region region) {
         Location contract = living.contracts().of(player).stream()
-                .filter(other -> other.region() == region.getId() && other.task() != Task.DELIVER && !living.contracts().isDone(player, other))
+                .filter(other -> other.region() == region.getId() && other.task() != Task.DELIVER && !living.contracts().isDone(player, other) && living.contracts().isInReach(player, other))
                 .map(living.contracts()::destination).filter(place -> place != null && place.getWorld().equals(player.getWorld()))
                 .min(Comparator.comparingDouble(place -> place.distanceSquared(player.getLocation()))).orElse(null);
         if (contract != null) return contract;

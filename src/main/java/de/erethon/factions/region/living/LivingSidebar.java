@@ -79,7 +79,7 @@ final class LivingSidebar implements ScoreboardLines {
         List<Goal> contracts = new ArrayList<>();
         for (Contract contract : living.contracts().of(player)) {
             if (contract.region() != region.getId() || contract.task() == Contract.Task.DELIVER || living.contracts().isDone(player, contract)
-                    || !goals.isEmpty() && living.isLeaderRecipe(contract.recipe())) continue;
+                    || !living.contracts().isInReach(player, contract) || !goals.isEmpty() && living.isLeaderRecipe(contract.recipe())) continue;
             Location place = living.contracts().destination(contract);
             if (place == null || !place.getWorld().equals(player.getWorld())) continue;
             contracts.add(new Goal(Component.text(contract.name().in(player.locale()), NamedTextColor.WHITE),

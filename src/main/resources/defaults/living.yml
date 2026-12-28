@@ -55,14 +55,17 @@ incidents:
 
 contracts:
   enabled: true
-  # A day, in the own regions and in those of others.
-  home: 3
-  foreign: 2
+  # For the whole alliance each day, in its own regions and in those of others.
+  home: 5
+  foreign: 3
   # For one player, and for a group. The rest is for any number.
-  solo: 2
-  group: 1
+  solo: 3
+  group: 2
   groupBonus: 0.5
-  # Players of these levels get the same contracts.
+  # Everyone sees all contracts. Regions bring stronger players down to their level.
+  # Weaker ones can start those that begin at most this many levels above them.
+  reach: 2
+  # Pay by the level of the player.
   # xp is a percentage of a level.
   bands:
     - { from: 1, to: 5, xp: 3, supplies: 1, items: { "minecraft:bread": 4 } }
