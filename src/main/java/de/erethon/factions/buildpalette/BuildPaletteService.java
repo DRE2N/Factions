@@ -76,7 +76,6 @@ public final class BuildPaletteService {
             faction.getStorage().removeResource(palette.resource(), cost.units());
             manager.recordFreeStack(uuid, palette);
             give(player, block, palette.stackSize());
-            de.erethon.factions.Factions.get().getWarCampaign().award(de.erethon.factions.Factions.get().getFPlayerCache().getByPlayer(player), de.erethon.factions.war.campaign.TrackEvent.PALETTE_STACK);
             done.run();
             return;
         }
@@ -106,7 +105,6 @@ public final class BuildPaletteService {
                     }
                     storage.removeResource(palette.resource(), cost.units());
                     give(player, block, palette.stackSize());
-                    de.erethon.factions.Factions.get().getWarCampaign().award(de.erethon.factions.Factions.get().getFPlayerCache().getByPlayer(player), de.erethon.factions.war.campaign.TrackEvent.PALETTE_STACK);
                     player.sendMessage(Component.translatable("factions.depot.paid", Component.text(price)));
                     done.run();
                 }));

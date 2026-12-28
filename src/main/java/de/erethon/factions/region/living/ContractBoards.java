@@ -199,7 +199,9 @@ public final class ContractBoards implements Listener {
         Region region = regions.plugin().getRegionManager().getRegionById(contract.region());
         entities.add(PosterArt.text(base, 0.8, 0.45f, contract.task().displayName().color(PosterArt.INK).decorate(TextDecoration.BOLD)));
         if (region != null) entities.add(PosterArt.text(base, 0.5, 0.34f, Component.text(region.getName(true), PosterArt.INK)));
-        if (contract.minLevel() > 0) {
+        if (Hotspot.is(contract)) {
+            entities.add(PosterArt.text(base, 0.2, 0.34f, LivingRegions.text("hotspot.label").color(PosterArt.INK).decorate(TextDecoration.BOLD)));
+        } else if (contract.minLevel() > 0) {
             entities.add(PosterArt.text(base, 0.2, 0.3f, LivingRegions.text("board.level", Component.text(contract.minLevel()), Component.text(contract.maxLevel())).color(PosterArt.INK)));
         }
         return entities;

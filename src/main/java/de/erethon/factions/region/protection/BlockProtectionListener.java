@@ -67,14 +67,20 @@ public class BlockProtectionListener implements Listener {
         forbidIfInProtectedTerritory(event, event.getPlayer(), event.getBlock(), FMessage.PROTECTION_CANNOT_BUILD_FACTION);
     }
 
+    /** Nothing may blow up what towns have built. War regions have rules of their own. */
+    private boolean isSafeFromExplosions(Block block) {
+        Region region = plugin.getRegionManager().getRegionByChunk(block.getChunk());
+        return region instanceof ClaimableRegion && region.isOwned() || getContainerSite(block) != null;
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
-        event.blockList().removeIf(block -> getContainerSite(block) != null);
+        event.blockList().removeIf(this::isSafeFromExplosions);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent event) {
-        event.blockList().removeIf(block -> getContainerSite(block) != null);
+        event.blockList().removeIf(this::isSafeFromExplosions);
     }
 
     @EventHandler(ignoreCancelled = true)

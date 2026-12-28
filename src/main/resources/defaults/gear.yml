@@ -2,7 +2,7 @@
 # Edited in Hermes -> Factions -> War Gear.
 #
 # Equipped gear has its base stats rescaled from its own item level to the baseline item level,
-# keeping how good the roll was.
+# keeping how good the roll was unless equalStats is on.
 enabled: true
 # Item level all gear is normalized to.
 baselineItemLevel: 20
@@ -10,3 +10,9 @@ baselineItemLevel: 20
 liftLowerGear: true
 # Orbs are scaled to the baseline in the same way.
 capOrbs: true
+# Lucky rolls and reinforcing count for nothing, so only the choice of items and orbs matters.
+equalStats: true
+# Players without armor in a slot get the stats of these pieces: helmet, chestplate, leggings, boots.
+loan:
+  light: ["erethon:hardened_helmet", "erethon:hardened_chestplate", "erethon:hardened_leggings", "erethon:hardened_boots"]
+  heavy: ["erethon:steel_helmet", "erethon:steel_chestplate", "erethon:steel_leggings", "erethon:steel_boots"]

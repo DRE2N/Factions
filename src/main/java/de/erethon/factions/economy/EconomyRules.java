@@ -1,5 +1,8 @@
 package de.erethon.factions.economy;
 
+import de.erethon.factions.Factions;
+import de.erethon.factions.buildpalette.BlockConversion;
+import de.erethon.factions.economy.project.ProjectRules;
 import de.erethon.factions.economy.resource.Resource;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -24,7 +27,7 @@ import java.util.Map;
  * @param disbanding    what happens to towns whose members have all been away for a long time
  */
 public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean memberView, int deliveryBatch,
-                           @NotNull Map<Resource, Delivery> deliveries, @NotNull TownContracts townContracts,
+                           @NotNull Map<Resource, Delivery> deliveries, @NotNull TownContracts townContracts, @NotNull ProjectRules projects,
                            @NotNull Disbanding disbanding) {
 
     /**
@@ -75,7 +78,7 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
     }
 
     public static @NotNull EconomyRules defaults() {
-        return new EconomyRules(true, new Upkeep(false, 3, 25, 1.3, 0.25), true, 64, Map.of(), new TownContracts(true, 5, 7, 1000, 5),
+        return new EconomyRules(true, new Upkeep(false, 3, 25, 1.3, 0.25), true, 64, Map.of(), new TownContracts(true, 5, 7, 1000, 20), ProjectRules.defaults(),
                 new Disbanding(false, 21, 0.5, 25, 14, 90, true));
     }
 
@@ -99,7 +102,27 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
         }
         return new EconomyRules(config.getBoolean("offlineSafe", true), upkeep, config.getBoolean("memberView", true),
                 Math.clamp(config.getInt("deliveryBatch", 64), 1, 2304), deliveries,
-                townContracts(config.getConfigurationSection("townContracts"), d.townContracts()), disbanding(config.getConfigurationSection("disbanding"), d.disbanding()));
+                townContracts(config.getConfigurationSection("townContracts"), d.townContracts()), ProjectRules.load(config.getConfigurationSection("projects")), disbanding(config.getConfigurationSection("disbanding"), d.disbanding()));
+    }
+
+    /** The same rules, but nobody gets more units for an item than the builder's depot takes for it. */
+    public @NotNull EconomyRules withDepotPrices(@NotNull Map<Material, Double> cheapest) {
+        Map<Resource, Delivery> fair = new EnumMap<>(Resource.class);
+        deliveries.forEach((resource, delivery) -> fair.put(resource, new Delivery(delivery.item(),
+                Math.max(delivery.itemsPerUnit(), BlockConversion.leastItemsPerUnit(delivery.item(), cheapest)))));
+        return new EconomyRules(offlineSafe, upkeep, memberView, deliveryBatch, fair, townContracts, projects, disbanding);
+    }
+
+    /** Deliveries that give more units than the same items cost at the builder's depot. */
+    public @NotNull List<String> depotProblems(@NotNull Map<Material, Double> cheapest) {
+        List<String> problems = new ArrayList<>();
+        deliveries.forEach((resource, delivery) -> {
+            int least = BlockConversion.leastItemsPerUnit(delivery.item(), cheapest);
+            if (delivery.itemsPerUnit() < least) {
+                problems.add("deliveries." + resource.name() + ": " + delivery.item().name() + " also comes from the builder's depot, so one unit needs at least " + least + " of them.");
+            }
+        });
+        return problems;
     }
 
     private static @NotNull TownContracts townContracts(@Nullable ConfigurationSection s, @NotNull TownContracts d) {
@@ -159,9 +182,10 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
                     problems.add("townContracts." + key + " must be a whole number between 1 and " + most + ".");
                 }
             });
-            double price = town.getDouble("maximumPerUnit", 5);
+            double price = town.getDouble("maximumPerUnit", 20);
             if (price < 0.01 || price > 10_000) problems.add("townContracts.maximumPerUnit must be between 0.01 and 10000.");
         }
+        ProjectRules.validate(config.getConfigurationSection("projects"), problems);
         ConfigurationSection dis = config.getConfigurationSection("disbanding");
         if (dis != null) {
             for (String key : List.of("inactiveDays", "protectionDays", "ruinDays")) {
@@ -201,6 +225,9 @@ public record EconomyRules(boolean offlineSafe, @NotNull Upkeep upkeep, boolean 
                 }
             }
         }
+        // The palettes of the builder's depot are only known on a running server.
+        Factions plugin = Factions.get();
+        if (problems.isEmpty() && plugin != null) problems.addAll(load(config).depotProblems(plugin.depotPrices()));
         return problems;
     }
 }

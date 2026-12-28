@@ -7,6 +7,7 @@ import de.erethon.factions.economy.EconomyRules;
 import de.erethon.factions.economy.contract.TownContract;
 import de.erethon.factions.economy.contract.TownContractDialogs;
 import de.erethon.factions.economy.contract.TownContracts;
+import de.erethon.factions.economy.project.TownProject;
 import de.erethon.factions.economy.gui.FactionEconomyUi;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
@@ -107,7 +108,7 @@ public final class LivingUi {
             return;
         }
         Contract contract = open.stream().filter(other -> other.id().equals(chosen)).findFirst()
-                .orElseGet(() -> open.stream().filter(other -> contracts.isInReach(player, other)).findFirst().orElse(open.getFirst()));
+                .orElseGet(() -> open.stream().filter(other -> contracts.isInReach(player, other) && !contracts.isDone(player, other)).findFirst().orElse(open.getFirst()));
         int shown = clampPage(wantedPage, open.size());
         boolean carrying = contracts.isCarrying(player, contract);
         boolean take = contract.task() == Task.DELIVER && !carrying && board != null && !board.id().equals(contract.board());
@@ -119,7 +120,7 @@ public final class LivingUi {
                 clicker -> showContracts(clicker, board, contract.id(), shown));
         for (int i = 0; i < PER_PAGE && shown * PER_PAGE + i < open.size(); i++) row(player, page, i, open.get(shown * PER_PAGE + i), contract, board, shown);
         pager(player, page, shown, open.size(), (clicker, next) -> showContracts(clicker, board, contract.id(), next));
-        int finished = total - open.size();
+        long finished = contracts.of(player).stream().filter(other -> contracts.isDone(player, other)).count();
         page.slot("done_text", tr(player, "done_count", Component.text(finished), Component.text(total)));
         page.meter("done_bar", track((double) finished / total, DONE));
 
@@ -142,13 +143,23 @@ public final class LivingUi {
         page.slot("way_value", Component.text(distance(player, place)));
         page.slot("way_label", tr(player, "way_label"));
         if (place != null) page.hover("tile:way", RheaTip.of(tr(player, "way_label")).icon("pin", GOLD).value(tr(player, "place"), Component.text(place.getBlockX() + ", " + place.getBlockZ())));
-        page.icon("group_icon", contract.solo() && contract.players() <= 1 ? "user" : "users", SOFT);
-        page.slot("group_value", tr(player, contract.players() > 1 ? "group" : contract.solo() ? "solo" : "any", Component.text(contract.players())));
-        page.slot("group_label", tr(player, "players"));
-        page.icon("time_icon", "clock", SOFT);
-        page.slot("time_value", tr(player, "minutes", Component.text(contract.minutes())));
-        page.slot("time_label", tr(player, "time"));
-        rewards(player, page, contracts.reward(player, contract));
+        Hotspot hotspot = Hotspot.is(contract) ? contracts.hotspot() : null;
+        page.icon("group_icon", contract.solo() && contract.players() <= 1 ? "user" : "users", hotspot == null ? SOFT : GOLD);
+        page.icon("time_icon", "clock", hotspot == null ? SOFT : GOLD);
+        if (hotspot == null) {
+            page.slot("group_value", tr(player, contract.players() > 1 ? "group" : contract.solo() ? "solo" : "any", Component.text(contract.players())));
+            page.slot("group_label", tr(player, "players"));
+            page.slot("time_value", tr(player, "minutes", Component.text(contract.minutes())));
+            page.slot("time_label", tr(player, "time"));
+        } else {
+            long now = System.currentTimeMillis();
+            page.slot("group_value", Component.text(hotspot.coming()));
+            page.slot("group_label", tr(player, "coming"));
+            page.slot("time_value", tr(player, "minutes_left", Component.text(hotspot.minutesLeft(now))));
+            page.slot("time_label", hotspot.hasBegun(now) ? tr(player, "ends_in") : tr(player, "starts_in"));
+        }
+        if (contracts.isDone(player, contract)) page.slot("reward_heading", tr(player, "already_done"));
+        else rewards(player, page, contracts.reward(player, contract));
 
         if (take) {
             page.slot("do", tr(player, "take"));
@@ -161,7 +172,9 @@ public final class LivingUi {
             page.action("contract:do", clicker -> {
                 // The team may have moved the place since the window was opened.
                 Location target = contracts.destination(contract);
-                if (target != null) lead(clicker, target, contract.name().in(clicker.locale()));
+                if (target == null) return;
+                contracts.join(clicker, contract.site());
+                lead(clicker, target, contract.name().in(clicker.locale()));
             });
         } else {
             page.icon("state_icon", contract.task() == Task.DELIVER ? "mail" : "alert", GOLD);
@@ -175,8 +188,10 @@ public final class LivingUi {
         boolean dim = !living.contracts().isInReach(player, contract);
         Region region = region(contract.region());
         page.icon("row_icon_" + i, icon(contract.task()), dim ? DIM : NamedTextColor.WHITE);
-        page.slot("row_name_" + i, Component.text(contract.name().in(player.locale()), dim ? DIM : NamedTextColor.WHITE));
-        if (region != null) page.slot("row_region_" + i, Component.text(region.getName(true), dim ? DIM : living.threat(region).color()));
+        boolean hotspot = Hotspot.is(contract);
+        page.slot("row_name_" + i, Component.text(contract.name().in(player.locale()), dim ? DIM : hotspot ? GOLD : NamedTextColor.WHITE));
+        if (hotspot) page.slot("row_region_" + i, tr(player, "hotspot").color(dim ? DIM : GOLD));
+        else if (region != null) page.slot("row_region_" + i, Component.text(region.getName(true), dim ? DIM : living.threat(region).color()));
         page.slot("row_far_" + i, dim ? tr(player, "from_level", Component.text(contract.minLevel())).color(TOO_STRONG) : Component.text(distance(player, living.contracts().destination(contract))));
         if (contract.players() > 1) page.icon("row_state_" + i, "users", SOFT);
         if (contract.id().equals(chosen.id())) page.meter("row_mark_" + i, 1, CHOSEN);
@@ -251,12 +266,14 @@ public final class LivingUi {
         Faction faction = towns.faction(contract);
         EconomyRules.Delivery delivery = towns.delivery(contract.resource());
         long perUnit = delivery.itemsPerUnit();
+        TownProject project = contract.project() == null ? null : Factions.get().getTownProjects().get(contract.project());
         Location home = faction.getFHome() != null ? faction.getFHome() : middle(faction.getCoreRegion());
         page.icon("task_icon", contract.resource().getId(), NamedTextColor.WHITE);
         page.slot("contract_name", local(player, contract.resource().displayName()));
         page.slot("contract_task", Component.text(faction.getName(), SOFT));
         page.slot("reason", tr(player, "town_goods", FactionEconomyUi.printable(TownContractDialogs.itemName(player, delivery.item())))
-                .append(Component.newline()).append(tr(player, "town_where")));
+                .append(Component.newline()).append(project == null ? tr(player, "town_where")
+                        : tr(player, "town_project", FactionEconomyUi.printable(Component.text(project.title())))));
         page.icon("threat_icon", "chest", SOFT);
         page.slot("threat_value", Component.text(number(player, contract.open() * perUnit)));
         page.slot("threat_label", tr(player, "town_open"));

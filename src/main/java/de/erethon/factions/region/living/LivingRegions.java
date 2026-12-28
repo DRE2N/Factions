@@ -265,6 +265,7 @@ public final class LivingRegions implements Listener {
             contracts.write();
             save();
         }
+        contracts.updateHotspot();
         // Nothing gets worse while nobody could do anything about it.
         if (!Bukkit.getOnlinePlayers().isEmpty()) passMinute();
         if (++minutes % 60 == 0) settleInfluence();
@@ -462,6 +463,8 @@ public final class LivingRegions implements Listener {
             if (site == null || running.values().stream().anyMatch(other -> other.site() == site.id())
                     || running.values().stream().filter(other -> other.region() == region.getId()).count() >= config.incidents().perRegion()) continue;
             if (siteReadyAt.getOrDefault(site.id(), 0L) > now) continue;
+            contracts.join(player, site.id());
+            if (contracts.opensIn(site.id()) > 0) continue;
             Contract contract = contracts.openAt(player, site.id());
             RegionalRecipe recipe = null;
             if (isHideout(leaderIn(region.getId()), site) && (contract == null || !leaderHeld.contains(site.id()))) recipe = leaderRecipe(player, region, site);
@@ -521,6 +524,10 @@ public final class LivingRegions implements Listener {
 
     static boolean isPlaying(@NotNull Player player) {
         return player.getGameMode() == GameMode.SURVIVAL || player.getGameMode() == GameMode.ADVENTURE;
+    }
+
+    boolean isBusy(int site) {
+        return running.values().stream().anyMatch(run -> run.site() == site);
     }
 
     /** How long nothing starts at a place, in milliseconds. */
@@ -729,7 +736,7 @@ public final class LivingRegions implements Listener {
             LivingConfig.InfluenceRules rules = config.influence();
             alliances.forEach((alliance, count) -> Influence.add(pve.getAllAllianceInfluences(), alliance, Math.min(rules.maximumPerIncident(), count * rules.perPlayer())));
         }
-        contracts.completed(players, region, Contract.Task.valueOf(run.recipe().rules().task().name()));
+        contracts.completed(players, region, run.site(), Contract.Task.valueOf(run.recipe().rules().task().name()));
         Leader leader = run.leader() == 0 ? null : leaders.get(run.leader());
         if (leader != null) {
             defeat(leader, region);

@@ -92,6 +92,8 @@ final class LivingSidebar implements ScoreboardLines {
     /** Why nothing happens although the player is there, or what it is. */
     private Component here(Player player, Goal goal) {
         if (!LivingRegions.isPlaying(player)) return text(player, "sidebar.mode");
+        long opens = living.contracts().opensIn(goal.site());
+        if (opens > 0) return text(player, "sidebar.opens", Component.text(opens));
         long rest = living.restOf(goal.site());
         return rest <= 0 ? goal.kind() : text(player, "sidebar.rest", Component.text((rest + 59_999) / 60_000));
     }

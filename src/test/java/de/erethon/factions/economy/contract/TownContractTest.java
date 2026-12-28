@@ -18,7 +18,7 @@ class TownContractTest {
         for (int run = 0; run < 2000; run++) {
             int amount = 1 + random.nextInt(300);
             long reward = 1 + random.nextInt(900);
-            TownContract contract = new TownContract(UUID.randomUUID(), 1, 1, UUID.randomUUID(), Resource.GRAIN, amount, 0, reward, 0, 0);
+            TownContract contract = new TownContract(UUID.randomUUID(), 1, 1, UUID.randomUUID(), Resource.GRAIN, amount, 0, reward, 0, 0, null);
             while (contract.open() > 0) {
                 int units = 1 + random.nextInt(contract.open());
                 long pay = contract.pay(units);

@@ -268,7 +268,8 @@ public final class CampaignConfig {
         ConfigurationSection points = config.getConfigurationSection("tracks.points");
         if (points != null) {
             for (String key : points.getKeys(false)) {
-                if (TrackEvent.byKey(key) == null) {
+                // Files from before town projects still have points for stacks from the depot. They do nothing.
+                if (TrackEvent.byKey(key) == null && !key.equals("paletteStack")) {
                     errors.add("tracks.points: unknown event '" + key + "'.");
                 }
             }

@@ -2,11 +2,15 @@ package de.erethon.factions.war.gear;
 
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import de.erethon.factions.Factions;
+import de.erethon.hecate.Hecate;
+import de.erethon.hecate.data.HCharacter;
+import de.erethon.hephaestus.Hephaestus;
 import de.erethon.hephaestus.items.HItem;
 import de.erethon.hephaestus.items.HItemStack;
 import de.erethon.hephaestus.items.upgrades.HAttributeModifyingUpgrade;
 import de.erethon.hephaestus.items.upgrades.HRolledUpgrade;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -59,8 +63,9 @@ public class GearNormalizer implements Listener {
     public void setActive(@NotNull Player player, boolean active) {
         boolean wanted = active && plugin.getGearNormalizationConfig().enabled();
         if (wanted) {
-            normalized.add(player.getUniqueId());
+            boolean arrived = normalized.add(player.getUniqueId());
             refresh(player);
+            if (arrived) tellLoan(player);
         } else if (normalized.remove(player.getUniqueId())) {
             refresh(player);
         }
@@ -95,10 +100,10 @@ public class GearNormalizer implements Listener {
         }
         Integer itemLevel = requestedItemLevels.get(player.getUniqueId());
         if (itemLevel != null) {
-            return new GearNormalizationConfig(true, itemLevel, true, config.capOrbs());
+            return new GearNormalizationConfig(true, itemLevel, true, config.capOrbs(), false, GearNormalizationConfig.Loan.NONE);
         }
         Integer regionLevel = regionItemLevels.get(player.getUniqueId());
-        return regionLevel == null ? null : new GearNormalizationConfig(true, regionLevel, false, config.capOrbs());
+        return regionLevel == null ? null : new GearNormalizationConfig(true, regionLevel, false, config.capOrbs(), false, GearNormalizationConfig.Loan.NONE);
     }
 
     public boolean isActive(@NotNull Player player) {
@@ -152,10 +157,16 @@ public class GearNormalizer implements Listener {
     /** The strength of a weapon multiplies everything, so it cannot be evened out with a difference. */
     private static double strengthFactor(@NotNull Player player, @NotNull GearNormalizationConfig config) {
         HItemStack weapon = HItemStack.getFromStack(player.getInventory().getItemInMainHand());
-        if (weapon == null || weapon.getItem() == null || !scales(weapon.getItemLevel(), config)) {
+        if (weapon == null || weapon.getItem() == null || !config.equalStats() && !scales(weapon.getItemLevel(), config)) {
             return 1;
         }
-        double current = expectedValue(weapon.getItem(), HItemStack.WEAPON_STRENGTH, weapon.getItemLevel());
+        double current = config.equalStats() ? weapon.getBaseAttributes().getOrDefault(HItemStack.WEAPON_STRENGTH, 0.0)
+                : expectedValue(weapon.getItem(), HItemStack.WEAPON_STRENGTH, weapon.getItemLevel());
+        if (config.equalStats() && !scales(weapon.getItemLevel(), config) && weapon.getItemLevel() != config.baselineItemLevel()) {
+            // Lower gear stays where it is, but still without rolls and reinforcing.
+            double own = expectedValue(weapon.getItem(), HItemStack.WEAPON_STRENGTH, weapon.getItemLevel());
+            return current <= 0 || own <= 0 ? 1 : own / current;
+        }
         double baseline = expectedValue(weapon.getItem(), HItemStack.WEAPON_STRENGTH, config.baselineItemLevel());
         return current <= 0 || baseline <= 0 ? 1 : baseline / current;
     }
@@ -166,6 +177,7 @@ public class GearNormalizer implements Listener {
 
     static @NotNull Map<Attribute, Double> computeDeltas(@NotNull Player player, @NotNull GearNormalizationConfig config) {
         Map<Attribute, Double> deltas = new HashMap<>();
+        lend(player, config, deltas);
         for (EquipmentSlot slot : SLOTS) {
             org.bukkit.inventory.ItemStack bukkitStack = player.getInventory().getItem(slot);
             if (bukkitStack == null || bukkitStack.isEmpty()) {
@@ -176,8 +188,11 @@ public class GearNormalizer implements Listener {
                 continue;
             }
             int level = hStack.getItemLevel();
-            if (scales(level, config)) {
-                HItem item = hStack.getItem();
+            HItem item = hStack.getItem();
+            if (config.equalStats()) {
+                int counted = scales(level, config) ? config.baselineItemLevel() : level;
+                hStack.getBaseAttributes().forEach((key, value) -> add(deltas, key, equalDelta(value, expectedValue(item, key, counted))));
+            } else if (scales(level, config)) {
                 for (Map.Entry<String, Double> entry : hStack.getBaseAttributes().entrySet()) {
                     double current = expectedValue(item, entry.getKey(), level);
                     double baseline = expectedValue(item, entry.getKey(), config.baselineItemLevel());
@@ -190,14 +205,17 @@ public class GearNormalizer implements Listener {
             if (config.capOrbs()) {
                 for (HRolledUpgrade upgrade : hStack.getUpgrades()) {
                     if (!(upgrade.getUpgrade() instanceof HAttributeModifyingUpgrade orb) || upgrade.getValues() == null
-                            || !scales(upgrade.getSourceItemLevel(), config)) {
+                            || !config.equalStats() && !scales(upgrade.getSourceItemLevel(), config)) {
                         continue;
                     }
+                    int counted = scales(upgrade.getSourceItemLevel(), config) ? config.baselineItemLevel() : upgrade.getSourceItemLevel();
                     orb.getAttributeDefinition().forEach((attribute, perLevel) -> attribute.unwrapKey().ifPresent(id -> {
                         String key = id.identifier().toString();
                         double current = expectedValue(perLevel, upgrade.getSourceItemLevel());
-                        double baseline = expectedValue(perLevel, config.baselineItemLevel());
-                        if (current > 0 && baseline > 0) {
+                        double baseline = expectedValue(perLevel, counted);
+                        if (config.equalStats()) {
+                            upgrade.getValues().getDouble(key).ifPresent(value -> add(deltas, key, equalDelta(value, baseline)));
+                        } else if (current > 0 && baseline > 0) {
                             upgrade.getValues().getDouble(key).ifPresent(value -> add(deltas, key, value * (baseline / current - 1)));
                         }
                     }));
@@ -205,6 +223,42 @@ public class GearNormalizer implements Listener {
             }
         }
         return deltas;
+    }
+
+    /** What is missing from a value to the usual one, or what it has too much. Nothing if the item does not say what is usual. */
+    static double equalDelta(double value, double usual) {
+        return usual < 0 ? 0 : usual - value;
+    }
+
+    /** Players without armor get the stats of the loaned one. It is not an item, so nobody can keep or sell it. */
+    private static void lend(Player player, GearNormalizationConfig config, Map<Attribute, Double> deltas) {
+        List<String> loan = loanFor(player, config);
+        for (int i = 0; i < loan.size(); i++) {
+            HItem item = isBare(player, SLOTS.get(i)) ? Hephaestus.getItem(loan.get(i)) : null;
+            if (item == null || !item.hasBaseAttributes()) continue;
+            for (String key : item.getBaseAttributeDefinitions().keySet()) {
+                add(deltas, key, Math.max(0, expectedValue(item, key, config.baselineItemLevel())));
+            }
+        }
+    }
+
+    private static List<String> loanFor(Player player, GearNormalizationConfig config) {
+        HCharacter character = Hecate.getInstance().getDatabaseManager().getCurrentCharacter(player);
+        if (character == null || character.getTraitline() == null) return List.of();
+        List<String> loan = character.getTraitline().getArmorTags().contains("armor.light") ? config.loan().light() : config.loan().heavy();
+        return loan.size() == GearNormalizationConfig.Loan.PIECES ? loan : List.of();
+    }
+
+    private static boolean isBare(Player player, EquipmentSlot slot) {
+        org.bukkit.inventory.ItemStack worn = player.getInventory().getItem(slot);
+        return worn == null || worn.isEmpty();
+    }
+
+    /** Tells a player in a war zone which armor they have on loan. */
+    private void tellLoan(Player player) {
+        GearNormalizationConfig config = plugin.getGearNormalizationConfig();
+        long pieces = loanFor(player, config).isEmpty() ? 0 : SLOTS.subList(0, GearNormalizationConfig.Loan.PIECES).stream().filter(slot -> isBare(player, slot)).count();
+        if (pieces > 0) player.sendMessage(Component.translatable("factions.war.gear.loan", Component.text(pieces)));
     }
 
     /** Expected roll of an attribute at an item level: the weighted mean of the range midpoints. */

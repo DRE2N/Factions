@@ -52,6 +52,7 @@ public class BuildPaletteManager {
         }
         FLogger.INFO.log("Loaded " + palettes.size() + " build palettes.");
         loadUsage();
+        if (Factions.get() != null) Factions.get().applyDepotPrices();
     }
 
     public @NotNull Collection<BuildPalette> getPalettes() {

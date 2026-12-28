@@ -2,6 +2,7 @@ package de.erethon.factions.economy.contract;
 
 import de.erethon.factions.economy.resource.Resource;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -13,9 +14,10 @@ import java.util.UUID;
  * @param delivered units that have arrived
  * @param reward    herones for the whole amount
  * @param paid      herones that have been paid out
+ * @param project   the town project the goods are for, or null if they go into the storage
  */
 public record TownContract(@NotNull UUID id, int faction, int alliance, @NotNull UUID author, @NotNull Resource resource, int amount, int delivered,
-                           long reward, long paid, long expires) {
+                           long reward, long paid, long expires, @Nullable UUID project) {
 
     /** Units that are still missing. */
     public int open() {
@@ -33,6 +35,6 @@ public record TownContract(@NotNull UUID id, int faction, int alliance, @NotNull
 
     /** With this much more delivered and paid, or less for negative numbers. */
     public @NotNull TownContract with(int units, long pay) {
-        return new TownContract(id, faction, alliance, author, resource, amount, delivered + units, reward, paid + pay, expires);
+        return new TownContract(id, faction, alliance, author, resource, amount, delivered + units, reward, paid + pay, expires, project);
     }
 }

@@ -1,6 +1,7 @@
 package de.erethon.factions.economy.contract;
 
 import de.erethon.factions.Factions;
+import de.erethon.factions.buildpalette.BuildPaletteManager;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.economy.EconomyRules;
 import de.erethon.factions.economy.FEconomy;
@@ -33,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * Contracts that towns give out for goods. The reward leaves the treasury when a contract is posted and waits on an
@@ -45,7 +47,7 @@ public final class TownContracts {
 
     /** Why someone cannot deliver. */
     public enum Problem {
-        GONE, OTHER_ALLIANCE, OWN, TOO_FAR, STORAGE_FULL, NO_GOODS;
+        GONE, OTHER_ALLIANCE, OWN, TOO_FAR, STORAGE_FULL, FROM_DEPOT, NO_GOODS;
 
         public @NotNull Component message() {
             return text("problem." + name().toLowerCase(java.util.Locale.ROOT));
@@ -103,7 +105,7 @@ public final class TownContracts {
     }
 
     public long count(@NotNull Faction faction) {
-        return contracts.values().stream().filter(contract -> contract.faction() == faction.getId()).count();
+        return contracts.values().stream().filter(contract -> contract.faction() == faction.getId() && contract.project() == null).count();
     }
 
     public boolean mayPost(@NotNull Player player) {
@@ -113,7 +115,7 @@ public final class TownContracts {
 
     public boolean mayWithdraw(@NotNull Player player, @NotNull TownContract contract) {
         Faction faction = faction(contract);
-        return faction != null && faction.isPrivileged(player);
+        return faction != null && contract.project() == null && faction.isPrivileged(player);
     }
 
     // Posting
@@ -126,9 +128,27 @@ public final class TownContracts {
             player.sendMessage(problem);
             return;
         }
-        if (!posting.add(faction.getId())) return;
+        long expires = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(rules().days());
+        post(player, faction, resource, amount, reward, expires, null, posted -> {
+            if (!posted) return;
+            faction.sendMessage(text("posted", Component.text(player.getName()), resource.displayName(), Component.text(reward)));
+            done.run();
+        });
+    }
+
+    /** Asks for one of the goods of a project. It hangs on the boards like all others. */
+    public void postForProject(@NotNull Player player, @NotNull Faction faction, @NotNull Resource resource, int amount, long reward, long expires, @NotNull UUID project,
+                               @NotNull Consumer<Boolean> done) {
+        post(player, faction, resource, amount, reward, expires, project, done);
+    }
+
+    private void post(Player player, Faction faction, Resource resource, int amount, long reward, long expires, @Nullable UUID project, Consumer<Boolean> done) {
+        if (!posting.add(faction.getId())) {
+            done.accept(false);
+            return;
+        }
         TownContract contract = new TownContract(UUID.randomUUID(), faction.getId(), faction.getAlliance().getId(), player.getUniqueId(), resource, amount, 0,
-                reward, 0, System.currentTimeMillis() + TimeUnit.DAYS.toMillis(rules().days()));
+                reward, 0, expires, project);
         // Saved before the money moves: without its money a contract pays nobody, but money without a contract would be lost.
         plugin.getDatabaseManager().insertTownContract(contract)
                 .thenCompose(saved -> transfer(faction.getUniqueId(), OwnerType.FACTION, contract.id(), OwnerType.SYSTEM, reward,
@@ -139,12 +159,12 @@ public final class TownContracts {
                         plugin.getDatabaseManager().deleteTownContract(contract.id());
                         if (!isBroke(error)) FLogger.ERROR.log("Could not post the contract of " + faction.getName() + ": " + error);
                         player.sendMessage(text(isBroke(error) ? "treasuryEmpty" : "failed", Component.text(reward)));
+                        done.accept(false);
                         return;
                     }
                     contracts.put(contract.id(), contract);
-                    faction.sendMessage(text("posted", Component.text(player.getName()), resource.displayName(), Component.text(reward)));
                     refreshBoards();
-                    done.run();
+                    done.accept(true);
                 }));
     }
 
@@ -180,6 +200,8 @@ public final class TownContracts {
 
     public int room(@NotNull TownContract contract) {
         Faction faction = faction(contract);
+        // The goods of a project are used up by it.
+        if (contract.project() != null) return contract.open();
         return faction == null ? 0 : faction.getStorage().getResourceLimit(contract.resource()) - faction.getStorage().getResource(contract.resource());
     }
 
@@ -191,7 +213,14 @@ public final class TownContracts {
         if (contract.author().equals(player.getUniqueId())) return Problem.OWN;
         if (!isThere(player, faction, board)) return Problem.TOO_FAR;
         if (room(contract) <= 0) return Problem.STORAGE_FULL;
+        if (tookFreeBlocks(player, contract.resource())) return Problem.FROM_DEPOT;
         return deliverable(player, contract) <= 0 ? Problem.NO_GOODS : null;
+    }
+
+    /** Nobody is paid for goods that a town gave away for free the same day. */
+    private boolean tookFreeBlocks(Player player, Resource resource) {
+        BuildPaletteManager depot = plugin.getBuildPaletteManager();
+        return depot != null && depot.getPalettes().stream().anyMatch(palette -> palette.resource() == resource && depot.getUsedToday(player.getUniqueId(), palette) > 0);
     }
 
     public void deliver(@NotNull Player player, @NotNull UUID id, int most, @Nullable Board board, @NotNull Runnable done) {
@@ -210,7 +239,7 @@ public final class TownContracts {
         int items = units * delivery.itemsPerUnit();
         long pay = contract.pay(units);
         Items.take(player, delivery.item().getKey().toString(), items);
-        faction.getStorage().addResource(contract.resource(), units);
+        if (contract.project() == null) faction.getStorage().addResource(contract.resource(), units);
         change(contract, units, pay);
         busy.add(uuid);
         paying.merge(id, 1, Integer::sum);
@@ -222,13 +251,16 @@ public final class TownContracts {
             TownContract now = contracts.get(id);
             if (error != null) {
                 FLogger.ERROR.log("Could not pay " + pay + " herones to " + uuid + " for the contract " + id + ": " + error);
-                faction.getStorage().removeResource(contract.resource(), units);
+                if (contract.project() == null) faction.getStorage().removeResource(contract.resource(), units);
                 change(now, -units, -pay);
                 giveBack(player, delivery, items);
                 player.sendMessage(text("failed"));
                 if (isBroke(error)) close(now);
             } else {
                 player.sendMessage(text("delivered", Component.text(items), itemName(player, delivery), Component.text(pay)));
+                if (contract.project() != null && !plugin.getTownProjects().delivered(contract.project(), uuid, player.getName(), contract.resource(), units)) {
+                    faction.getStorage().addResource(contract.resource(), units);
+                }
                 if (now.open() <= 0) {
                     faction.sendMessage(text("complete", contract.resource().displayName()));
                     close(now);
@@ -267,6 +299,14 @@ public final class TownContracts {
         player.sendMessage(close(contract) ? text("withdrawn", Component.text(contract.unpaid())) : text("failed"));
     }
 
+    /** Takes down what is left of a project. The rest of the reward goes back to the town. */
+    public void closeProject(@NotNull UUID project) {
+        List.copyOf(contracts.values()).stream().filter(contract -> project.equals(contract.project())).forEach(contract -> {
+            // Those with payments on their way end with the next check.
+            if (!close(contract)) contracts.put(contract.id(), ended(contracts.getOrDefault(contract.id(), contract)));
+        });
+    }
+
     private void closeOld() {
         List.copyOf(contracts.values()).stream()
                 .filter(contract -> contract.open() <= 0 || contract.expires() <= System.currentTimeMillis() || faction(contract) == null)
@@ -299,7 +339,7 @@ public final class TownContracts {
 
     private static TownContract ended(TownContract contract) {
         return new TownContract(contract.id(), contract.faction(), contract.alliance(), contract.author(), contract.resource(), contract.amount(),
-                contract.delivered(), contract.reward(), contract.paid(), 0);
+                contract.delivered(), contract.reward(), contract.paid(), 0, contract.project());
     }
 
     // Helpers

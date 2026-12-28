@@ -4,6 +4,7 @@ import de.erethon.hecate.Hecate;
 import de.erethon.hecate.data.HCharacter;
 import de.erethon.hecate.progression.LevelUtil;
 import de.erethon.factions.alliance.Alliance;
+import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
 import de.erethon.factions.region.PvERegion;
@@ -20,6 +21,7 @@ import de.erethon.questsxl.livingworld.incident.RegionalRules;
 import de.erethon.questsxl.player.QPlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -44,6 +46,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 /** The contracts of a day and who has done them. Each alliance has its own, the same for all levels. */
 public final class Contracts {
@@ -59,6 +62,8 @@ public final class Contracts {
     /** By character. */
     private final Map<UUID, Set<String>> done = new HashMap<>();
     private final Map<UUID, String> carrying = new HashMap<>();
+    private @Nullable Hotspot hotspot;
+    private long nextHotspot;
 
     Contracts(@NotNull LivingRegions regions, @NotNull File file) {
         this.regions = regions;
@@ -83,7 +88,9 @@ public final class Contracts {
     /** Writes new contracts for everyone. Those of the day before are gone. */
     void write() {
         written.clear();
-        done.clear();
+        // Who has done the shared contract must not get it again at midnight.
+        done.values().forEach(ids -> ids.removeIf(id -> hotspot == null || !id.equals(hotspot.contract().id())));
+        done.values().removeIf(Set::isEmpty);
         carrying.clear();
         if (!rules().enabled()) return;
         for (Alliance alliance : regions.plugin().getAllianceCache()) {
@@ -134,6 +141,76 @@ public final class Contracts {
         return offers;
     }
 
+    // What all alliances share
+
+    public @Nullable Hotspot hotspot() {
+        return hotspot;
+    }
+
+    /** Ends the shared contract when its time is up, and finds the next one. */
+    void updateHotspot() {
+        LivingConfig.HotspotRules rules = regions.config().hotspot();
+        long now = System.currentTimeMillis();
+        if (hotspot != null && (hotspot.isOver(now) || !rules.enabled())) {
+            hotspot = null;
+            boards.update();
+        }
+        if (hotspot != null || !rules.enabled() || !rules().enabled() || now < nextHotspot || Bukkit.getOnlinePlayers().isEmpty()) return;
+        Contract contract = findHotspot(new Random());
+        if (contract == null) return;
+        long start = now + TimeUnit.MINUTES.toMillis(rules.arrivalMinutes());
+        hotspot = new Hotspot(contract, start, start + TimeUnit.MINUTES.toMillis(rules.openMinutes()));
+        nextHotspot = now + TimeUnit.MINUTES.toMillis(rules.everyMinutes());
+        boards.update();
+        Region region = regions.plugin().getRegionManager().getRegionById(contract.region());
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.sendMessage(FDialogFactory.localize(player, LivingRegions.text("hotspot.new", Component.text(contract.name().in(player.locale())),
+                    Component.text(region == null ? "" : region.getName(true)), Component.text(rules.arrivalMinutes()))).clickEvent(ClickEvent.runCommand("/contracts")));
+        }
+    }
+
+    /** Something in a region that at least half of the players are strong enough for. */
+    private @Nullable Contract findHotspot(Random random) {
+        List<Integer> levels = Bukkit.getOnlinePlayers().stream().map(Mercenaries::level).sorted().toList();
+        int level = levels.get(levels.size() / 2) + rules().reach();
+        Contract best = null;
+        double bestScore = 0;
+        for (Region region : regions.activeRegions()) {
+            Theme theme = regions.theme(region);
+            if (theme == null || !(region instanceof PvERegion pve) || pve.getLowerLevelBound() > level) continue;
+            Leader leader = regions.leaderIn(region.getId());
+            Site hideout = leader == null ? null : regions.hideout(leader);
+            for (RegionalRecipe recipe : regions.recipes()) {
+                RegionalRules rules = recipe.rules();
+                // Leaders have a hideout of their own, and nobody should have to do this alone.
+                if (rules.leader() || rules.group() == RegionalRules.Group.SOLO || rules.group().players() > levels.size()
+                        || !rules.fits(regions.threat(region).ordinal(), false, theme.id(), false)) continue;
+                List<Site> fitting = regions.sites().accepted(region.getId()).stream()
+                        .filter(site -> LivingRegions.fitsSite(recipe, site) && !site.equals(hideout) && !regions.isBusy(site.id()) && Bukkit.getWorld(site.world()) != null).toList();
+                if (fitting.isEmpty()) continue;
+                double score = rules.weight() * (1 + regions.threatValue(region) / 50) * (0.5 + random.nextDouble());
+                if (score <= bestScore) continue;
+                bestScore = score;
+                int lower = Math.max(1, pve.getLowerLevelBound());
+                Map<String, String> texts = LivingRegions.texts(region, theme, null);
+                best = new Contract("", lower, Math.max(lower, pve.getUpperLevelBound()), Contract.Task.valueOf(rules.task().name()), region.getId(), recipe.id(),
+                        fitting.get(random.nextInt(fitting.size())).id(), "", false, rules.group().players(), false, rules.minutes(), text(recipe.name(), texts), text(rules.reason(), texts));
+            }
+        }
+        return best;
+    }
+
+    /** Minutes until something may begin at a place, 0 if it may already. */
+    long opensIn(int site) {
+        long now = System.currentTimeMillis();
+        return hotspot == null || hotspot.contract().site() != site || hotspot.hasBegun(now) ? 0 : hotspot.minutesLeft(now);
+    }
+
+    /** Counts a player as on their way to the shared contract. */
+    void join(@NotNull Player player, int site) {
+        if (hotspot != null && hotspot.contract().site() == site) hotspot.join(player);
+    }
+
     private static LocalText text(String text, Map<String, String> variables) {
         String filled = RegionalRules.fillText(text, variables);
         Map<String, String> languages = new HashMap<>();
@@ -166,13 +243,12 @@ public final class Contracts {
 
     public @NotNull List<Contract> of(@NotNull Player player) {
         Alliance alliance = alliance(player);
-        if (alliance == null || !regions.config().enabled() || !rules().enabled()) return List.of();
-        return written.getOrDefault(alliance.getId(), List.of());
+        return !regions.config().enabled() || !rules().enabled() ? List.of() : of(alliance);
     }
 
-    /** What a player has not done yet. */
+    /** What a player has not done yet, and the shared contract also after that, since others may need help there. */
     public @NotNull List<Contract> openFor(@NotNull Player player) {
-        return of(player).stream().filter(contract -> !isDone(player, contract)).toList();
+        return of(player).stream().filter(contract -> Hotspot.is(contract) || !isDone(player, contract)).toList();
     }
 
     /** Whether a player is strong enough for a contract. With stronger company it counts for the others too. */
@@ -180,9 +256,13 @@ public final class Contracts {
         return contract.isInReach(Mercenaries.level(player), rules().reach());
     }
 
-    /** Everything on the boards of an alliance. */
+    /** Everything on the boards of an alliance, the shared contract first. Those without an alliance only have that one. */
     @NotNull List<Contract> of(@Nullable Alliance alliance) {
-        return alliance == null ? List.of() : written.getOrDefault(alliance.getId(), List.of());
+        List<Contract> own = alliance == null ? List.of() : written.getOrDefault(alliance.getId(), List.of());
+        if (hotspot == null) return own;
+        List<Contract> all = new ArrayList<>(List.of(hotspot.contract()));
+        all.addAll(own);
+        return all;
     }
 
     public boolean isDone(@NotNull Player player, @NotNull Contract contract) {
@@ -233,11 +313,12 @@ public final class Contracts {
     }
 
     /** Players finished an incident. It counts for everyone who has a contract for the same task there, no matter with whom they came. */
-    void completed(@NotNull Collection<Player> players, @NotNull Region region, @NotNull Contract.Task task) {
+    void completed(@NotNull Collection<Player> players, @NotNull Region region, int site, @NotNull Contract.Task task) {
         boolean any = false;
         for (Player player : players) {
             for (Contract contract : of(player)) {
-                if (contract.region() != region.getId() || contract.task() != task || isDone(player, contract)) continue;
+                if (contract.region() != region.getId() || contract.task() != task || isDone(player, contract)
+                        || Hotspot.is(contract) && contract.site() != site) continue;
                 finish(player, contract, region);
                 any = true;
             }
@@ -306,7 +387,7 @@ public final class Contracts {
     public @NotNull Reward reward(@NotNull Player player, @NotNull Contract contract) {
         // By the level of the player, so that helping weaker ones pays as well.
         Band band = rules().band(Mercenaries.level(player));
-        double factor = contract.players() > 1 ? 1 + rules().groupBonus() : 1;
+        double factor = (contract.players() > 1 ? 1 + rules().groupBonus() : 1) * (Hotspot.is(contract) ? 1 + regions.config().hotspot().bonus() : 1);
         Region region = regions.plugin().getRegionManager().getRegionById(contract.region());
         double xp = factor;
         if (region instanceof PvERegion pve && regions.standing(pve, alliance(player)).ordinal() >= Influence.Standing.PRESENT.ordinal()) xp += regions.config().influence().presentBonus();

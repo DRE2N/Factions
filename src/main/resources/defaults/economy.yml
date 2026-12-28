@@ -22,19 +22,20 @@ memberView: true
 deliveryBatch: 64
 
 # Items members can hand in for a resource. itemsPerUnit items make one unit in the town storage.
+# Building blocks need as many items as the builder's depot gives for a unit, or towns could be filled from their own depot.
 deliveries:
   GRAIN: { item: WHEAT, itemsPerUnit: 1 }
   FRUIT: { item: APPLE, itemsPerUnit: 1 }
   VEGETABLES: { item: CARROT, itemsPerUnit: 1 }
   FISH: { item: COD, itemsPerUnit: 1 }
   BREAD: { item: BREAD, itemsPerUnit: 1 }
-  WOOD: { item: OAK_LOG, itemsPerUnit: 1 }
-  STONE: { item: COBBLESTONE, itemsPerUnit: 4 }
+  WOOD: { item: OAK_LOG, itemsPerUnit: 16 }
+  STONE: { item: COBBLESTONE, itemsPerUnit: 16 }
   COAL: { item: COAL, itemsPerUnit: 1 }
   IRON: { item: IRON_INGOT, itemsPerUnit: 1 }
   COPPER: { item: COPPER_INGOT, itemsPerUnit: 1 }
-  GLASS: { item: GLASS, itemsPerUnit: 1 }
-  BRICKS: { item: BRICKS, itemsPerUnit: 1 }
+  GLASS: { item: GLASS, itemsPerUnit: 11 }
+  BRICKS: { item: BRICKS, itemsPerUnit: 11 }
   CANDLES: { item: CANDLE, itemsPerUnit: 1 }
 
 # Contracts leaders and officers post on the contract boards: the town pays players of its alliance for goods.
@@ -46,7 +47,25 @@ townContracts:
   days: 7
   # Most units in one contract, and most Herone for one unit.
   maximumUnits: 1000
-  maximumPerUnit: 5
+  maximumPerUnit: 20
+
+# Projects leaders and deputies start in a finished building of their town. Goods come in through contracts.
+# Those who deliver vote for one of two services, which is then open to everyone for a while.
+projects:
+  enabled: true
+  # Time to collect the goods, then how long the service runs.
+  days: 14
+  serviceDays: 7
+  # Least units of goods altogether.
+  minimumUnits: 200
+  # Share of all goods someone must bring for war track points. 0.05 = 5 percent.
+  minimumShare: 0.05
+  # effect: FOOD fills up hunger, HEAL heals strength percent of the health each second outside of combat,
+  # SPEED makes walking strength percent faster, also for some minutes after leaving. radius in blocks.
+  services:
+    kitchen: { name: { en: Public kitchen, de: Volksküche }, icon: CAMPFIRE, effect: FOOD, radius: 16 }
+    way_station: { name: { en: Way station, de: Wegstation }, icon: LEATHER_BOOTS, effect: SPEED, strength: 15, minutes: 15, radius: 16 }
+    infirmary: { name: { en: Infirmary, de: Heilstube }, icon: GLISTERING_MELON_SLICE, effect: HEAL, strength: 5, radius: 16 }
 
 # Towns whose members have all been away for a long time. Off by default.
 disbanding:

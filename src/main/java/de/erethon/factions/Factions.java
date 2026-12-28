@@ -183,6 +183,7 @@ public final class Factions extends EPlugin {
     private de.erethon.factions.war.edict.EdictConfig edictConfig = de.erethon.factions.war.edict.EdictConfig.empty();
     private de.erethon.factions.war.edict.EdictService edictService;
     private de.erethon.factions.war.gear.GearNormalizationConfig gearNormalizationConfig = de.erethon.factions.war.gear.GearNormalizationConfig.defaults();
+    private de.erethon.factions.economy.EconomyRules writtenEconomyRules = de.erethon.factions.economy.EconomyRules.defaults();
     private de.erethon.factions.economy.EconomyRules economyRules = de.erethon.factions.economy.EconomyRules.defaults();
     private de.erethon.factions.faction.TownRuins townRuins;
     private de.erethon.factions.war.WinnersQuarter winnersQuarter;
@@ -268,6 +269,7 @@ public final class Factions extends EPlugin {
         shutDown("dead lands", deadLandsService, DeadLandsService::shutdown);
         shutDown("homes", homeService, HomeService::shutdown);
         shutDown("recruitment", recruitmentService, RecruitmentService::shutdown);
+        shutDown("town projects", townProjects, de.erethon.factions.economy.project.TownProjects::shutdown);
         shutDown("town contracts", townContracts, de.erethon.factions.economy.contract.TownContracts::shutdown);
         shutDown("living regions", livingRegions, LivingRegions::shutdown);
         livingRegions = null;
@@ -305,6 +307,7 @@ public final class Factions extends EPlugin {
     /** Null without QuestsXL. */
     private @Nullable LivingRegions livingRegions;
     private de.erethon.factions.economy.contract.TownContracts townContracts;
+    private de.erethon.factions.economy.project.TownProjects townProjects;
     private AtmosphereService atmosphereService;
 
     public DeadLandsService getDeadLandsService() {
@@ -378,6 +381,7 @@ public final class Factions extends EPlugin {
         mercenaries = new de.erethon.factions.war.landsturm.Mercenaries(this, new File(WAR, "mercenaries-data.yml"));
         loadLandsturm();
         townContracts = new de.erethon.factions.economy.contract.TownContracts(this);
+        townProjects = new de.erethon.factions.economy.project.TownProjects(this);
         if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL")) {
             livingRegions = new LivingRegions(this, readLivingConfig());
             register(livingRegions);
@@ -586,6 +590,20 @@ public final class Factions extends EPlugin {
         return metaScheduler;
     }
 
+    /** Keeps the goods of deliveries in line with what the builder's depot asks for the same blocks. */
+    public void applyDepotPrices() {
+        var cheapest = depotPrices();
+        for (String problem : writtenEconomyRules.depotProblems(cheapest)) {
+            FLogger.ECONOMY.log("war/economy.yml: " + problem + " This is used until the file is changed.");
+        }
+        economyRules = writtenEconomyRules.withDepotPrices(cheapest);
+    }
+
+    public @NotNull java.util.Map<org.bukkit.Material, Double> depotPrices() {
+        return buildPaletteManager == null ? java.util.Map.of() : de.erethon.factions.buildpalette.BlockConversion.cheapest(
+                buildPaletteManager.getPalettes(), de.erethon.factions.buildpalette.BlockConversion.serverSteps());
+    }
+
     /** Loads war/economy.yml: offline safety, territory upkeep and the member economy view. */
     public void loadEconomyRules() {
         File file = FileUtil.initFile(this, new File(WAR, "economy.yml"), "defaults/economy.yml");
@@ -593,7 +611,8 @@ public final class Factions extends EPlugin {
         for (String problem : de.erethon.factions.economy.EconomyRules.validate(config)) {
             FLogger.ECONOMY.log("war/economy.yml: " + problem);
         }
-        economyRules = de.erethon.factions.economy.EconomyRules.load(config);
+        writtenEconomyRules = de.erethon.factions.economy.EconomyRules.load(config);
+        applyDepotPrices();
     }
 
     /** Loads war/charters.yml: one specialisation per town. */
@@ -1211,6 +1230,10 @@ public final class Factions extends EPlugin {
 
     public @NotNull FPolicyConfig getFPolicyConfig() {
         return fPolicyConfig;
+    }
+
+    public @NotNull de.erethon.factions.economy.project.TownProjects getTownProjects() {
+        return townProjects;
     }
 
     public @NotNull de.erethon.factions.economy.contract.TownContracts getTownContracts() {

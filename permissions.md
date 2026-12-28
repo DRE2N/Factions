@@ -38,6 +38,7 @@ Benötigte Berechtigungen für die jeweiligen Spieler Gruppen.
 - factions.cmd.list
 - factions.cmd.longname
 - factions.cmd.name
+- factions.cmd.project
 - factions.cmd.region.info
 - factions.cmd.region.status
 - factions.cmd.shortname

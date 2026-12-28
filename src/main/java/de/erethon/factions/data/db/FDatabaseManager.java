@@ -32,6 +32,7 @@ public class FDatabaseManager extends EDatabaseManager {
 
     private final Factions plugin;
     private FStateDao stateDao;
+    private CompletableFuture<Void> projectChanges = CompletableFuture.completedFuture(null);
 
     public FDatabaseManager(Factions plugin, BedrockDBConnection connection) {
         super(connection, new ThreadPoolExecutor(2, 4, 60L, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>()));
@@ -219,6 +220,13 @@ public class FDatabaseManager extends EDatabaseManager {
                     reward BIGINT NOT NULL,
                     paid BIGINT NOT NULL DEFAULT 0,
                     expires BIGINT NOT NULL
+                )
+                """);
+            handle.execute("ALTER TABLE f_town_contracts ADD COLUMN IF NOT EXISTS project UUID");
+            handle.execute("""
+                CREATE TABLE IF NOT EXISTS f_town_projects (
+                    id UUID PRIMARY KEY,
+                    state TEXT NOT NULL
                 )
                 """);
 
@@ -411,18 +419,18 @@ public class FDatabaseManager extends EDatabaseManager {
                 .map((rs, ctx) -> {
                     Resource resource = Resource.getById(rs.getString("resource"));
                     return resource == null ? null : new TownContract(rs.getObject("id", UUID.class), rs.getInt("faction_id"), rs.getInt("alliance_id"),
-                            rs.getObject("author", UUID.class), resource, rs.getInt("amount"), rs.getInt("delivered"), rs.getLong("reward"), rs.getLong("paid"), rs.getLong("expires"));
+                            rs.getObject("author", UUID.class), resource, rs.getInt("amount"), rs.getInt("delivered"), rs.getLong("reward"), rs.getLong("paid"), rs.getLong("expires"), rs.getObject("project", UUID.class));
                 })
                 .list()).stream().filter(java.util.Objects::nonNull).toList();
     }
 
     public CompletableFuture<Void> insertTownContract(TownContract contract) {
         return CompletableFuture.runAsync(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-                INSERT INTO f_town_contracts (id, faction_id, alliance_id, author, resource, amount, reward, expires)
-                VALUES (:id, :faction, :alliance, :author, :resource, :amount, :reward, :expires)
+                INSERT INTO f_town_contracts (id, faction_id, alliance_id, author, resource, amount, reward, expires, project)
+                VALUES (:id, :faction, :alliance, :author, :resource, :amount, :reward, :expires, :project)
                 """)
                 .bind("id", contract.id()).bind("faction", contract.faction()).bind("alliance", contract.alliance()).bind("author", contract.author())
-                .bind("resource", contract.resource().getId()).bind("amount", contract.amount()).bind("reward", contract.reward()).bind("expires", contract.expires())
+                .bind("resource", contract.resource().getId()).bind("amount", contract.amount()).bind("reward", contract.reward()).bind("expires", contract.expires()).bind("project", contract.project())
                 .execute()), asyncExecutor);
     }
 
@@ -436,6 +444,30 @@ public class FDatabaseManager extends EDatabaseManager {
     public void deleteTownContract(UUID id) {
         logged(CompletableFuture.runAsync(() -> jdbi.useHandle(handle -> handle.createUpdate("DELETE FROM f_town_contracts WHERE id = :id")
                 .bind("id", id).execute()), asyncExecutor), id);
+    }
+
+    public List<String> loadTownProjects() {
+        awaitReady();
+        return jdbi.withHandle(handle -> handle.createQuery("SELECT state FROM f_town_projects").mapTo(String.class).list());
+    }
+
+    /** Saves run one after the other, so that an older state never replaces a newer one. */
+    public void saveTownProject(UUID id, String state) {
+        changeProject(id, () -> jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO f_town_projects (id, state) VALUES (:id, :state)
+                ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state
+                """).bind("id", id).bind("state", state).execute()));
+    }
+
+    public void deleteTownProject(UUID id) {
+        changeProject(id, () -> jdbi.useHandle(handle -> handle.createUpdate("DELETE FROM f_town_projects WHERE id = :id").bind("id", id).execute()));
+    }
+
+    private synchronized void changeProject(UUID id, Runnable change) {
+        projectChanges = projectChanges.thenRunAsync(change, asyncExecutor).exceptionally(error -> {
+            FLogger.ERROR.log("Could not save the town project " + id + ": " + error.getMessage());
+            return null;
+        });
     }
 
     private static void logged(CompletableFuture<Void> change, UUID contract) {

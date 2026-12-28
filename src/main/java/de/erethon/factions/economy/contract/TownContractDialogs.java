@@ -5,6 +5,8 @@ import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.dialog.FDialogFactory.Button;
 import de.erethon.factions.economy.EconomyRules;
 import de.erethon.factions.economy.contract.TownContracts.Problem;
+import de.erethon.factions.economy.project.ProjectDialogs;
+import de.erethon.factions.economy.project.TownProject;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
@@ -54,6 +56,8 @@ public final class TownContractDialogs {
         int perUnit = delivery.itemsPerUnit();
         List<Component> body = new ArrayList<>();
         List<Button> buttons = new ArrayList<>();
+        TownProject project = contract.project() == null ? null : Factions.get().getTownProjects().get(contract.project());
+        if (project != null) body.add(text("project", Component.text(project.title())));
         body.add(text("goods", itemName(player, delivery.item())));
         body.add(text("open", Component.text((long) contract.open() * perUnit)));
         body.add(text("rest", Component.text(contract.unpaid())));
@@ -70,6 +74,7 @@ public final class TownContractDialogs {
         if (service.mayWithdraw(player, contract)) {
             buttons.add(FDialogFactory.button(text("withdraw"), text("withdrawHint", Component.text(contract.unpaid())), clicker -> confirmWithdraw(clicker, id, board)));
         }
+        if (project != null) buttons.add(FDialogFactory.button(text("toProject"), null, clicker -> ProjectDialogs.show(clicker, project.id())));
         buttons.add(FDialogFactory.button(text("others"), null, clicker -> LivingUi.showDeliveries(clicker, board, id)));
         FDialogFactory.showMultiAction(player, Component.text(faction.getName()), body, buttons, clicker -> show(clicker, id, board));
     }

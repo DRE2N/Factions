@@ -15,8 +15,8 @@ public enum TrackEvent {
     RAID("raid", WarTrack.LOGISTICS, 30),
     /** Per 10 goods given to the war chest or the war effort board. */
     DONATION("donation", WarTrack.HOMEFRONT, 1),
-    /** Per stack taken from a build palette. */
-    PALETTE_STACK("paletteStack", WarTrack.CRAFT, 2),
+    /** For everyone with a share in a finished town project. */
+    PROJECT("project", WarTrack.CRAFT, 50),
     REPAIR("repair", WarTrack.CRAFT, 15);
 
     private final String key;

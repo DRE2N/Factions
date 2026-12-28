@@ -16,7 +16,7 @@ import java.util.Map;
  * @param friends mobs that need help, for rescues and escorts
  */
 public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotNull ThreatRules threat, @NotNull InfluenceRules influence,
-                           @NotNull IncidentRules incidents, @NotNull ContractRules contracts, @NotNull LeaderRules leaders,
+                           @NotNull IncidentRules incidents, @NotNull ContractRules contracts, @NotNull HotspotRules hotspot, @NotNull LeaderRules leaders,
                            @NotNull List<String> friends, @NotNull Map<String, Theme> themes) {
 
     /** How many regions of each alliance are active. */
@@ -56,6 +56,17 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
     public record Band(int from, int to, int xp, int supplies, @NotNull Map<String, Integer> items) {
     }
 
+    /**
+     * The contract that all alliances share.
+     *
+     * @param everyMinutes   how often there is a new one
+     * @param arrivalMinutes how long players have to get there before it begins
+     * @param openMinutes    how long it can be done after that
+     * @param bonus          extra pay, 0.5 for half as much again
+     */
+    public record HotspotRules(boolean enabled, int everyMinutes, int arrivalMinutes, int openMinutes, double bonus) {
+    }
+
     public record LeaderRules(int maximumPerAlliance, double chance, int moveDays, int finaleAfterMoves, @NotNull String finaleEvent) {
     }
 
@@ -65,6 +76,7 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
         ConfigurationSection influence = section(config, "influence");
         ConfigurationSection incidents = section(config, "incidents");
         ConfigurationSection contracts = section(config, "contracts");
+        ConfigurationSection hotspot = section(config, "hotspot");
         ConfigurationSection leaders = section(config, "leaders");
         int minimum = Math.clamp(active.getInt("minimum", 4), 0, 30);
         List<Band> bands = new ArrayList<>();
@@ -100,6 +112,8 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
                 new ContractRules(contracts.getBoolean("enabled", true), Math.clamp(contracts.getInt("home", 5), 0, 10), Math.clamp(contracts.getInt("foreign", 3), 0, 10),
                         Math.clamp(contracts.getInt("solo", 3), 0, 10), Math.clamp(contracts.getInt("group", 2), 0, 10), number(contracts, "groupBonus", 0.5, 10),
                         Math.clamp(contracts.getInt("reach", 2), 0, 100), List.copyOf(bands)),
+                new HotspotRules(hotspot.getBoolean("enabled", true), Math.clamp(hotspot.getInt("everyMinutes", 60), 10, 1440), Math.clamp(hotspot.getInt("arrivalMinutes", 10), 0, 60),
+                        Math.clamp(hotspot.getInt("openMinutes", 35), 5, 1440), number(hotspot, "bonus", 0.5, 10)),
                 new LeaderRules(Math.clamp(leaders.getInt("maximumPerAlliance", 2), 0, 20), number(leaders, "chance", 0.35, 1), Math.clamp(leaders.getInt("moveDays", 2), 1, 60),
                         Math.clamp(leaders.getInt("finaleAfterMoves", 3), 1, 50), leaders.getString("finaleEvent", "")),
                 List.copyOf(config.getStringList("friends")), Map.copyOf(themes));
@@ -146,6 +160,16 @@ public record LivingConfig(boolean enabled, @NotNull ActiveRegions active, @NotN
                 problems.add("contracts has more solo and group contracts than there are contracts in all.");
             }
             validateBands(section, problems);
+        });
+        if (config.contains("hotspot")) check(config, "hotspot", problems, (section, path) -> {
+            if (!section.isBoolean("enabled")) problems.add("hotspot.enabled must be true or false.");
+            integer(section, "everyMinutes", 10, 1440, path, problems);
+            integer(section, "arrivalMinutes", 0, 60, path, problems);
+            integer(section, "openMinutes", 5, 1440, path, problems);
+            decimal(section, "bonus", 0, 10, path, problems);
+            if (section.getInt("arrivalMinutes") + section.getInt("openMinutes") > section.getInt("everyMinutes")) {
+                problems.add("hotspot.everyMinutes must leave enough time for arriving and for the contract itself.");
+            }
         });
         check(config, "leaders", problems, (section, path) -> {
             integer(section, "maximumPerAlliance", 0, 20, path, problems);

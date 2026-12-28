@@ -73,6 +73,16 @@ contracts:
     - { from: 11, to: 15, xp: 3, supplies: 3, items: { "minecraft:iron_ingot": 4 } }
     - { from: 16, to: 20, xp: 3, supplies: 4, items: { "minecraft:gold_ingot": 3 } }
 
+# One contract that all alliances share, so that players meet there. It is announced to everyone.
+hotspot:
+  enabled: true
+  everyMinutes: 60
+  # Time to get there, then how long it can be done.
+  arrivalMinutes: 10
+  openMinutes: 35
+  # Extra pay: 0.5 is half as much again.
+  bonus: 0.5
+
 leaders:
   maximumPerAlliance: 2
   # That one shows up in a threatened region each day, and after a failed incident.

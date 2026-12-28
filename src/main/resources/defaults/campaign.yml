@@ -73,7 +73,7 @@ tracks:
     escort: 20
     raid: 30
     donation: 1
-    paletteStack: 2
+    project: 50
     repair: 15
   # Titles per track, by points reached in the current war season.
   titles:
