@@ -68,10 +68,10 @@ contracts:
   # Pay by the level of the player.
   # xp is a percentage of a level.
   bands:
-    - { from: 1, to: 5, xp: 3, supplies: 1, items: { "minecraft:bread": 4 } }
-    - { from: 6, to: 10, xp: 3, supplies: 2, items: { "minecraft:iron_ingot": 2 } }
-    - { from: 11, to: 15, xp: 3, supplies: 3, items: { "minecraft:iron_ingot": 4 } }
-    - { from: 16, to: 20, xp: 3, supplies: 4, items: { "minecraft:gold_ingot": 3 } }
+    - { from: 1, to: 5, xp: 3, supplies: 1, items: { "erethon:travel_bread": 2 } }
+    - { from: 6, to: 10, xp: 3, supplies: 2, items: { "erethon:iron_ingot": 1 } }
+    - { from: 11, to: 15, xp: 3, supplies: 3, items: { "erethon:iron_ingot": 2 } }
+    - { from: 16, to: 20, xp: 3, supplies: 4, items: { "erethon:gold_ingot": 2 } }
 
 # One contract that all alliances share, so that players meet there. It is announced to everyone.
 hotspot:
