@@ -513,6 +513,8 @@ cmd:
     success: "<green>Eine Kriegsflagge wurde dem Kriegsobjekt <dark_green><arg:0></dark_green> hinzugefügt."
   decline:
     success: "<green>Du hast die Einladung von <dark_green><arg:0></dark_green> abgelehnt."
+  demote:
+    success: "<green>Du hast den Spieler <dark_green><arg:0></dark_green> in der Fraktion <dark_green><arg:1></dark_green> zum normalen Mitglied degradiert."
   deposit:
     failed: "<red>Die Einzahlung ist fehlgeschlagen: <gray><arg:0>"
     invalidAmount: "<red>Der Betrag <gold><arg:0></gold> ist ungültig. Gib eine positive ganze Zahl an."
@@ -535,6 +537,8 @@ cmd:
   objective:
     create:
       success: "<green>Kriegsobjekt wurde erstellt."
+  officer:
+    success: "<green>Du hast den Spieler <dark_green><arg:0></dark_green> zum Moderator der Fraktion <dark_green><arg:1></dark_green> befördert."
   portal:
     addCondition:
       success: "<green>Die Bedingung <dark_green><arg:0></dark_green> wurde dem Portal <dark_green><arg:1></dark_green> hinzugefügt."
@@ -708,6 +712,7 @@ error:
   targetIsAlreadyInThisFaction: "<red>Der Spieler <gold><arg:0></gold> befindet sich bereits in der Fraktion <gold><arg:1></gold>."
   targetIsNotInAFaction: "<red>Der Spieler <gold><arg:0></gold> befindet sich in keiner Fraktion."
   targetIsNotInThisFaction: "<red>Der Spieler <gold><arg:0></gold> befindet sich nicht in der Fraktion <gold><arg:1></gold>."
+  targetIsNotMod: "<red>Der Spieler <gold><arg:0></gold> ist kein Moderator der Fraktion <gold><arg:1></gold>."
   textIsTooLong: "<red>Der angegebene Text überschreitet die Maximallänge von <gold><arg:0></gold> Zeichen."
   warObjectiveNotFound: "<red>Das Kriegsobjekt <gold><arg:0></gold> konnte nicht gefunden werden."
   warObjectiveNotOperator: "<red>Nur die betreibende Fraktion von <gold><arg:0></gold> kann Upgrades kaufen. Übernimm es mit <gold>/f objective claim</gold>."
@@ -742,8 +747,10 @@ faction:
     levelDown: "<gray>Eure Fraktion ist abgestiegen. <arg:0> trägt nun den Titel <white><arg:1></white> und wird geführt von <white><arg:2></white>."
     levelUp: "<gold>Eure Fraktion ist aufgestiegen! <yellow><arg:0></yellow> trägt nun den Titel <yellow><arg:1></yellow> und wird geführt von <yellow><arg:2></yellow>."
     longNameChanged: "<gray>Die Fraktion <green><arg:0></green> hat ihren ausführlichen Namen zu <green><arg:1></green> geändert."
+    modDemoted: "<gray><green><arg:0></green> hat <green><arg:1></green> zum normalen Mitglied degradiert."
     nameChanged: "<gray>Die Fraktion <green><arg:0></green> hat ihren Namen zu <green><arg:1></green> geändert."
     newAdmin: "<gray>Der Spieler <green><arg:0></green> wurde zum neuen Anführer der Fraktion <green><arg:1></green> ernannt."
+    newMod: "<gray><green><arg:0></green> hat <green><arg:1></green> zum Moderator der Fraktion befördert."
     newPoll: "<green>Eine neue Abstimmung wurde erstellt. Stimme mit <dark_green>/f vote <arg:0></dark_green> ab!"
     payedDailyTaxes: "<gray>Die täglichen Steuern von <green><arg:0></green> wurden in die Allianzkasse eingezahlt."
     playerGotKicked: "<gray><green><arg:0></green> wurde aus der Fraktion geworfen."

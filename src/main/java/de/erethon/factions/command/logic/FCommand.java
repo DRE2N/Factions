@@ -34,6 +34,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -315,6 +316,25 @@ public abstract class FCommand extends ECommand {
 
     protected @NotNull List<String> getTabPlayers(@NotNull String arg) {
         return getTabList(Bukkit.getOnlinePlayers(), Player::getName, arg);
+    }
+
+    /** The matching members of the sender's faction if the sender leads it, or all online players for bypassing senders. */
+    protected @NotNull List<String> getTabManagedMembers(@NotNull CommandSender sender, @NotNull BiPredicate<Faction, UUID> filter, @NotNull String arg) {
+        if (FPermissionUtil.isBypass(sender)) {
+            return getTabPlayers(arg);
+        }
+        Faction faction = getFactionRaw(sender);
+        if (faction == null || !faction.isAdmin(((Player) sender).getUniqueId())) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        for (UUID uuid : faction.getMembers()) {
+            String name = filter.test(faction, uuid) ? Bukkit.getOfflinePlayer(uuid).getName() : null;
+            if (name != null) {
+                names.add(name);
+            }
+        }
+        return getTabList(names, arg);
     }
 
     protected @NotNull List<String> getTabPolls(@NotNull CommandSender sender, @NotNull String arg) {

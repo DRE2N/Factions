@@ -34,6 +34,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new CreateWarFlagCommand());
         addCommand(new DebugCommand());
         addCommand(new DeclineCommand());
+        addCommand(new DemoteCommand());
         addCommand(new DepositCommand());
         addCommand(new DepotCommand());
         addCommand(new ProjectCommand());
@@ -57,6 +58,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new MercenaryCommand());
         addCommand(new OccupyCommand());
         addCommand(new ObjectiveCommand());
+        addCommand(new OfficerCommand());
         addCommand(new PaydayCommand());
         addCommand(new PortalCommand());
         addCommand(new PosterCommand());

@@ -29,6 +29,7 @@ Benötigte Berechtigungen für die jeweiligen Spieler Gruppen.
 - factions.cmd.claim
 - factions.cmd.description
 - factions.cmd.decline
+- factions.cmd.demote
 - factions.cmd.disband
 - factions.cmd.flag
 - factions.cmd.home
@@ -38,6 +39,7 @@ Benötigte Berechtigungen für die jeweiligen Spieler Gruppen.
 - factions.cmd.list
 - factions.cmd.longname
 - factions.cmd.name
+- factions.cmd.officer
 - factions.cmd.project
 - factions.cmd.region.info
 - factions.cmd.region.status

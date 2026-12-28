@@ -608,6 +608,11 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         saveData();
     }
 
+    public void removeMod(@NotNull FPlayer fPlayer) {
+        mods.remove(fPlayer);
+        saveData();
+    }
+
     public @NotNull PlayerCollection getMembers() {
         return members;
     }
