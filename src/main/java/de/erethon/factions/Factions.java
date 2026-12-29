@@ -446,6 +446,7 @@ public final class Factions extends EPlugin {
 
     public void loadFMessages() {
         reloadBedrockMessageHandler();
+        de.erethon.factions.data.LanguageUpdates.apply(this);
         reloadMessageHandler();
         bedrockMessageHandler.setDefaultLanguage(fConfig.getLanguage());
         messageHandler.setDefaultLanguage(fConfig.getLanguage());
