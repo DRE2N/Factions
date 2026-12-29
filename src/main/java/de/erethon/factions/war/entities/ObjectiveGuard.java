@@ -86,7 +86,7 @@ public class ObjectiveGuard extends Vindicator {
         if (alliance.hasPolicy(FPolicy.STRONGER_OBJECTIVE_GUARDS)) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * 1.5);
         }
-        if (plugin.getWarCampaign() != null && alliance.getWarCouncil().isActive(de.erethon.factions.war.campaign.WarCouncil.Buff.GUARD_HEALTH, plugin.getCurrentWarPhase().isAllowPvP())) {
+        if (plugin.getWarCampaign() != null && alliance.getWarCouncil().isActive(de.erethon.factions.war.campaign.WarCouncil.Buff.GUARD_HEALTH, plugin.getCurrentWarPhase().isAllowCapture())) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(getMaxHealth() * (1 + plugin.getWarCampaign().getConfig().getCouncilGuardHealth()));
         }
         if (alliance.hasPolicy(FPolicy.OBJECTIVE_GUARDS_REGEN)) {

@@ -5,6 +5,7 @@
 depotCapacity:
   CAMP: 250
   TOWER: 500
+  CASTLE: 700
   FORTRESS: 800
   CAPITAL: 1200
 
@@ -38,6 +39,11 @@ upgrades:
       1: { supplies: 60, mithril: 5 }
       2: { supplies: 90, mithril: 8 }
       3: { supplies: 120, mithril: 10 }
+  GATE_STRENGTH:
+    levels:
+      1: { supplies: 40, wood: 150 }
+      2: { supplies: 60, wood: 225 }
+      3: { supplies: 80, wood: 300 }
   REPAIR_RATE:
     levels:
       1: { stone: 200, wood: 100 }

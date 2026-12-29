@@ -9,6 +9,7 @@ import de.erethon.factions.region.RegionStructure;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.entities.ObjectiveGuard;
+import de.erethon.factions.war.structure.OccupyWarStructure;
 import io.papermc.paper.math.Position;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -18,7 +19,6 @@ import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -78,7 +78,7 @@ public final class Landsturm {
     }
 
     private void tick() {
-        boolean fighting = plugin.getCurrentWarPhase().isAllowPvP();
+        boolean fighting = plugin.getCurrentWarPhase().isAllowCapture();
         Mercenaries mercenaries = plugin.getMercenaries();
         if (!fighting && mercenaries != null) {
             mercenaries.endAll();
@@ -148,7 +148,8 @@ public final class Landsturm {
             }
             return;
         }
-        List<RegionStructure> posts = new ArrayList<>(region.getStructures().values());
+        // Castles are too large to stand in their middle
+        List<RegionStructure> posts = new ArrayList<>(region.getStructures(OccupyWarStructure.class).values());
         if (posts.isEmpty()) {
             return;
         }
@@ -208,11 +209,7 @@ public final class Landsturm {
                 section.set("health", guard.getMaxHealth() <= 0 ? 1.0 : guard.getHealth() / guard.getMaxHealth());
             }
         }
-        try {
-            data.save(dataFile);
-        } catch (IOException e) {
-            FLogger.WAR.log("Could not save Landsturm militia: " + e.getMessage());
-        }
+        plugin.getDatabaseManager().saveNamedState("militia", data);
     }
 
     private String postName(WarRegion region, ObjectiveGuard guard) {
@@ -230,10 +227,7 @@ public final class Landsturm {
     }
 
     private void loadSaved() {
-        if (!dataFile.exists()) {
-            return;
-        }
-        YamlConfiguration data = YamlConfiguration.loadConfiguration(dataFile);
+        YamlConfiguration data = plugin.getDatabaseManager().loadNamedState("militia", dataFile);
         ConfigurationSection guards = data.getConfigurationSection("guards");
         if (guards != null && System.currentTimeMillis() - data.getLong("savedAt") <= RESTORE_WINDOW_MILLIS) {
             for (String key : guards.getKeys(false)) {
@@ -245,9 +239,7 @@ public final class Landsturm {
                         section.getDouble("x"), section.getDouble("y"), section.getDouble("z"), section.getDouble("health", 1.0)));
             }
         }
-        if (!dataFile.delete()) {
-            FLogger.WAR.log("Could not remove " + dataFile.getName() + " after loading it.");
-        }
+        plugin.getDatabaseManager().saveNamedState("militia", new YamlConfiguration());
     }
 
     /** Raises the militia saved at the last shutdown, if their region is still at war and still held by the same alliance. */

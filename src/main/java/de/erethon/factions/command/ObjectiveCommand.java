@@ -1,5 +1,6 @@
 package de.erethon.factions.command;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.command.logic.FCommand;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.economy.FStorage;
@@ -11,7 +12,6 @@ import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FPermissionUtil;
 import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.war.RegionalWarTracker;
-import de.erethon.factions.war.WarObjectiveTier;
 import de.erethon.factions.war.WarObjectiveUpgrade;
 import de.erethon.factions.war.WarUpgradeConfig;
 import de.erethon.factions.war.entities.caravans.ActiveCaravanRoute;
@@ -27,20 +27,19 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
 public class ObjectiveCommand extends FCommand {
 
-    private static final List<String> SUBCOMMANDS = List.of("info", "claim", "upgrade", "supply", "repair", "waypoint", "tier", "debug");
+    private static final List<String> SUBCOMMANDS = List.of("info", "claim", "upgrade", "supply", "repair", "debug");
 
     public ObjectiveCommand() {
         setCommand("objective");
         setAliases("obj");
         setMinMaxArgs(0, Integer.MAX_VALUE);
         setPermissionFromName();
-        setFUsage(getCommand() + " [info|claim|upgrade|supply|repair|waypoint|tier|debug]");
+        setFUsage(getCommand() + " [info|claim|upgrade|supply|repair|debug]");
         setDescription("War objective commands");
     }
 
@@ -53,8 +52,6 @@ public class ObjectiveCommand extends FCommand {
             case "upgrade" -> upgrade(sender, args, getWarRegion(sender, args.length >= 4 ? args[3] : null));
             case "supply" -> supply(sender, args, getWarRegion(sender, args.length >= 5 ? args[4] : null));
             case "repair" -> repair(sender, getWarRegion(sender, args.length >= 3 ? args[2] : null));
-            case "waypoint" -> waypoint(sender, getWarRegion(sender, args.length >= 3 ? args[2] : null));
-            case "tier" -> tier(sender, args, getWarRegion(sender, args.length >= 4 ? args[3] : null));
             case "debug" -> debug(sender, args, getWarRegion(sender, args.length >= 4 ? args[3] : null));
             default -> displayHelp(sender);
         }
@@ -67,6 +64,10 @@ public class ObjectiveCommand extends FCommand {
     }
 
     private void sendInfo(CommandSender sender, WarRegion region) {
+        if (sender instanceof Player player) {
+            de.erethon.factions.economy.gui.FactionEconomyUi.get().war().showRegion(player, region);
+            return;
+        }
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         Faction operator = tracker.getOperatingFaction();
         sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_NAME.message(region.getName()));
@@ -100,7 +101,7 @@ public class ObjectiveCommand extends FCommand {
         assure(tracker.getOperatingFaction() == null, FMessage.ERROR_REGION_ALREADY_OCCUPIED, region.getName());
         tracker.setOperatingFaction(fPlayer.getFaction());
         region.saveData();
-        sender.sendMessage(FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
+        plugin.getWarHud().answer(sender, WarIcon.FLAG, FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
     }
 
     private void upgrade(CommandSender sender, String[] args, WarRegion region) {
@@ -129,9 +130,9 @@ public class ObjectiveCommand extends FCommand {
             }
         }
         region.saveData();
-        sender.sendMessage(FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));
+        plugin.getWarHud().answer(sender, WarIcon.HAMMER, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));
         if (upgrade == WarObjectiveUpgrade.WAYPOINT) {
-            FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
+            FBroadcastUtil.broadcastWar(WarIcon.FLAG, FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
         }
     }
 
@@ -196,7 +197,7 @@ public class ObjectiveCommand extends FCommand {
         }
         routing.startRoute(caravan, false);
         tracker.addContribution(faction, "supplies_sent", amount);
-        sender.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(amount + " " + cargoName, route.start().getName(), region.getName()));
+        plugin.getWarHud().answer(sender, WarIcon.CART, FMessage.WAR_CARAVAN_DISPATCHED.message(amount + " " + cargoName, route.start().getName(), region.getName()));
     }
 
     private void repair(CommandSender sender, WarRegion region) {
@@ -206,7 +207,10 @@ public class ObjectiveCommand extends FCommand {
         assure(region.getRegionalWarTracker().getRepairSupplies() > 0, FMessage.ERROR_NOT_ENOUGH_MONEY, "repair supplies");
         WarCastleStructure castle = region.getStructures(WarCastleStructure.class).values().stream().findFirst().orElse(null);
         assure(castle != null, FMessage.ERROR_WAR_OBJECTIVE_NOT_FOUND, "castle");
-        castle.startRepair();
+        if (!castle.startRepair()) {
+            plugin.getWarHud().answer(sender, WarIcon.HAMMER, Component.translatable("factions.war.castle.intact"));
+            return;
+        }
         region.getRegionalWarTracker().addContribution(fPlayer.getFaction(), "repairs_started", 1);
         int repairScore = plugin.getScoringConfig().getRepairScore();
         if (repairScore > 0 && plugin.getCurrentWarPhase().isInfluencingScoring() && plugin.getWar() != null) {
@@ -214,7 +218,7 @@ public class ObjectiveCommand extends FCommand {
         }
         plugin.getWarCampaign().award(fPlayer, de.erethon.factions.war.campaign.TrackEvent.REPAIR);
         region.saveData();
-        sender.sendMessage(FMessage.WAR_OBJECTIVE_REPAIR_STARTED.message(region.getName()));
+        plugin.getWarHud().answer(sender, WarIcon.HAMMER, FMessage.WAR_OBJECTIVE_REPAIR_STARTED.message(region.getName()));
     }
 
     private Component waypointState(RegionalWarTracker tracker) {
@@ -231,31 +235,13 @@ public class ObjectiveCommand extends FCommand {
         return String.format(java.util.Locale.ROOT, "%.1f", percent);
     }
 
-    private void waypoint(CommandSender sender, WarRegion region) {
-        assure(FPermissionUtil.isBypass(sender), FMessage.ERROR_NO_PERMISSION);
-        Player player = getFPlayer(sender).getPlayer();
-        region.getRegionalWarTracker().setWaypointSpawn(player.getLocation());
-        region.saveData();
-        sender.sendMessage(Component.text("Set waypoint spawn for " + region.getName() + "."));
-    }
-
-    private void tier(CommandSender sender, String[] args, WarRegion region) {
-        assure(FPermissionUtil.isBypass(sender), FMessage.ERROR_NO_PERMISSION);
-        assure(args.length >= 3, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, "");
-        WarObjectiveTier tier = WarObjectiveTier.getByName(args[2]);
-        assure(tier != null, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, args[2]);
-        region.getRegionalWarTracker().setTier(tier);
-        region.saveData();
-        sender.sendMessage(Component.text("Set objective tier for " + region.getName() + " to " + tier.name() + "."));
-    }
-
     private void debug(CommandSender sender, String[] args, WarRegion region) {
         assure(FPermissionUtil.isBypass(sender), FMessage.ERROR_NO_PERMISSION);
         assure(args.length >= 3, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, "");
         switch (args[2].toLowerCase()) {
             case "scoretick" -> plugin.getWar().getScore().rebuildPotentialPoints();
-            case "deplete" -> region.getStructures(CrystalWarStructure.class).values().forEach(c -> c.forceDeplete(null));
-            case "recharge" -> region.getStructures(CrystalWarStructure.class).values().forEach(CrystalWarStructure::forceRecharge);
+            case "deplete" -> region.getStructures(CrystalWarStructure.class).values().forEach(c -> c.forceDeplete());
+            case "recharge" -> region.getStructures(CrystalWarStructure.class).values().forEach(CrystalWarStructure::restore);
             case "reset" -> region.getRegionalWarTracker().clearCycleState();
             default -> {
                 displayHelp(sender);
@@ -289,14 +275,11 @@ public class ObjectiveCommand extends FCommand {
             }
             return getTabRegions(args[4]);
         }
-        if (args.length == 3 && "tier".equalsIgnoreCase(args[1])) {
-            return getTabList(Arrays.stream(WarObjectiveTier.values()).map(Enum::name).toList(), args[2]);
-        }
         if (args.length == 3 && "debug".equalsIgnoreCase(args[1])) {
             return getTabList(List.of("scoretick", "deplete", "recharge", "reset"), args[2]);
         }
-        if ((args.length == 3 && List.of("info", "claim", "repair", "waypoint").contains(args[1].toLowerCase()))
-                || (args.length == 4 && List.of("upgrade", "tier", "debug").contains(args[1].toLowerCase()))) {
+        if ((args.length == 3 && List.of("info", "claim", "repair").contains(args[1].toLowerCase()))
+                || (args.length == 4 && List.of("upgrade", "debug").contains(args[1].toLowerCase()))) {
             if (sender instanceof Player player) {
                 return getTabRegions(player, args[args.length - 1]);
             }

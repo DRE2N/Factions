@@ -169,19 +169,15 @@ public class FPlayerListener implements Listener {
             return false;
         }
         if (region instanceof de.erethon.factions.region.WarRegion) {
-            return !isPeaceOperatorInsideCastle(fPlayer, region);
+            return !isBuildingCastle(fPlayer, region);
         }
         return !region.isClaimable();
     }
 
-    private boolean isPeaceOperatorInsideCastle(FPlayer fPlayer, Region region) {
-        if (plugin.getCurrentWarPhase() != de.erethon.factions.war.WarPhase.PEACE
-                || !(region instanceof de.erethon.factions.region.WarRegion warRegion)
-                || !fPlayer.hasFaction()
-                || warRegion.getRegionalWarTracker().getOperatingFaction() != fPlayer.getFaction()) {
-            return false;
-        }
-        return !warRegion.getStructuresAt(fPlayer.getPlayer().getLocation(), de.erethon.factions.war.structure.WarCastleStructure.class).isEmpty();
+    private boolean isBuildingCastle(FPlayer fPlayer, Region region) {
+        return region instanceof de.erethon.factions.region.WarRegion warRegion
+                && warRegion.getStructuresAt(fPlayer.getPlayer().getLocation(), de.erethon.factions.war.structure.WarCastleStructure.class).stream()
+                .anyMatch(castle -> castle.mayBuild(fPlayer));
     }
 
     private final java.util.Map<java.util.UUID, Integer> questScaledLevels = new java.util.HashMap<>();

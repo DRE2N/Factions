@@ -1,19 +1,23 @@
 package de.erethon.factions.war.structure;
 
-import de.erethon.aergia.util.TickUtil;
+import org.bukkit.Bukkit;
+import de.erethon.factions.war.hud.WarIcon;
+import de.erethon.factions.war.hud.WarHudStyle;
+import de.erethon.factions.war.hud.SiegeMeter;
 import de.erethon.factions.alliance.Alliance;
-import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.WarRegion;
+import de.erethon.factions.war.WarObjectiveUpgrade;
+import de.erethon.factions.war.WarScoreType;
+import de.erethon.factions.war.campaign.TrackEvent;
+import de.erethon.factions.war.entities.ObjectiveGuard;
+import com.destroystokyo.paper.MaterialTags;
 import io.papermc.paper.math.Position;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Color;
+import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,27 +29,24 @@ import java.util.Map;
 import java.util.Set;
 
 /**
+ * The circle that decides who holds a region.
+ *
  * @author Fyreum
  */
-public class OccupyWarStructure extends TickingWarStructure {
+public class OccupyWarStructure extends WarStructure {
 
-    /* Settings */
-    protected long occupyDuration;
-    protected long occupiedInterval;
-    protected int warProgressDecline;
-    protected int warProgressDeclineContested;
-    protected int warProgressPerOccupiedInterval;
-    protected Set<FlagStructure> flagStructures = new HashSet<>();
-    /* Temporary */
-    protected final Set<Alliance> activeAlliances = new HashSet<>();
-    protected final List<Position> occupationDisplayBlocks = new ArrayList<>();
-    protected Alliance leadingAlliance;
-    protected int currentProgress = 0;
-    protected int currentOccupiedProgress = 0;
-    /** Highest progress the current attack reached; beating back a strong attack scores a hold for the owner. */
-    protected int peakAttackProgress = 0;
-    protected BossBar bossBar;
-    protected boolean occupationDisplayScanned;
+    private static final int ANIMATION_TICKS = 4, ANIMATION_STEPS = 5;
+    private static final double LIGHT_HEIGHT = 3;
+    private static final int GUARDS_PER_LEVEL = 2;
+    private static final long GUARD_RETURN_MILLIS = 60_000;
+
+    private final CaptureProgress<Alliance> progress = new CaptureProgress<>();
+    private final Set<Alliance> activeAlliances = new HashSet<>();
+    private final List<ObjectiveGuard> guards = new ArrayList<>();
+    private long nextGuard;
+    private boolean contested;
+    /** Only with Hecate. */
+    private CaptureCircle light;
 
     public OccupyWarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config) {
         super(region, config);
@@ -55,461 +56,227 @@ public class OccupyWarStructure extends TickingWarStructure {
         super(region, config, a, b);
     }
 
+    /** The area is round, whatever the corners say. */
     @Override
-    protected void load(@NotNull ConfigurationSection config) {
-        super.load(config);
-        this.occupyDuration = Math.max(1, config.getLong("occupyDuration", config.getLong("captureTime", TickUtil.SECOND * 30)) / tickInterval);
-        this.occupiedInterval = Math.max(1, config.getLong("occupiedInterval", TickUtil.SECOND * 30) / tickInterval);
-        this.warProgressDecline = config.getInt("warProgressDecline", 1);
-        this.warProgressDeclineContested = config.getInt("warProgressDeclineContested", 2);
-        this.warProgressPerOccupiedInterval = config.getInt("warProgressPerOccupiedInterval", 1);
+    public boolean containsPosition(double x, double y, double z) {
+        double radiusX = (xRange.getMaximumInteger() - xRange.getMinimumInteger() + 1) / 2.0;
+        double radiusZ = (zRange.getMaximumInteger() - zRange.getMinimumInteger() + 1) / 2.0;
+        double offsetX = (x - xRange.getMinimumInteger() - radiusX) / radiusX;
+        double offsetZ = (z - zRange.getMinimumInteger() - radiusZ) / radiusZ;
+        return offsetX * offsetX + offsetZ * offsetZ <= 1 && y >= yRange.getMinimumInteger() - 1 && y <= yRange.getMaximumInteger() + 1;
+    }
 
-        ConfigurationSection flagsSection = config.getConfigurationSection("flagStructures");
-        if (flagsSection != null) {
-            for (String key : flagsSection.getKeys(false)) {
-                ConfigurationSection section = flagsSection.getConfigurationSection(key);
-                if (section == null) {
-                    continue;
-                }
-                this.flagStructures.add(new FlagStructure(region, config));
+    @Override
+    public void tick(@NotNull List<FPlayer> fighters, boolean open) {
+        List<FPlayer> inside = new ArrayList<>();
+        Map<Alliance, Integer> players = new HashMap<>();
+        for (FPlayer fighter : fighters) {
+            Location location = fighter.getPlayer().getLocation();
+            if (containsPosition(location.getX(), location.getY(), location.getZ())) {
+                inside.add(fighter);
+                players.merge(fighter.getWarAlliance(), 1, Integer::sum);
             }
         }
-    }
-
-    @Override
-    public void activate() {
-        super.activate();
-        bossBar = BossBar.bossBar(FMessage.UI_WAR_OBJECTIVE_OCCUPY_NEUTRAL.message(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
-    }
-
-    @Override
-    public void deactivate() {
-        super.deactivate();
-        for (FPlayer fPlayer : Set.copyOf(activePlayers.keySet())) {
-            hideProgressBar(fPlayer);
-            fPlayer.getActiveWarObjectives().remove(this);
-        }
-        for (FPlayer fPlayer : Set.copyOf(activeSpectators)) {
-            hideProgressBar(fPlayer);
-        }
-        activePlayers.clear();
-        activeSpectators.clear();
         activeAlliances.clear();
-    }
-
-    @Override
-    public void onEnter(@NotNull FPlayer fPlayer) {
-        if (fPlayer.getWarAlliance() == null) {
+        activeAlliances.addAll(players.keySet());
+        if (!open) {
+            progress.reset();
+            hide();
             return;
         }
-        super.onEnter(fPlayer);
-        // The first and only alliance to enter, when the score is 0 (again).
-        if (leadingAlliance == null && activeAlliances.isEmpty() && fPlayer.getWarAlliance() != region.getAlliance()) {
-            leadingAlliance = fPlayer.getWarAlliance();
+        postGuards();
+        contested = false;
+        if (isLocked()) {
+            progress.reset();
+            showLight();
+            return;
         }
-        activeAlliances.add(fPlayer.getWarAlliance());
-        showProgressBar(fPlayer);
-    }
-
-    @Override
-    public void onExit(@NotNull FPlayer fPlayer) {
-        super.onExit(fPlayer);
-        hideProgressBar(fPlayer);
-        // Check for other players of the same alliance.
-        for (FPlayer active : activePlayers.keySet()) {
-            if (active.getWarAlliance() == fPlayer.getWarAlliance()) {
+        CaptureProgress.Outcome outcome = progress.advance(players, region.getAlliance(), getDuration(), config()::captureSpeed);
+        if (!inside.isEmpty()) {
+            inside.forEach(fighter -> fighter.getWarStats().incrementCapturingTime(1000));
+        }
+        switch (outcome) {
+            case CAPTURED -> {
+                capture(inside);
                 return;
             }
-        }
-        activeAlliances.remove(fPlayer.getWarAlliance());
-    }
-
-    @Override
-    public void onSpectatorEnter(@NotNull FPlayer fPlayer) {
-        super.onSpectatorEnter(fPlayer);
-        showProgressBar(fPlayer);
-    }
-
-    @Override
-    public void onSpectatorExit(@NotNull FPlayer fPlayer) {
-        super.onSpectatorExit(fPlayer);
-        hideProgressBar(fPlayer);
-    }
-
-    @Override
-    public void tick() {
-        refreshPlayersInRange();
-        if (!plugin.getCurrentWarPhase().isAllowCapture()) {
-            updateProgressBars(FMessage.UI_WAR_OBJECTIVE_OCCUPY_CAPTURE_DISABLED.message());
-            return;
-        }
-        if (!isCaptureUnlocked()) {
-            updateProgressBars(FMessage.UI_WAR_OBJECTIVE_OCCUPY_CRYSTAL_LOCKED.message());
-            return;
-        }
-        updateScore();
-        updateProgressBars();
-    }
-
-    private void updateScore() {
-        // No alliance is in range.
-        if (activeAlliances.isEmpty()) {
-            updateScoreEmpty();
-            updateOccupationDisplay();
-            return;
-        }
-        // Multiple alliances fight over the objective.
-        if (activeAlliances.size() > 1) {
-            updateOccupationDisplay();
-            return;
-        }
-        Alliance soleAlliance = activeAlliances.iterator().next();
-        if (soleAlliance == region.getAlliance()) {
-            updateScoreEmpty();
-            return;
-        }
-        // Only the leading alliance is in range.
-        if (soleAlliance == leadingAlliance) {
-            if (isOccupied() && region.getAlliance() != leadingAlliance) {
-                captureForLeadingAlliance();
-                return;
-            }
-            currentProgress++;
-            peakAttackProgress = Math.max(peakAttackProgress, currentProgress);
-            updateOccupationDisplay();
-            if (isOccupied()) {
-                captureForLeadingAlliance();
-            }
-            return;
-        }
-        // Only a non-leading alliance is in range.
-        if (currentProgress > 2) {
-            currentProgress -= 2;
-            updateOccupationDisplay();
-            return;
-        }
-        // A new alliance is leading.
-        currentProgress = 0;
-        peakAttackProgress = 0;
-        currentOccupiedProgress = 0;
-        leadingAlliance = soleAlliance;
-        updateOccupationDisplay();
-        bossBar.color(leadingAlliance.getBossBarColor());
-        for (FPlayer fPlayer : activePlayers.keySet()) {
-            fPlayer.getPlayer().hideBossBar(bossBar);
-        }
-        for (FlagStructure flag : flagStructures) {
-            flag.displayColor(region.getWorld(), NamedTextColor.nearestTo(leadingAlliance.getColor()));
-        }
-    }
-
-    private void updateScoreEmpty() {
-        if (currentProgress <= 0) {
-            updateOccupationDisplay();
-            return;
-        }
-        if (isOccupied()) {
-            incrementOccupiedScore();
-            updateOccupationDisplay();
-            return;
-        }
-        currentProgress -= warProgressDecline;
-        if (currentProgress > 0) {
-            return;
-        }
-        // No alliance has progress anymore -> completely empty objective.
-        currentProgress = 0;
-        awardHold();
-        updateOccupationDisplay();
-        for (FlagStructure flag : flagStructures) {
-            flag.displayColor(region.getWorld(), NamedTextColor.WHITE);
-        }
-    }
-
-    private void incrementOccupiedScore() {
-        if (++currentOccupiedProgress >= occupiedInterval) {
-            currentOccupiedProgress = 0;
-            region.getRegionalWarTracker().addScore(leadingAlliance, warProgressPerOccupiedInterval);
-        }
-    }
-
-    private void captureForLeadingAlliance() {
-        if (leadingAlliance == null) {
-            return;
-        }
-        for (FPlayer fPlayer : activePlayers.keySet()) {
-            if (fPlayer.getWarAlliance() == leadingAlliance) {
-                region.getRegionalWarTracker().addContribution(fPlayer.getFaction(), "captures_assisted", 1);
-                plugin.getWarCampaign().award(fPlayer, de.erethon.factions.war.campaign.TrackEvent.CAPTURE);
+            case REPELLED -> awardHold();
+            default -> {
             }
         }
-        updateOccupationDisplay(leadingAlliance, 1.0);
-        leadingAlliance.temporaryOccupy(region);
-        currentProgress = 0;
-        peakAttackProgress = 0;
-        currentOccupiedProgress = 0;
+        contested = outcome == CaptureProgress.Outcome.CONTESTED;
+        showLight();
+    }
+
+    /** @return whether nobody can take the circle right now */
+    private boolean isLocked() {
+        return region.getRegionalWarTracker().isProtected() || !region.getRegionalWarTracker().isCaptureUnlocked();
+    }
+
+    private double getDuration() {
+        return config().captureSeconds(region.getRegionalWarTracker().getTier());
+    }
+
+    private void capture(List<FPlayer> inside) {
+        Alliance winner = progress.attacker();
+        progress.reset();
+        for (FPlayer fighter : inside) {
+            if (fighter.getWarAlliance() == winner) {
+                region.getRegionalWarTracker().addContribution(fighter.getFaction(), "captures_assisted", 1);
+                plugin.getWarCampaign().award(fighter, TrackEvent.CAPTURE);
+            }
+        }
+        hide();
+        winner.temporaryOccupy(region);
     }
 
     /** Scores a successful defense when an attack that came close enough has been pushed back to zero. */
     private void awardHold() {
-        int peak = peakAttackProgress;
-        peakAttackProgress = 0;
+        double peak = progress.takePeak();
         Alliance owner = region.getAlliance();
-        if (owner == null || owner == leadingAlliance || occupyDuration <= 0 || plugin.getWar() == null
-                || !plugin.getCurrentWarPhase().isInfluencingScoring()) {
+        var scoring = plugin.getScoringConfig();
+        if (owner == null || !plugin.getCurrentWarPhase().isInfluencingScoring() || scoring.getHoldScore() <= 0
+                || peak < scoring.getHoldMinProgress() * getDuration()) {
             return;
         }
-        de.erethon.factions.war.ScoringConfig scoring = plugin.getScoringConfig();
-        if (scoring.getHoldScore() <= 0 || peak < scoring.getHoldMinProgress() * occupyDuration) {
-            return;
-        }
-        plugin.getWar().getScore().add(owner, scoring.getHoldScore(), de.erethon.factions.war.WarScoreType.DEFENSE);
+        plugin.getWar().getScore().add(owner, scoring.getHoldScore(), WarScoreType.DEFENSE);
     }
 
-    private boolean isCaptureUnlocked() {
-        return region.getRegionalWarTracker().isCaptureUnlocked();
+    /* What players see */
+
+    public @NotNull SiegeMeter getMeter() {
+        Alliance attacker = progress.attacker();
+        return new SiegeMeter(WarIcon.FLAG, Component.translatable("factions.war.hud.circle"), getShare(),
+                attacker == null ? WarHudStyle.MUTED : attacker.getColor());
     }
 
-    private void updateOccupationDisplay() {
-        if (leadingAlliance == null) {
-            updateOccupationDisplay(null, 0.0);
-            return;
+    /** @return what the viewer should know about the circle, null if there is nothing */
+    public @Nullable Component getStatus(@NotNull FPlayer viewer) {
+        boolean inside = containsPosition(viewer.getPlayer().getLocation());
+        if (isLocked()) {
+            if (!inside || viewer.getWarAlliance() == region.getAlliance()) {
+                return null;
+            }
+            return Component.translatable(region.getRegionalWarTracker().isProtected() ? "factions.war.hud.protected" : "factions.war.hud.locked");
         }
-        updateOccupationDisplay(leadingAlliance, Math.min(1.0, Math.max(0.0, currentProgress / (double) occupyDuration)));
+        Alliance attacker = progress.attacker();
+        if (contested) {
+            return Component.translatable("factions.war.hud.contested");
+        }
+        return attacker == null ? null : Component.translatable("factions.war.hud.capturing", attacker.getColoredShortName());
     }
 
-    private void updateOccupationDisplay(@Nullable Alliance alliance, double progress) {
-        scanOccupationDisplayBlocks();
-        if (occupationDisplayBlocks.isEmpty()) {
+    private void showLight() {
+        if (!isLoaded(getCenterPosition()) || !CaptureCircle.isAvailable()) {
             return;
         }
-        Material captureMaterial = alliance == null ? Material.WHITE_CONCRETE
-                : FlagStructure.concreteFor(NamedTextColor.nearestTo(alliance.getColor()));
-        int coloredBlocks = (int) Math.round(occupationDisplayBlocks.size() * progress);
-        for (int i = 0; i < occupationDisplayBlocks.size(); i++) {
-            Position position = occupationDisplayBlocks.get(i);
-            Material material = i < coloredBlocks ? captureMaterial : Material.WHITE_CONCRETE;
-            if (region.getWorld().getType(position.blockX(), position.blockY(), position.blockZ()) != material) {
-                region.getWorld().setType(position.blockX(), position.blockY(), position.blockZ(), material);
+        if (light == null) {
+            double radiusX = (xRange.getMaximumInteger() - xRange.getMinimumInteger() + 1) / 2.0;
+            double radiusZ = (zRange.getMaximumInteger() - zRange.getMinimumInteger() + 1) / 2.0;
+            Location middle = new Location(region.getWorld(), xRange.getMinimumInteger() + radiusX, yRange.getMinimumInteger() + 0.1, zRange.getMinimumInteger() + radiusZ);
+            light = new CaptureCircle(middle, (radiusX + radiusZ) / 2, LIGHT_HEIGHT);
+        }
+        CaptureCircle.State state = region.getRegionalWarTracker().isProtected() ? CaptureCircle.State.PROTECTED
+                : isLocked() ? CaptureCircle.State.LOCKED : CaptureCircle.State.OPEN;
+        light.update(colorOf(region.getAlliance()), state);
+        light.fill(progress.attacker() == null ? null : colorOf(progress.attacker()), getShare());
+        if (progress.attacker() != null) {
+            CaptureCircle shown = light;
+            for (int step = 0; step < ANIMATION_STEPS; step++) {
+                Bukkit.getScheduler().runTaskLater(plugin, shown::animate, (long) step * ANIMATION_TICKS);
             }
         }
     }
 
-    private void scanOccupationDisplayBlocks() {
-        if (occupationDisplayScanned) {
+    private static Color colorOf(@Nullable Alliance alliance) {
+        return alliance == null ? Color.WHITE : Color.fromRGB(alliance.getColor().value());
+    }
+
+    private void postGuards() {
+        Alliance owner = region.getAlliance();
+        int wanted = owner == null ? 0 : GUARDS_PER_LEVEL * region.getRegionalWarTracker().getUpgradeLevel(WarObjectiveUpgrade.OBJECTIVE_GUARDS);
+        if (guards.stream().anyMatch(guard -> !guard.isAlive() || guard.isRemoved())) {
+            guards.removeIf(guard -> !guard.isAlive() || guard.isRemoved());
+            nextGuard = System.currentTimeMillis() + GUARD_RETURN_MILLIS;
+        }
+        if (guards.size() >= wanted || System.currentTimeMillis() < nextGuard || !isLoaded(getCenterPosition())) {
             return;
         }
-        occupationDisplayScanned = true;
-        Position min = getMinPosition();
-        Position max = getMaxPosition();
-        for (int y = min.blockY(); y <= max.blockY(); y++) {
-            for (int z = min.blockZ(); z <= max.blockZ(); z++) {
-                for (int x = min.blockX(); x <= max.blockX(); x++) {
-                    Material material = region.getWorld().getType(x, y, z);
-                    if (material.name().endsWith("_CONCRETE")) {
-                        occupationDisplayBlocks.add(Position.block(x, y, z));
+        Position center = getCenterPosition();
+        ObjectiveGuard guard = new ObjectiveGuard(region.getWorld(), center.x() + 0.5, yRange.getMinimumInteger() + 0.1, center.z() + 0.5, region, owner, this);
+        guard.makeMilitia(1);
+        guards.add(guard);
+    }
+
+    private void dismissGuards() {
+        guards.forEach(ObjectiveGuard::discard);
+        guards.clear();
+        nextGuard = 0;
+    }
+
+    @Override
+    public void hide() {
+        dismissGuards();
+        contested = false;
+        if (light != null) {
+            light.close();
+            light = null;
+        }
+    }
+
+    @Override
+    public void onTemporaryOccupy(@NotNull Alliance alliance) {
+        progress.reset();
+        dismissGuards();
+        paintFloor(alliance);
+    }
+
+    /** Concrete in the circle shows whose it is. */
+    private void paintFloor(Alliance alliance) {
+        if (!isLoaded(getCenterPosition())) {
+            return;
+        }
+        Material concrete = AllianceBlocks.concrete(alliance.getColor());
+        for (int x = xRange.getMinimumInteger(); x <= xRange.getMaximumInteger(); x++) {
+            for (int z = zRange.getMinimumInteger(); z <= zRange.getMaximumInteger(); z++) {
+                for (int y = yRange.getMinimumInteger() - 1; y <= yRange.getMinimumInteger(); y++) {
+                    if (MaterialTags.CONCRETES.isTagged(region.getWorld().getType(x, y, z))) {
+                        region.getWorld().setType(x, y, z, concrete);
                     }
                 }
             }
         }
     }
 
-    public void updateProgressBars() {
-        if (activeAlliances.isEmpty()) {
-            return;
-        }
-        if (activeAlliances.size() == 1 && activeAlliances.contains(region.getAlliance())) {
-            updateProgressBars(FMessage.UI_WAR_OBJECTIVE_OCCUPY_NEUTRAL.message());
-            return;
-        }
-        if (!isCaptureUnlocked()) {
-            updateProgressBars(FMessage.UI_WAR_OBJECTIVE_OCCUPY_CRYSTAL_LOCKED.message());
-            return;
-        }
-        if (leadingAlliance == null) {
-            updateProgressBars(FMessage.UI_WAR_OBJECTIVE_OCCUPY_NEUTRAL.message());
-            return;
-        }
-        if (isOccupied()) {
-            bossBar.name((activeAlliances.size() > 1 ? FMessage.UI_WAR_OBJECTIVE_OCCUPIED_CONTESTED : FMessage.UI_WAR_OBJECTIVE_OCCUPIED)
-                    .message(leadingAlliance.getColoredShortName()));
-            return;
-        }
-        // Update the progress percentage.
-        float percent = 1f / occupyDuration * currentProgress;
-        double displayPercent = Math.round(percent * 1000.0) / 10.0;
-
-        bossBar.progress(percent);
-        bossBar.name((activeAlliances.size() > 1 ? FMessage.UI_WAR_OBJECTIVE_OCCUPY_CONTESTED : FMessage.UI_WAR_OBJECTIVE_OCCUPY_PROGRESS)
-                .message(leadingAlliance.getColoredShortName(), Component.text(displayPercent)));
-    }
-
-    private void updateProgressBars(@NotNull Component message) {
-        if (activeAlliances.isEmpty()) {
-            return;
-        }
-        bossBar.name(message);
-        bossBar.progress(0f);
-    }
-
-    private void refreshPlayersInRange() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
-            boolean inRegion = fPlayer.getCurrentRegion() == region;
-            boolean inRange = inRegion && containsPlayerPosition(player.getLocation());
-            boolean spectator = isSpectatorCandidate(fPlayer);
-            if (isActive(fPlayer)) {
-                if (!inRange || spectator) {
-                    onExit(fPlayer);
-                }
-                continue;
-            }
-            if (isSpectator(fPlayer)) {
-                if (!inRange || !spectator) {
-                    onSpectatorExit(fPlayer);
-                }
-                continue;
-            }
-            if (!inRange) {
-                continue;
-            }
-            if (spectator) {
-                onSpectatorEnter(fPlayer);
-            } else {
-                onEnter(fPlayer);
-            }
-        }
-    }
-
-    private boolean isSpectatorCandidate(@NotNull FPlayer fPlayer) {
-        return fPlayer.getWarAlliance() == null || fPlayer.getPlayer().getGameMode() == GameMode.SPECTATOR;
-    }
-
-    public void showProgressBar(@NotNull FPlayer fPlayer) {
-        fPlayer.getPlayer().showBossBar(bossBar);
-    }
-
-    public void hideProgressBar(@NotNull FPlayer fPlayer) {
-        fPlayer.getPlayer().hideBossBar(bossBar);
+    @Override
+    public void restore() {
+        progress.reset();
     }
 
     @Override
-    public void onTemporaryOccupy(@NotNull Alliance alliance) {
-        currentProgress = 0;
-        currentOccupiedProgress = 0;
-        leadingAlliance = alliance;
+    protected void loadState(@NotNull ConfigurationSection state) {
     }
-
-    /* Serialization */
 
     @Override
-    public @NotNull Map<String, Object> serialize() {
-        Map<String, Object> serialized = super.serialize();
-        serialized.put("occupyDuration", occupyDuration * tickInterval);
-        serialized.put("occupiedInterval", occupiedInterval * tickInterval);
-        serialized.put("warProgressDecline", warProgressDecline);
-        serialized.put("warProgressDeclineContested", warProgressDeclineContested);
-        serialized.put("warPointsPerOccupiedInterval", warProgressPerOccupiedInterval);
-        Map<String, Object> serializedFlags = new HashMap<>(flagStructures.size());
-        for (FlagStructure flag : flagStructures) {
-            serializedFlags.put(String.valueOf(serializedFlags.size()), flag.serialize());
-        }
-        return serialized;
+    protected void saveState(@NotNull ConfigurationSection state) {
     }
 
-    /* Getters and setters */
-
-    public long getOccupyDuration() {
-        return occupyDuration;
-    }
-
-    public void setOccupyDuration(long occupyDuration) {
-        this.occupyDuration = occupyDuration;
-    }
-
-    public long getOccupiedInterval() {
-        return occupiedInterval;
-    }
-
-    public void setOccupiedInterval(long occupiedInterval) {
-        this.occupiedInterval = occupiedInterval;
-    }
-
-    public int getWarProgressDecline() {
-        return warProgressDecline;
-    }
-
-    public void setWarProgressDecline(int decline) {
-        this.warProgressDecline = decline;
-    }
-
-    public int getWarProgressDeclineContested() {
-        return warProgressDeclineContested;
-    }
-
-    public void setWarProgressDeclineContested(int progress) {
-        this.warProgressDeclineContested = progress;
-    }
-
-    public int getWarProgressPerOccupiedInterval() {
-        return warProgressPerOccupiedInterval;
-    }
-
-    public void setWarProgressPerOccupiedInterval(int progress) {
-        this.warProgressPerOccupiedInterval = progress;
-    }
-
-    public @NotNull Set<FlagStructure> getFlagStructures() {
-        return flagStructures;
-    }
-
+    /** Alliances with players in the circle. */
     public @NotNull Set<Alliance> getActiveAlliances() {
         return activeAlliances;
     }
 
-    /**
-     * Returns the currently leading alliance, or null, if the score is 0.
-     * This might differ from {@link #getSoleAlliance()}, as an alliance
-     * can lead the score while not contesting the objective anymore.
-     *
-     * @return the leading alliance, or null
-     */
-    public @Nullable Alliance getLeadingAlliance() {
-        return leadingAlliance;
+    /** @return the alliance that has made progress here, null if there is none */
+    public @Nullable Alliance getAttacker() {
+        return progress.attacker();
     }
 
-    /**
-     * Returns the only alliance actively capturing the objective,
-     * or null, if multiple alliance are currently in range.
-     *
-     * @return the sole capturing alliance, or null
-     */
-    public @Nullable Alliance getSoleAlliance() {
-        return activeAlliances.size() == 1 ? getSoleAllianceRaw() : null;
+    /** @return how much of the circle the attacker has, from 0 to 1 */
+    private double getShare() {
+        return Math.clamp(progress.seconds() / getDuration(), 0, 1);
     }
 
-    private Alliance getSoleAllianceRaw() {
-        return activeAlliances.iterator().next();
+    public double getProgressPercent() {
+        return getShare() * 100;
     }
-
-    public int getCurrentProgress() {
-        return currentProgress;
-    }
-
-    public void setCurrentProgress(int progress) {
-        this.currentProgress = progress;
-    }
-
-    public boolean isOccupied() {
-        return currentProgress >= occupyDuration;
-    }
-
-    public int getCurrentOccupiedProgress() {
-        return currentOccupiedProgress;
-    }
-
-    public void setCurrentOccupiedProgress(int score) {
-        this.currentOccupiedProgress = score;
-    }
-
 }

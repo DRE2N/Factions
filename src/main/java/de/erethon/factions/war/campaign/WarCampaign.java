@@ -1,5 +1,6 @@
 package de.erethon.factions.war.campaign;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.aergia.Aergia;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
@@ -39,7 +40,7 @@ import java.util.UUID;
 /**
  * Runs the war campaign: resource nodes and their palettes, alliance war effort boards, contribution
  * tracks and the weekly war chronicle. Content comes from {@code war/campaign.yml}, state is kept in
- * {@code war/campaign-state.yml} and chronicles are written to {@code war/chronicle/}.
+ * the database and chronicles are written to {@code war/chronicle/}.
  */
 public class WarCampaign {
 
@@ -228,7 +229,7 @@ public class WarCampaign {
         if (alliance.getWarCouncil().grant(buff)) {
             alliance.saveData();
         }
-        alliance.sendMessage(FMessage.WAR_COUNCIL_GRANTED.message(net.kyori.adventure.text.Component.text(alliance.getName()), councilName(buff)));
+        alliance.notice(WarIcon.CROWN, FMessage.WAR_COUNCIL_GRANTED.message(net.kyori.adventure.text.Component.text(alliance.getName()), councilName(buff)));
     }
 
     public static @NotNull net.kyori.adventure.text.Component councilName(@NotNull WarCouncil.Buff buff) {
@@ -247,7 +248,7 @@ public class WarCampaign {
             alliance.saveData();
             if (pvpAfter) {
                 for (WarCouncil.Buff buff : buffs) {
-                    alliance.sendMessage(FMessage.WAR_COUNCIL_ACTIVE.message(councilName(buff)));
+                    alliance.notice(WarIcon.CROWN, FMessage.WAR_COUNCIL_ACTIVE.message(councilName(buff)));
                 }
             }
         }
@@ -257,7 +258,7 @@ public class WarCampaign {
         int tier = getTier(alliance);
         if (tier > tierBefore) {
             CampaignConfig.Tier reached = config.getTiers().get(tier - 1);
-            alliance.sendMessage(FMessage.WAR_EFFORT_TIER_REACHED.message(String.valueOf(tier), reached.name()));
+            alliance.notice(WarIcon.STAR, FMessage.WAR_EFFORT_TIER_REACHED.message(String.valueOf(tier), reached.name()));
         }
     }
 
@@ -288,7 +289,7 @@ public class WarCampaign {
         weekPoints.computeIfAbsent(fPlayer.getUniqueId(), ignored -> new EnumMap<>(WarTrack.class)).merge(track, points, Integer::sum);
         String after = config.getTitle(track, fPlayer.getTrackPoints(track, season));
         if (after != null && !after.equals(before)) {
-            fPlayer.sendMessage(FMessage.WAR_TRACK_TITLE.message(Component.translatable("factions.war.track." + track.key()), Component.text(after)));
+            plugin.getWarHud().answer(fPlayer.getPlayer(), WarIcon.STAR, FMessage.WAR_TRACK_TITLE.message(Component.translatable("factions.war.track." + track.key()), Component.text(after)));
         }
     }
 
@@ -350,15 +351,19 @@ public class WarCampaign {
             FLogger.ERROR.log("Could not save the war chronicle for " + week + ": " + e.getMessage());
         }
         postToDiscord(render(lines, Locale.GERMAN));
-        for (Component line : lines) {
-            Bukkit.broadcast(line);
-        }
+        plugin.getWarHud().noticeAll(null, WarIcon.STAR, Component.translatable("factions.war.chronicle.published"));
         weekBattleKills.clear();
         weekRaids.clear();
         weekDeliveries.clear();
         weekPoints.clear();
         saveState();
         return lines;
+    }
+
+    /** @return the last published chronicle, null if there is none */
+    public @Nullable String getLastChronicle(boolean german) {
+        File file = lastChronicleWeek == null ? null : new File(chronicleFolder, lastChronicleWeek + ".yml");
+        return file == null || !file.exists() ? null : YamlConfiguration.loadConfiguration(file).getString(german ? "textGerman" : "text");
     }
 
     /** @return the chronicle of the running week so far */
@@ -436,10 +441,7 @@ public class WarCampaign {
     /* Persistence */
 
     private void loadState() {
-        if (!stateFile.exists()) {
-            return;
-        }
-        YamlConfiguration state = YamlConfiguration.loadConfiguration(stateFile);
+        YamlConfiguration state = plugin.getDatabaseManager().loadNamedState("campaign", stateFile);
         season = Math.max(1, state.getInt("season", 1));
         lastChronicleWeek = state.getString("lastChronicleWeek", "");
         readCounts(state.getConfigurationSection("week.battles"), weekBattleKills);
@@ -500,10 +502,6 @@ public class WarCampaign {
             points.put(uuid.toString(), serialized);
         });
         state.set("week.points", points);
-        try {
-            state.save(stateFile);
-        } catch (IOException e) {
-            FLogger.ERROR.log("Could not save war/campaign-state.yml: " + e.getMessage());
-        }
+        plugin.getDatabaseManager().saveNamedState("campaign", state);
     }
 }

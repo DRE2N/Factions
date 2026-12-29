@@ -1,5 +1,6 @@
 package de.erethon.factions.war.gear;
 
+import de.erethon.factions.war.hud.WarIcon;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import de.erethon.factions.Factions;
 import de.erethon.hecate.Hecate;
@@ -258,7 +259,7 @@ public class GearNormalizer implements Listener {
     private void tellLoan(Player player) {
         GearNormalizationConfig config = plugin.getGearNormalizationConfig();
         long pieces = loanFor(player, config).isEmpty() ? 0 : SLOTS.subList(0, GearNormalizationConfig.Loan.PIECES).stream().filter(slot -> isBare(player, slot)).count();
-        if (pieces > 0) player.sendMessage(Component.translatable("factions.war.gear.loan", Component.text(pieces)));
+        if (pieces > 0) plugin.getWarHud().notice(player, WarIcon.SHIELD, Component.translatable("factions.war.gear.loan", Component.text(pieces)));
     }
 
     /** Expected roll of an attribute at an item level: the weighted mean of the range midpoints. */

@@ -1,419 +1,271 @@
 package de.erethon.factions.war.structure;
 
-import de.erethon.factions.event.WarPhaseChangeEvent;
 import de.erethon.factions.alliance.Alliance;
-import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
-import de.erethon.factions.region.Region;
-import de.erethon.factions.region.RegionStructure;
 import de.erethon.factions.region.WarRegion;
-import de.erethon.factions.region.schematic.FAWESchematicUtils;
-import de.erethon.factions.region.schematic.SchematicSavable;
-import de.erethon.factions.util.FLogger;
+import de.erethon.factions.war.RegionalWarTracker;
+import de.erethon.factions.war.WarObjectiveUpgrade;
+import de.erethon.factions.war.campaign.WarCouncil;
+import io.papermc.paper.math.BlockPosition;
 import io.papermc.paper.math.Position;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.Particle;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
+import org.bukkit.block.Container;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockExplodeEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * An area that can only be modified, when warzones are closed.
+ * Where the faction in command builds its castle between the war nights. Walls only go above the obsidian marking on
+ * the ground, so that nobody can close off the whole castle. Every block an explosion breaks is written down and comes
+ * back with a repair.
  *
  * @author Fyreum
  */
 @SuppressWarnings("UnstableApiUsage")
-public class WarCastleStructure extends RegionStructure implements Listener, SchematicSavable {
+public class WarCastleStructure extends WarStructure {
 
-    private static final Particle.DustOptions BUILD_PREVIEW_DUST = new Particle.DustOptions(org.bukkit.Color.LIME, 0.45f);
-    private static final List<BlockFace> BUILD_PREVIEW_FACES = List.of(BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST);
+    private static final int PREVIEW_RADIUS = 4;
+    /** Attackers put explosives next to the walls, and carriers should not stand right in front of them. */
+    private static final int SURROUNDINGS = 6;
+    /** How far below the area a marking may be. */
+    private static final int MARKING_DEPTH = 4;
+    private static final Particle.DustOptions PREVIEW_DUST = new Particle.DustOptions(Color.LIME, 0.6f);
+    /** Things with a shape that do not keep anybody out. */
+    private static final Set<Material> FURNITURE = Set.of(Material.CHEST, Material.BARREL, Material.LADDER, Material.LANTERN, Material.SOUL_LANTERN,
+            Material.CRAFTING_TABLE, Material.ENDER_CHEST, Material.LECTERN, Material.BELL, Material.CAMPFIRE, Material.FLOWER_POT);
 
-    private CrystalWarStructure crystalObjective;
-    private BukkitRunnable repairTask;
-    private BukkitRunnable placementPreviewTask;
-    private int nextRepairSlice;
-    private int nextRepairBlockInSlice;
-    private BossBar repairBossBar;
+    /** What stood where before it was blown up. */
+    private Map<BlockPosition, BlockData> damage;
+    private boolean repairing;
+    private int repairTotal;
 
     public WarCastleStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config) {
         super(region, config);
+        damage = new LinkedHashMap<>();
+        loadState();
     }
 
     public WarCastleStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config, @NotNull Position a, @NotNull Position b) {
         super(region, config, a, b);
+        damage = new LinkedHashMap<>();
+        loadState();
+    }
+
+    /* Building */
+
+    public boolean mayBuild(@NotNull FPlayer fPlayer) {
+        return !plugin.getCurrentWarPhase().isAllowCapture() && fPlayer.hasFaction() && region.getRegionalWarTracker().getOperatingFaction() == fPlayer.getFaction();
     }
 
     @Override
     public @NotNull TriState canBuild(@NotNull FPlayer fPlayer, @Nullable Block block) {
-        if (plugin.getCurrentWarPhase() == de.erethon.factions.war.WarPhase.PEACE) {
-            return canModifyDuringPeace(fPlayer, block);
-        }
-        if (plugin.getCurrentWarPhase().isAllowRuinBuilding()) {
-            if (block == null || !fPlayer.hasFaction() || region.getRegionalWarTracker().getOperatingFaction() != fPlayer.getFaction()) {
-                return TriState.FALSE;
-            }
-            if (block.getType().isSolid() && block.getRelative(0, -1, 0).getType().isAir()) {
-                return TriState.FALSE;
-            }
-            return TriState.TRUE;
-        }
-        if (!plugin.getCurrentWarPhase().isAllowPvP()) {
-            return TriState.FALSE;
-        }
-        return super.canBuild(fPlayer, block);
+        // Walls without a marking belong to the map
+        return TriState.byBoolean(block != null && block.getType() != Material.OBSIDIAN && mayBuild(fPlayer) && (!blocksTheWay(block) || isAboveMarking(block)));
     }
 
     @Override
     public @NotNull TriState canPlace(@NotNull FPlayer fPlayer, @Nullable Block block) {
-        if (plugin.getCurrentWarPhase() == de.erethon.factions.war.WarPhase.PEACE) {
-            TriState modify = canModifyDuringPeace(fPlayer, block);
-            if (modify != TriState.TRUE || block == null) {
-                return modify;
-            }
-            if (requiresObsidianSupport(block) && !hasObsidianBelow(block)) {
-                return TriState.FALSE;
-            }
-            return TriState.TRUE;
-        }
-        return canBuild(fPlayer, block);
-    }
-
-    private @NotNull TriState canModifyDuringPeace(@NotNull FPlayer fPlayer, @Nullable Block block) {
-        if (block == null || !fPlayer.hasFaction() || region.getRegionalWarTracker().getOperatingFaction() != fPlayer.getFaction()) {
+        if (block == null || !mayBuild(fPlayer)) {
             return TriState.FALSE;
         }
-        if (requiresObsidianSupport(block) && !hasObsidianBelow(block)) {
+        if (block.getType() == Material.OBSIDIAN || blocksTheWay(block) && !isAboveMarking(block)) {
+            fPlayer.sendActionBarMessage(net.kyori.adventure.text.Component.translatable("factions.war.castle.marking"));
             return TriState.FALSE;
         }
         return TriState.TRUE;
     }
 
-    private boolean requiresObsidianSupport(@NotNull Block block) {
-        return block.getType().isSolid() && block.getType().getHardness() >= Material.STONE.getHardness();
+    private static boolean blocksTheWay(Block block) {
+        Material type = block.getType();
+        return !block.isPassable() && !FURNITURE.contains(type) && !Tag.WOOL_CARPETS.isTagged(type) && !Tag.BEDS.isTagged(type) && !Tag.CANDLES.isTagged(type);
     }
 
-    private boolean hasObsidianBelow(@NotNull Block block) {
-        for (int y = block.getY() - 1; y >= block.getWorld().getMinHeight(); y--) {
-            if (block.getWorld().getBlockAt(block.getX(), y, block.getZ()).getType() == Material.OBSIDIAN) {
+    private boolean isAboveMarking(Block block) {
+        for (int y = block.getY() - 1; y >= yRange.getMinimumInteger() - MARKING_DEPTH; y--) {
+            if (block.getWorld().getType(block.getX(), y, block.getZ()) == Material.OBSIDIAN) {
                 return true;
             }
         }
         return false;
     }
 
-    /* Listeners */
-
-    @EventHandler(ignoreCancelled = true)
-    public void onBlockBreak(BlockBreakEvent event) {
-        if (!plugin.getCurrentWarPhase().isAllowPvP()) {
+    /** Shows builders where walls can go. */
+    private void showMarking(Player player) {
+        if (!player.getInventory().getItemInMainHand().getType().isBlock()) {
             return;
         }
-        if (!containsPosition(event.getBlock().getLocation())) {
-            return;
-        }
-        event.setDropItems(false);
-        event.setExpToDrop(0);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onBlockExplode(BlockExplodeEvent event) {
-        if (!plugin.getCurrentWarPhase().isAllowPvP()) {
-            return;
-        }
-        if (!containsPosition(event.getBlock().getLocation())) {
-            return;
-        }
-    }
-
-    @EventHandler
-    public void onWarPhaseChange(WarPhaseChangeEvent event) {
-        if (event.getOldPhase().isAllowPvP() != event.getNewPhase().isAllowPvP()) {
-            if (event.getOldPhase().isAllowPvP()) {
-                // PvP: true -> false
-                crystalObjective.deactivate();
-            } else {
-                // PvP: false -> true
-                Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> FAWESchematicUtils.saveWarStructureToSchematic(this));
-                crystalObjective.activate();
+        Block center = player.getLocation().getBlock();
+        for (int x = -PREVIEW_RADIUS; x <= PREVIEW_RADIUS; x++) {
+            for (int z = -PREVIEW_RADIUS; z <= PREVIEW_RADIUS; z++) {
+                for (int y = -1; y <= 3; y++) {
+                    Block block = center.getRelative(x, y, z);
+                    Block below = block.getRelative(0, -1, 0);
+                    if (block.isPassable() && !below.isPassable() && containsPosition(block.getX(), block.getY(), block.getZ()) && isAboveMarking(block)) {
+                        player.spawnParticle(Particle.DUST, block.getX() + 0.5, block.getY() + 0.1, block.getZ() + 0.5, 2, 0.25, 0, 0.25, 0, PREVIEW_DUST);
+                    }
+                }
             }
         }
     }
 
-    /* Serialization */
+    /** The block is part of the new castle now, whatever stood there before. */
+    public void onBuild(@NotNull Block block) {
+        if (damage.remove(position(block)) != null) {
+            markChanged();
+        }
+    }
+
+    /* Damage */
+
+    /** @return whether an explosion may break the block. It is written down if so */
+    public boolean breakBlock(@NotNull Block block) {
+        if (!plugin.getCurrentWarPhase().isAllowCapture() || block.getType() == Material.OBSIDIAN || block.getState(false) instanceof Container) {
+            return false;
+        }
+        if (block.getType().isAir()) {
+            return true;
+        }
+        damage.putIfAbsent(position(block), block.getBlockData());
+        markChanged();
+        return true;
+    }
+
+    /** @return whether an attacker may put explosives here */
+    public boolean isInReach(@NotNull Block block) {
+        return containsColumn(block.getX(), block.getZ()) && block.getY() >= yRange.getMinimumInteger() - SURROUNDINGS && block.getY() <= yRange.getMaximumInteger() + SURROUNDINGS;
+    }
+
+    /** @return whether these coordinates are in the castle or right in front of it */
+    public boolean containsColumn(int x, int z) {
+        return x >= xRange.getMinimumInteger() - SURROUNDINGS && x <= xRange.getMaximumInteger() + SURROUNDINGS
+                && z >= zRange.getMinimumInteger() - SURROUNDINGS && z <= zRange.getMaximumInteger() + SURROUNDINGS;
+    }
+
+    private static BlockPosition position(Block block) {
+        return Position.block(block.getX(), block.getY(), block.getZ());
+    }
+
+    /* Repairs */
 
     @Override
-    protected void load(@NotNull ConfigurationSection config) {
-        FLogger.DEBUG.log("Loading war castle '" + name + "' for region: " + region.getId() + "...");
-
-        ConfigurationSection section = config.getConfigurationSection("crystalObjective");
-
-        if (section == null) {
-            section = config.createSection("crystalObjective");
-        }
-        if (!section.contains("minPosition") || !section.contains("maxPosition")) {
-            // Initialize default crystal position
-            int radius = 3;
-            int centerX = xRange.getMinimumInteger() + xRange.getMaximumInteger() / 2,
-                    centerZ = zRange.getMinimumInteger() + zRange.getMaximumInteger() / 2;
-
-            section.set("minPosition", Map.of("x", centerX - radius, "y", yRange.getMinimumInteger(), "z", centerZ - radius));
-            section.set("maxPosition", Map.of("x", centerX + radius, "y", yRange.getMinimumInteger() + radius, "z", centerZ + radius));
-        }
-        this.crystalObjective = new CrystalWarStructure(region, section);
-        this.crystalObjective.setDefenderCrystal(true);
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-        startPlacementPreviewTask();
-    }
-
-    private void startPlacementPreviewTask() {
-        if (placementPreviewTask != null) {
-            return;
-        }
-        placementPreviewTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (plugin.getCurrentWarPhase() != de.erethon.factions.war.WarPhase.PEACE
-                        || region.getRegionalWarTracker().getOperatingFaction() == null) {
-                    return;
-                }
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
-                    if (fPlayer == null || !fPlayer.hasFaction()
-                            || fPlayer.getFaction() != region.getRegionalWarTracker().getOperatingFaction()
-                            || !isHoldingBlock(player)
-                            || player.getWorld() != region.getWorld()
-                            || !containsPosition(player.getLocation())) {
-                        continue;
-                    }
-                    showPlacementPreview(player);
-                }
-            }
-        };
-        placementPreviewTask.runTaskTimer(plugin, 20L, 20L);
-    }
-
-    private boolean isHoldingBlock(Player player) {
-        return player.getInventory().getItemInMainHand().getType().isBlock()
-                || player.getInventory().getItemInOffHand().getType().isBlock();
-    }
-
-    private void showPlacementPreview(Player player) {
-        Location center = player.getLocation();
-        int radius = 4;
-        for (int x = center.getBlockX() - radius; x <= center.getBlockX() + radius; x++) {
-            for (int z = center.getBlockZ() - radius; z <= center.getBlockZ() + radius; z++) {
-                for (int y = center.getBlockY() - 1; y <= center.getBlockY() + 2; y++) {
-                    showPlacementPreviewFaces(player, player.getWorld().getBlockAt(x, y, z));
-                }
+    public void tick(@NotNull List<FPlayer> fighters, boolean open) {
+        List<FPlayer> defenders = fighters.stream().filter(fighter -> fighter.getWarAlliance() == region.getAlliance()
+                && containsPosition(fighter.getPlayer().getLocation())).toList();
+        for (FPlayer defender : defenders) {
+            if (mayBuild(defender)) {
+                showMarking(defender.getPlayer());
             }
         }
+        if (repairing && !defenders.isEmpty()) {
+            repair();
+        }
     }
 
-    private void showPlacementPreviewFaces(Player player, Block support) {
-        if (!support.getType().isSolid()) {
-            return;
+    /** @return false if nothing is broken, or a repair is running already */
+    public boolean startRepair() {
+        if (repairing || damage.isEmpty()) {
+            return false;
         }
-        for (BlockFace face : BUILD_PREVIEW_FACES) {
-            Block target = support.getRelative(face);
-            if (!containsPosition(target.getLocation()) || !target.isPassable() || !hasObsidianBelow(target)) {
+        repairing = true;
+        repairTotal = damage.size();
+        return true;
+    }
+
+    private void repair() {
+        RegionalWarTracker tracker = region.getRegionalWarTracker();
+        int amount = (int) Math.max(1, config().wallRepairPerSecond() * (1 + 0.5 * tracker.getUpgradeLevel(WarObjectiveUpgrade.REPAIR_RATE)));
+        // From the ground up, so that nothing hangs in the air
+        List<BlockPosition> next = damage.keySet().stream().filter(this::isLoaded).sorted(Comparator.comparingInt(BlockPosition::blockY)).limit(amount).toList();
+        int used = 0;
+        for (BlockPosition position : next) {
+            if (tracker.getRepairSupplies() <= used) {
+                repairing = false;
+                break;
+            }
+            Block block = region.getWorld().getBlockAt(position.blockX(), position.blockY(), position.blockZ());
+            boolean taken = region.getWorld().getNearbyEntities(org.bukkit.util.BoundingBox.of(block), entity -> entity instanceof Player).iterator().hasNext();
+            if (taken) {
                 continue;
             }
-            player.spawnParticle(Particle.DUST, faceCenter(support, face), 1, 0, 0, 0, 0, BUILD_PREVIEW_DUST);
+            BlockData data = damage.remove(position);
+            if (block.isEmpty() || block.isReplaceable()) {
+                block.setBlockData(data, false);
+                if (!isFree()) {
+                    used++;
+                }
+            }
+        }
+        tracker.consumeRepairSupplies(used);
+        markChanged();
+        if (damage.isEmpty()) {
+            repairing = false;
         }
     }
 
-    private Location faceCenter(Block block, BlockFace face) {
-        double x = block.getX() + 0.5 + face.getModX() * 0.51;
-        double y = block.getY() + 0.5 + face.getModY() * 0.51;
-        double z = block.getZ() + 0.5 + face.getModZ() * 0.51;
-        return new Location(block.getWorld(), x, y, z);
+    private boolean isFree() {
+        Alliance alliance = region.getAlliance();
+        return alliance != null && plugin.getWarCampaign() != null
+                && alliance.getWarCouncil().isActive(WarCouncil.Buff.REPAIRS, plugin.getCurrentWarPhase().isAllowCapture())
+                && ThreadLocalRandom.current().nextDouble() < plugin.getWarCampaign().getConfig().getCouncilRepairSaving();
     }
 
+    /** Castles stay as they are. Whoever holds them next season repairs them. */
     @Override
-    public @NotNull Map<String, Object> serialize() {
-        Map<String, Object> serialized = super.serialize();
-        if (crystalObjective != null) {
-            serialized.put("crystalObjective", crystalObjective.serialize());
-        }
-        return serialized;
-    }
-
-    /* Getters and setters */
-
-    public @NotNull CrystalWarStructure getCrystalObjective() {
-        return crystalObjective;
+    public void restore() {
+        repairing = false;
     }
 
     @Override
     public void onTemporaryOccupy(@NotNull Alliance alliance) {
-        crystalObjective.onTemporaryOccupy(alliance);
+        repairing = false;
     }
 
     @Override
-    public String getSchematicID() {
-        return getName() + "_" + getRegion().getId();
+    protected void loadState(@NotNull ConfigurationSection state) {
+        for (String line : state.getStringList("damage")) {
+            String[] parts = line.split(" ", 4);
+            damage.put(Position.block(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2])), Bukkit.createBlockData(parts[3]));
+        }
+        repairing = state.getBoolean("repairing");
+        repairTotal = state.getInt("repairTotal");
     }
 
     @Override
-    public Location getOrigin() {
-        return getCenterPosition().toLocation(getRegion().getWorld());
+    protected void saveState(@NotNull ConfigurationSection state) {
+        List<String> lines = new ArrayList<>();
+        damage.forEach((position, data) -> lines.add(position.blockX() + " " + position.blockY() + " " + position.blockZ() + " " + data.getAsString()));
+        state.set("damage", lines);
+        state.set("repairing", repairing);
+        state.set("repairTotal", repairTotal);
     }
 
-    public void startRepair() {
-        if (repairTask != null) {
-            return;
-        }
-        nextRepairSlice = 0;
-        nextRepairBlockInSlice = 0;
-        repairBossBar = BossBar.bossBar(repairProgressMessage(), getRepairProgress(), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
-        Bukkit.getScheduler().runTask(plugin, this::updateRepairBossBar);
-        repairTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                int availableSupplies = region.getRegionalWarTracker().getRepairSupplies();
-                if (availableSupplies <= 0) {
-                    repairTask = null;
-                    Bukkit.getScheduler().runTask(plugin, WarCastleStructure.this::hideRepairBossBar);
-                    cancel();
-                    return;
-                }
-                if (!hasFriendlyPlayerInCastle()) {
-                    Bukkit.getScheduler().runTask(plugin, WarCastleStructure.this::updateRepairBossBar);
-                    return;
-                }
-                FAWESchematicUtils.BlockPasteResult result = FAWESchematicUtils.pasteNextBlockInSlice(getSchematicID(), getOrigin(), nextRepairSlice, nextRepairBlockInSlice);
-                nextRepairBlockInSlice = result.nextBlockIndex();
-                if (result.changedBlock() && !freeRepair()) {
-                    region.getRegionalWarTracker().consumeRepairSupplies(1);
-                }
-                if (result.completedSlice()) {
-                    nextRepairSlice++;
-                    nextRepairBlockInSlice = 0;
-                }
-                Bukkit.getScheduler().runTask(plugin, WarCastleStructure.this::updateRepairBossBar);
-                if (nextRepairSlice >= getRepairSliceCount() || region.getRegionalWarTracker().getRepairSupplies() <= 0) {
-                    nextRepairSlice = 0;
-                    nextRepairBlockInSlice = 0;
-                    repairTask = null;
-                    Bukkit.getScheduler().runTask(plugin, WarCastleStructure.this::hideRepairBossBar);
-                    cancel();
-                }
-            }
-        };
-        repairTask.runTaskTimerAsynchronously(plugin, 0, 1L);
-    }
+    /* Getters */
 
-    private boolean freeRepair() {
-        var campaign = plugin.getWarCampaign();
-        var alliance = region.getAlliance();
-        if (campaign == null || alliance == null
-                || !alliance.getWarCouncil().isActive(de.erethon.factions.war.campaign.WarCouncil.Buff.REPAIRS, plugin.getCurrentWarPhase().isAllowPvP())) {
-            return false;
-        }
-        return java.util.concurrent.ThreadLocalRandom.current().nextDouble() < campaign.getConfig().getCouncilRepairSaving();
+    public int getDamagedBlocks() {
+        return damage.size();
     }
 
     public boolean isRepairing() {
-        return repairTask != null;
-    }
-
-    public int getRepairSliceCount() {
-        return getYRange().getMaximumInteger() - getYRange().getMinimumInteger() + 1;
-    }
-
-    public int getCurrentRepairY() {
-        return Math.min(getYRange().getMinimumInteger() + nextRepairSlice, getYRange().getMaximumInteger());
+        return repairing;
     }
 
     public float getRepairProgress() {
-        double progress = getRepairBlockCursor() / (double) getTotalRepairBlocks();
-        return Math.min(1.0f, Math.max(0.0f, (float) progress));
-    }
-
-    private int getBlocksPerRepairSlice() {
-        return (getXRange().getMaximumInteger() - getXRange().getMinimumInteger() + 1)
-                * (getZRange().getMaximumInteger() - getZRange().getMinimumInteger() + 1);
-    }
-
-    private int getTotalRepairBlocks() {
-        return Math.max(1, getBlocksPerRepairSlice() * getRepairSliceCount());
-    }
-
-    private int getRepairBlockCursor() {
-        return Math.min(getTotalRepairBlocks(), nextRepairSlice * getBlocksPerRepairSlice() + nextRepairBlockInSlice);
-    }
-
-    private void updateRepairBossBar() {
-        if (repairBossBar == null) {
-            return;
-        }
-        repairBossBar.name(repairProgressMessage());
-        repairBossBar.progress(getRepairProgress());
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (shouldSeeRepairBossBar(player)) {
-                player.showBossBar(repairBossBar);
-            } else {
-                player.hideBossBar(repairBossBar);
-            }
-        }
-    }
-
-    private void hideRepairBossBar() {
-        if (repairBossBar == null) {
-            return;
-        }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.hideBossBar(repairBossBar);
-        }
-        repairBossBar = null;
-    }
-
-    private boolean shouldSeeRepairBossBar(Player player) {
-        Region currentRegion = plugin.getRegionManager().getRegionByLocation(player.getLocation());
-        if (currentRegion != region) {
-            return false;
-        }
-        FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
-        return fPlayer != null && fPlayer.getWarAlliance() != null && fPlayer.getWarAlliance() == region.getAlliance();
-    }
-
-    private boolean hasFriendlyPlayerInCastle() {
-        if (region.getAlliance() == null) {
-            return false;
-        }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (player.getWorld() != region.getWorld() || !containsPosition(player.getLocation())) {
-                continue;
-            }
-            FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
-            if (fPlayer != null && fPlayer.getWarAlliance() != null && fPlayer.getWarAlliance() == region.getAlliance()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private net.kyori.adventure.text.Component repairProgressMessage() {
-        return FMessage.WAR_OBJECTIVE_REPAIR_PROGRESS.message(
-                region.getName(),
-                String.format(java.util.Locale.ROOT, "%.2f", getRepairProgress() * 100.0),
-                String.valueOf(getCurrentRepairY()),
-                String.valueOf(region.getRegionalWarTracker().getRepairSupplies())
-        );
+        return repairTotal <= 0 ? 0 : Math.clamp(1 - (float) damage.size() / repairTotal, 0, 1);
     }
 }

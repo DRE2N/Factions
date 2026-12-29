@@ -1,5 +1,7 @@
 package de.erethon.factions.alliance;
 
+import de.erethon.factions.player.RegionTitle;
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.bedrock.misc.EnumUtil;
 import de.erethon.factions.building.attributes.FactionStatAttribute;
 import de.erethon.factions.data.FMessage;
@@ -100,6 +102,9 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         }
         temporaryRegions.add(region);
         region.setAlliance(this);
+        if (oldOwner != this) {
+            region.getRegionalWarTracker().setOperatingFaction(null);
+        }
         region.getRegionalWarTracker().reset(true);
         if (plugin.getWar() != null && plugin.getWar().getScore() != null) {
             plugin.getWar().getScore().regionCaptured(this, oldOwner, region);
@@ -110,7 +115,12 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         if (oldOwner != this && plugin.getLivingRegions() != null) {
             plugin.getLivingRegions().onRegionLost(region, oldOwner);
         }
-        FBroadcastUtil.broadcastWar(FMessage.WAR_REGION_OCCUPIED, name, region.getName());
+        FBroadcastUtil.broadcastWar(WarIcon.FLAG, FMessage.WAR_REGION_OCCUPIED, getColoredShortName(), Component.text(region.getName()));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (plugin.getFPlayerCache().getByPlayer(player).getCurrentRegion() == region) {
+                RegionTitle.announce(player, true, color, Component.text(region.getName()), Component.translatable("factions.war.hud.taken", getColoredShortName()));
+            }
+        }
     }
 
     /* Messages */
@@ -118,6 +128,11 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     @Override
     public @NotNull Iterable<? extends Audience> audiences() {
         return factions;
+    }
+
+    /** Something about the war, at the top of the screen instead of in the chat. */
+    public void notice(@NotNull WarIcon icon, @NotNull Component msg) {
+        plugin.getWarHud().noticeAll(this, icon, msg);
     }
 
     public void sendMessage(@NotNull Component msg) {

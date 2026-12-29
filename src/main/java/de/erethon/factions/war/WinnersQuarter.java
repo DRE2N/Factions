@@ -28,7 +28,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -113,16 +112,14 @@ public final class WinnersQuarter {
 
     private final Factions plugin;
     private final File folder;
-    private final File stateFile;
     private Settings settings = Settings.disabled();
     private int ownerId = -1;
 
     public WinnersQuarter(@NotNull Factions plugin) {
         this.plugin = plugin;
         this.folder = new File(plugin.getDataFolder(), "quarter");
-        this.stateFile = new File(folder, "state.yml");
         folder.mkdirs();
-        ownerId = YamlConfiguration.loadConfiguration(stateFile).getInt("owner", -1);
+        ownerId = plugin.getDatabaseManager().loadNamedState("quarter", new File(folder, "state.yml")).getInt("owner", -1);
     }
 
     public void setSettings(@NotNull Settings settings) {
@@ -209,10 +206,6 @@ public final class WinnersQuarter {
     private void saveState() {
         YamlConfiguration state = new YamlConfiguration();
         state.set("owner", ownerId);
-        try {
-            state.save(stateFile);
-        } catch (IOException e) {
-            FLogger.ERROR.log("Could not save quarter/state.yml: " + e.getMessage());
-        }
+        plugin.getDatabaseManager().saveNamedState("quarter", state);
     }
 }

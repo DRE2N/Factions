@@ -1,5 +1,6 @@
 package de.erethon.factions.command;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.command.logic.FCommand;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
@@ -34,7 +35,7 @@ public class ClaimCommand extends FCommand {
         }
         RegionClaims.claim(fPlayer, region);
         if (region instanceof WarRegion) {
-            sender.sendMessage(FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
+            plugin.getWarHud().answer(sender, WarIcon.FLAG, FMessage.WAR_OBJECTIVE_CLAIMED.message(region.getName()));
         }
     }
 }

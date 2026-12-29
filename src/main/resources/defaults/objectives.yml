@@ -1,0 +1,41 @@
+# War objectives: gates, crystals, capture circles and castle walls. Edited in Hermes (Factions > War Objectives).
+capture:
+  # Seconds one player needs to take the circle.
+  seconds: { camp: 30, tower: 60, castle: 120, fortress: 300, capital: 600 }
+  # Every player an alliance has more than the next one makes it this much faster. 0.1 = +10%.
+  extraPlayerSpeed: 0.1
+  # The most a larger group can speed it up. 2 = twice as fast.
+  maxSpeed: 2.0
+  # Minutes a region cannot be taken again after it changed hands.
+  protectionMinutes: 5
+
+gates:
+  # Seconds one attacker needs to break a gate. Ten attackers are ten times as fast.
+  strength: { camp: 120, tower: 180, castle: 480, fortress: 720, capital: 900 }
+  # Strength defenders next to a gate restore per second, and what one repair supply restores.
+  repairPerSecond: 3
+  strengthPerSupply: 6
+  # Seconds without a hit before repairs can start.
+  repairDelaySeconds: 10
+
+crystals:
+  # Seconds one attacker needs to break a crystal.
+  strength: { camp: 180, tower: 240, castle: 420, fortress: 600, capital: 900 }
+  # Minutes until a full crystal runs dry while enemies are in the region.
+  siegeMinutes: 25
+  # Share of its energy one charge brings back. 0.34 = 34%.
+  chargeShare: 0.34
+  # Minutes between two charge carriers, and how far from the crystal they appear.
+  carrierMinutes: 4
+  carrierMinDistance: 45
+  carrierMaxDistance: 100
+
+walls:
+  # Blocks a castle repair restores per second. Each costs one repair supply.
+  repairPerSecond: 5
+
+explosives:
+  # What a charge of TNT does to a gate, in seconds of one attacker.
+  gateDamage: 25
+  # Seconds a player waits between two charges.
+  cooldownSeconds: 20

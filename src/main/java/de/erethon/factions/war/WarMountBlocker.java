@@ -3,6 +3,7 @@ package de.erethon.factions.war;
 import de.erethon.factions.Factions;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
+import de.erethon.factions.region.RegionType;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.mastery.MasteryConfig;
 import net.kyori.adventure.text.Component;
@@ -11,7 +12,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Keeps mastery mounts, wind steps and glides out of regions that are contested while PvP is on. */
+/** Keeps mastery mounts, wind steps and glides out of war regions during war nights. */
 public final class WarMountBlocker {
 
     private WarMountBlocker() {
@@ -32,12 +33,16 @@ public final class WarMountBlocker {
             default -> {
             }
         }
-        if (plugin.getCurrentWarPhase() == null || !plugin.getCurrentWarPhase().isAllowPvP() || plugin.getWar() == null) {
+        if (plugin.getCurrentWarPhase() == null || !plugin.getCurrentWarPhase().isAllowCapture() || plugin.getWar() == null) {
             return null;
         }
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
         Region region = fPlayer == null ? null : fPlayer.getCurrentRegion();
         if (region == null) {
+            return null;
+        }
+        // Nobody gets around in the floating city without gliding
+        if (region.getType() == RegionType.CAPITAL && effect != MasteryConfig.Effect.MOUNT) {
             return null;
         }
         for (RegionalWarTracker tracker : plugin.getWar().getRegionsAtWar()) {

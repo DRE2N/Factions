@@ -1,5 +1,6 @@
 package de.erethon.factions.war.entities.caravans;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -17,7 +18,7 @@ import de.erethon.factions.region.RoadMap;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.war.LogisticsConfig;
 import de.erethon.factions.war.WarScoreType;
-import de.erethon.factions.war.structure.WarCastleStructure;
+import de.erethon.factions.war.structure.OccupyWarStructure;
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.World;
@@ -102,15 +103,20 @@ public class CaravanRouting implements Listener {
         return new SupplyRoute(way.status(), way.status() == CaravanRoutePlanner.Status.FOUND ? new CaravanRoute(start, end, way.nodes()) : null);
     }
 
-    /** @return the castle of the region, else another structure, else its middle. Null if it is empty */
+    /** @return the capture circle of the region, else another structure, else its middle. Null if it is empty */
     private @Nullable RoadMap.Point getStop(@NotNull Region region) {
         return stops.computeIfAbsent(region, CaravanRouting::findStop);
+    }
+
+    /** Call this when the structures of the region changed. */
+    public void forgetStop(@NotNull Region region) {
+        stops.remove(region);
     }
 
     private static @Nullable RoadMap.Point findStop(Region region) {
         if (region instanceof WarRegion warRegion) {
             RegionStructure structure = warRegion.getStructures().values().stream()
-                    .min(Comparator.comparing((RegionStructure other) -> !(other instanceof WarCastleStructure)).thenComparing(RegionStructure::getName))
+                    .min(Comparator.comparing((RegionStructure other) -> !(other instanceof OccupyWarStructure)).thenComparing(RegionStructure::getName))
                     .orElse(null);
             if (structure != null) {
                 io.papermc.paper.math.Position center = structure.getCenterPosition();
@@ -131,7 +137,7 @@ public class CaravanRouting implements Listener {
         Faction contributor = sender != null ? sender : tracker.getOperatingFaction();
         double lostOnTheWay = plugin.getLivingRegions() == null ? 0 : plugin.getLivingRegions().onCaravanArrived(route.route());
         if (lostOnTheWay > 0) {
-            FBroadcastUtil.broadcastWar(net.kyori.adventure.text.Component.translatable("factions.living.caravan.robbed",
+            FBroadcastUtil.broadcastWar(WarIcon.CART, net.kyori.adventure.text.Component.translatable("factions.living.caravan.robbed",
                     net.kyori.adventure.text.Component.text(Math.round(lostOnTheWay * 100)), net.kyori.adventure.text.Component.text(warRegion.getName())));
         }
         if (route.supplies() > 0) {
@@ -141,7 +147,7 @@ public class CaravanRouting implements Listener {
             }
             int stored = tracker.addRepairSupplies(supplies);
             Factions.log("Caravan delivered " + stored + "/" + supplies + " repair supplies to " + warRegion.getName());
-            FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_ARRIVED, String.valueOf(stored), warRegion.getName());
+            FBroadcastUtil.broadcastWar(WarIcon.CART, FMessage.WAR_CARAVAN_ARRIVED, String.valueOf(stored), warRegion.getName());
         }
         if (!route.cargo().isEmpty()) {
             Map<Resource, Integer> stored = new EnumMap<>(Resource.class);
@@ -159,9 +165,9 @@ public class CaravanRouting implements Listener {
             tracker.addContribution(contributor, "materiel_delivered", total);
             plugin.getWarCampaign().recordDelivery(contributor, total);
             Factions.log("Caravan delivered " + stored + " to the front depot of " + warRegion.getName() + " (" + lost + " did not fit)");
-            FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_ARRIVED_CARGO, describeCargo(stored), warRegion.getName());
+            FBroadcastUtil.broadcastWar(WarIcon.CART, FMessage.WAR_CARAVAN_ARRIVED_CARGO, describeCargo(stored), warRegion.getName());
             if (lost > 0) {
-                FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_DEPOT_FULL, String.valueOf(lost), warRegion.getName());
+                FBroadcastUtil.broadcastWar(WarIcon.CART, FMessage.WAR_CARAVAN_DEPOT_FULL, String.valueOf(lost), warRegion.getName());
             }
         }
         tracker.addContribution(contributor, "caravan_deliveries", 1);
@@ -178,7 +184,7 @@ public class CaravanRouting implements Listener {
         saveActiveRoutesToDatabase();
         String destination = route.route().end().getName();
         Factions.log("Caravan to " + destination + " was destroyed. Lost cargo: " + route.cargo() + ", supplies: " + route.supplies());
-        FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_DESTROYED, destination);
+        FBroadcastUtil.broadcastWar(WarIcon.SKULL, FMessage.WAR_CARAVAN_DESTROYED, destination);
     }
 
     /**
@@ -222,14 +228,14 @@ public class CaravanRouting implements Listener {
         Factions.log("Caravan to " + destination + " was raided by " + raiders.getName() + ". Cargo: " + route.cargo()
                 + ", supplies: " + route.supplies() + ". Loot: " + loot + " + " + lootSupplies + " supplies to " + (depot == null ? "-" : depot.getName()));
         if (loot.isEmpty() && lootSupplies <= 0) {
-            FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_RAIDED, raiders.getName(), destination);
+            FBroadcastUtil.broadcastWar(WarIcon.SKULL, FMessage.WAR_CARAVAN_RAIDED, raiders.getName(), destination);
             return;
         }
         String lootText = describeCargo(loot);
         if (lootSupplies > 0) {
             lootText = (loot.isEmpty() ? "" : lootText + ", ") + lootSupplies + " " + de.erethon.factions.war.WarUpgradeConfig.SUPPLIES;
         }
-        FBroadcastUtil.broadcastWar(FMessage.WAR_CARAVAN_RAIDED_LOOT, raiders.getName(), destination, lootText, depot.getName());
+        FBroadcastUtil.broadcastWar(WarIcon.SKULL, FMessage.WAR_CARAVAN_RAIDED_LOOT, raiders.getName(), destination, lootText, depot.getName());
     }
 
     private WarRegion findNearestDepot(Alliance alliance, org.bukkit.Location location) {
@@ -271,7 +277,7 @@ public class CaravanRouting implements Listener {
             escorts++;
             warRegion.getRegionalWarTracker().addContribution(fPlayer.getFaction(), "caravans_escorted", 1);
             plugin.getWarCampaign().award(fPlayer, de.erethon.factions.war.campaign.TrackEvent.ESCORT);
-            fPlayer.sendMessage(FMessage.WAR_CARAVAN_ESCORTED.message(warRegion.getName()));
+            plugin.getWarHud().notice(player, WarIcon.CART, FMessage.WAR_CARAVAN_ESCORTED.message(warRegion.getName()));
         }
         if (escorts > 0 && plugin.getCurrentWarPhase().isInfluencingScoring() && config.getEscortWarScore() > 0) {
             plugin.getWar().getScore().add(warRegion.getAlliance(), config.getEscortWarScore(), WarScoreType.CARAVAN_ESCORT);

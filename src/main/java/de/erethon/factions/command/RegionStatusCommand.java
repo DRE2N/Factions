@@ -29,12 +29,15 @@ public class RegionStatusCommand extends FCommand {
         Region region = args.length == 2 ? getRegion(args[1]) : getRegion(getFPlayer(sender));
         assure(region instanceof WarRegion, FMessage.ERROR_REGION_IS_NOT_A_WARZONE);
         WarRegion warRegion = (WarRegion) region;
+        if (sender instanceof org.bukkit.entity.Player player) {
+            de.erethon.factions.economy.gui.FactionEconomyUi.get().war().showRegion(player, warRegion);
+            return;
+        }
         RegionalWarTracker tracker = warRegion.getRegionalWarTracker();
 
         MessageUtil.sendCenteredMessage(sender, FMessage.CMD_REGION_STATUS_HEADER.message(region.getName()));
-        Alliance leader = tracker.getLeader();
-        sender.sendMessage(FMessage.CMD_REGION_STATUS_CAPTURE_CAP.message(String.valueOf(tracker.getCaptureCap())));
-        sender.sendMessage(FMessage.CMD_REGION_STATUS_LEADER.message(leader == null ? "None" : leader.getName()));
+        Alliance attacker = tracker.getAttacker();
+        sender.sendMessage(FMessage.CMD_REGION_STATUS_LEADER.message(attacker == null ? "-" : attacker.getName()));
         sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_TIER.message(tracker.getTier().name()));
         sender.sendMessage(warRegion.getAlliance() == null
                 ? FMessage.WAR_OBJECTIVE_INFO_OWNER_NONE.message()
@@ -49,10 +52,9 @@ public class RegionStatusCommand extends FCommand {
         sender.sendMessage(waypointAvailability(tracker, warRegion.getAlliance()));
         sender.sendMessage(FMessage.WAR_OBJECTIVE_INFO_REPAIR_SUPPLIES.message(String.valueOf(tracker.getRepairSupplies())));
 
-        for (Alliance alliance : tracker.getScores().keySet()) {
+        for (Alliance alliance : tracker.getKills().keySet()) {
             sender.sendMessage(FMessage.CMD_REGION_STATUS_ALLIANCE_HEADER.message(alliance.getColoredName()));
-            sender.sendMessage(FMessage.CMD_REGION_STATUS_SCORE.message(String.valueOf(tracker.getScore(alliance)), String.valueOf(tracker.getScoreAsPercentage(alliance))));
-            sender.sendMessage(FMessage.CMD_REGION_STATUS_KILLS.message(String.valueOf(tracker.getKills(alliance)), String.valueOf(tracker.getKillsAsScore(alliance))));
+            sender.sendMessage(FMessage.CMD_REGION_STATUS_KILLS.message(String.valueOf(tracker.getKills(alliance))));
         }
     }
 

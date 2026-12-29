@@ -1,107 +1,83 @@
 package de.erethon.factions.war.structure;
 
 import de.erethon.factions.Factions;
+import de.erethon.factions.data.db.FDatabaseManager;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.RegionStructure;
 import de.erethon.factions.region.WarRegion;
+import de.erethon.factions.war.ObjectiveConfig;
 import io.papermc.paper.math.Position;
-import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.List;
 
 /**
- * Represents a functional warzone area, that has influence on the outcome of a battle.
- *
- * @author Fyreum
+ * An objective that is fought over. {@link WarObjectives} ticks all of them once per second. The region file only holds where
+ * they are; what happened to them goes to the database.
  */
 public abstract class WarStructure extends RegionStructure {
 
-    public static final NamespacedKey NAME_KEY = new NamespacedKey(Factions.get(), "warObjectiveName");
+    private boolean changed;
 
-    /* Temporary */
-    protected Map<FPlayer, Long> activePlayers = new HashMap<>();
-    protected Set<FPlayer> activeSpectators = new HashSet<>();
-
-    public WarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config) {
+    protected WarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config) {
         super(region, config);
     }
 
-    public WarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config, @NotNull Position a, @NotNull Position b) {
+    protected WarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config, @NotNull Position a, @NotNull Position b) {
         super(region, config, a, b);
     }
 
     /**
-     * Activates the war objective and setups all functionalities.
-     * Called once after the objective was loaded.
+     * @param fighters everyone in the region who fights for an alliance
+     * @param open     whether the region can be attacked right now
      */
-    public void activate() {
+    public abstract void tick(@NotNull List<FPlayer> fighters, boolean open);
 
+    /** Removes everything temporary from the world. */
+    public void hide() {
     }
 
-    /**
-     * Deactivates the war objective and removes all functionalities.
-     * Called after an active war phase ends.
-     */
-    public void deactivate() {
+    /** Puts the objective back in order for a new season. */
+    public abstract void restore();
 
+    protected abstract void loadState(@NotNull ConfigurationSection state);
+
+    protected abstract void saveState(@NotNull ConfigurationSection state);
+
+    /** Call this from the constructor, once the fields exist. */
+    protected final void loadState() {
+        String state = plugin.getDatabaseManager().loadStructureState(region, name).orElse("");
+        loadState(FDatabaseManager.fromString(state));
     }
 
-    public void onEnter(@NotNull FPlayer fPlayer) {
-        activePlayers.put(fPlayer, System.currentTimeMillis());
-        fPlayer.getActiveWarObjectives().add(this);
+    protected final void markChanged() {
+        changed = true;
     }
 
-    public void onExit(@NotNull FPlayer fPlayer) {
-        Long enterTime = activePlayers.remove(fPlayer);
-        fPlayer.getActiveWarObjectives().remove(this);
-        if (enterTime != null) {
-            fPlayer.getWarStats().incrementCapturingTime(System.currentTimeMillis() - enterTime);
+    public final void saveIfChanged() {
+        if (!changed) {
+            return;
         }
+        changed = false;
+        YamlConfiguration state = new YamlConfiguration();
+        saveState(state);
+        plugin.getDatabaseManager().saveStructureState(region, name, state.saveToString());
     }
-
-    public void onSpectatorEnter(@NotNull FPlayer fPlayer) {
-        activeSpectators.add(fPlayer);
-    }
-
-    public void onSpectatorExit(@NotNull FPlayer fPlayer) {
-        activeSpectators.remove(fPlayer);
-    }
-
-    /* Serialization */
 
     @Override
-    public @NotNull Map<String, Object> serialize() {
-        Map<String, Object> serialized = super.serialize();
-        serialized.put("type", getClass().getName());
-        return serialized;
+    public void deleteStructure() {
+        hide();
+        super.deleteStructure();
+        plugin.getDatabaseManager().deleteStructureState(region, name);
     }
 
-    /* Getters and setters */
-
-    public @NotNull Map<FPlayer, Long> getActivePlayers() {
-        return activePlayers;
+    protected final @NotNull ObjectiveConfig config() {
+        return Factions.get().getObjectiveConfig();
     }
 
-    public boolean isActive(@NotNull FPlayer fPlayer) {
-        return activePlayers.containsKey(fPlayer);
+    protected final boolean isLoaded(@NotNull Position position) {
+        return region.getWorld().isChunkLoaded(position.blockX() >> 4, position.blockZ() >> 4);
     }
-
-    public boolean containsPlayerPosition(@NotNull Location location) {
-        return containsPosition(location) || containsPosition(location.clone().subtract(0, 1, 0));
-    }
-
-    public @NotNull Set<FPlayer> getActiveSpectators() {
-        return activeSpectators;
-    }
-
-    public boolean isSpectator(@NotNull FPlayer fPlayer) {
-        return activeSpectators.contains(fPlayer);
-    }
-
 }

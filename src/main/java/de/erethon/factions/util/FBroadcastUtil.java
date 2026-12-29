@@ -1,9 +1,9 @@
 package de.erethon.factions.util;
 
-import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
+import de.erethon.factions.war.hud.WarIcon;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -37,28 +37,17 @@ public class FBroadcastUtil {
         }
     }
 
-    public static void broadcastWar(@NotNull Component message) {
-        broadcastWarFinal(prefixWar(message));
+    /** Shows it at the top of the screen of everybody who takes part in the war. */
+    public static void broadcastWar(@NotNull WarIcon icon, @NotNull Component message) {
+        FLogger.WAR.log(message);
+        Factions.get().getWarHud().noticeAll(null, icon, message);
     }
 
-    public static void broadcastWar(@NotNull FMessage message) {
-        broadcastWarFinal(prefixWar(message.message()));
+    public static void broadcastWar(@NotNull WarIcon icon, @NotNull FMessage message, String... args) {
+        broadcastWar(icon, message.message(args));
     }
 
-    public static void broadcastWar(@NotNull FMessage message, String... args) {
-        broadcastWarFinal(prefixWar(message.message(args)));
-    }
-
-    public static void broadcastWar(@NotNull FMessage message, Component... args) {
-        broadcastWarFinal(prefixWar(message.message(args)));
-    }
-
-    private static Component prefixWar(Component msg) {
-        return FMessage.WAR_PREFIX.message(msg);
-    }
-
-    private static void broadcastWarFinal(@NotNull Component finalMessage) {
-        FLogger.WAR.log(finalMessage);
-        Bukkit.getServer().broadcast(finalMessage);
+    public static void broadcastWar(@NotNull WarIcon icon, @NotNull FMessage message, Component... args) {
+        broadcastWar(icon, message.message(args));
     }
 }

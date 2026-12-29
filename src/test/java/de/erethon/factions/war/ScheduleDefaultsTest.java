@@ -40,4 +40,11 @@ class ScheduleDefaultsTest {
         }
         assertEquals(3, scoringWindows, "three war nights per week (weeks 1-4 share one section)");
     }
+
+    @Test
+    void objectiveDefaultsAreValid() {
+        YamlConfiguration file = YamlConfiguration.loadConfiguration(new InputStreamReader(
+                Objects.requireNonNull(getClass().getResourceAsStream("/defaults/objectives.yml")), StandardCharsets.UTF_8));
+        assertEquals(java.util.List.of(), ObjectiveConfig.validate(file));
+    }
 }

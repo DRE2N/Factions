@@ -12,6 +12,7 @@ public enum WarObjectiveUpgrade {
     POINT_VALUE,
     CRYSTAL_CAPACITY,
     CRYSTAL_RECHARGE,
+    GATE_STRENGTH,
     REPAIR_RATE,
     OBJECTIVE_GUARDS,
     WAYPOINT;

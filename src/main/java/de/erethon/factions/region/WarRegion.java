@@ -50,14 +50,22 @@ public class WarRegion extends Region {
                     FLogger.ERROR.log("Unknown region structure in region '" + getId() + "' found: " + key);
                     continue;
                 }
-                RegionStructure structure = RegionStructure.deserialize(this, section);
-                structures.put(structure.getName(), structure);
+                try {
+                    RegionStructure structure = RegionStructure.deserialize(this, section);
+                    if (structure.getMinPosition().equals(Position.BLOCK_ZERO) && structure.getMaxPosition().equals(Position.BLOCK_ZERO)) {
+                        throw new IllegalArgumentException(structure.getName() + " has no position");
+                    }
+                    structures.put(structure.getName(), structure);
+                } catch (IllegalArgumentException e) {
+                    FLogger.ERROR.log("Skipped a structure in region '" + getId() + "': " + e.getMessage());
+                }
             }
             if (!structures.isEmpty()) {
                 FLogger.REGION.log("Loaded " + structures.size() + " structures in region '" + getId() + "'");
             }
         }
 
+        // The war registers the regions itself once it exists
         if (getType().isWarGround() && plugin.getWar() != null) {
             plugin.getWar().registerRegion(regionalWarTracker);
         }
@@ -116,7 +124,9 @@ public class WarRegion extends Region {
     public void setType(@NotNull RegionType type) {
         RegionType oldType = getType();
         super.setType(type);
-        // Handle war registration changes
+        if (plugin.getWar() == null) {
+            return;
+        }
         if (oldType.isWarGround() && !type.isWarGround()) {
             plugin.getWar().unregisterRegion(regionalWarTracker);
         } else if (!oldType.isWarGround() && type.isWarGround()) {

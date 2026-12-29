@@ -1,5 +1,6 @@
 package de.erethon.factions.war.landsturm;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.alliance.AlliancePopulation;
@@ -20,7 +21,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -89,7 +89,7 @@ public final class Mercenaries {
         if (!config.enabled()) {
             return Component.translatable("factions.mercenary.disabled");
         }
-        if (!plugin.getCurrentWarPhase().isAllowPvP()) {
+        if (!plugin.getCurrentWarPhase().isAllowCapture()) {
             return Component.translatable("factions.mercenary.noWar");
         }
         if (contracts.containsKey(player.getUniqueId())) {
@@ -164,7 +164,7 @@ public final class Mercenaries {
         }
         Component refusal = refusal(player, fPlayer, alliance);
         if (refusal != null) {
-            player.sendMessage(refusal);
+            plugin.getWarHud().notice(player, WarIcon.SWORDS, refusal);
             return false;
         }
         LandsturmConfig.Mercenaries config = config();
@@ -172,12 +172,12 @@ public final class Mercenaries {
         if (config.wageHerone() > 0 && alliance.getFAccount().withdraw(config.wageHerone(), "herone",
                 "Mercenary contract " + player.getName(), player.getUniqueId()) == null) {
             alliance.getWarChest().add(Resource.WEAPONS, weapons);
-            player.sendMessage(Component.translatable("factions.mercenary.cannotPay"));
+            plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.cannotPay"));
             return false;
         }
         contracts.put(player.getUniqueId(), new Contract(player.getUniqueId(), alliance.getId(), System.currentTimeMillis(), config.wageHerone(), weapons));
         save();
-        player.sendMessage(Component.translatable("factions.mercenary.signed", alliance.getColoredName()));
+        plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.signed", alliance.getColoredName()));
         return true;
     }
 
@@ -197,7 +197,7 @@ public final class Mercenaries {
             }
             Player player = Bukkit.getPlayer(contract.player());
             if (player != null) {
-                player.sendMessage(Component.translatable("factions.mercenary.ended", Component.text(contract.wageHerone())));
+                plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.ended", Component.text(contract.wageHerone())));
             }
         }
         contracts.clear();
@@ -207,10 +207,7 @@ public final class Mercenaries {
     /* Persistence */
 
     private void load() {
-        if (!file.exists()) {
-            return;
-        }
-        YamlConfiguration data = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration data = plugin.getDatabaseManager().loadNamedState("mercenaries", file);
         ConfigurationSection section = data.getConfigurationSection("contracts");
         if (section == null) {
             return;
@@ -236,11 +233,7 @@ public final class Mercenaries {
             data.set(path + ".wageHerone", contract.wageHerone());
             data.set(path + ".weapons", contract.weapons());
         }
-        try {
-            data.save(file);
-        } catch (IOException e) {
-            FLogger.WAR.log("Could not save mercenary contracts: " + e.getMessage());
-        }
+        plugin.getDatabaseManager().saveNamedState("mercenaries", data);
     }
 
     /** The level of the character someone plays, or the highest one without Hecate. */

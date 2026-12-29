@@ -9,7 +9,6 @@ import de.erethon.factions.util.FLogger;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.NumberConversions;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,11 +53,8 @@ public class WarScore {
 
         // If we have saved scores, load them on top
         if (section != null) {
-            for (String key : section.getKeys(false)) {
-                Alliance alliance = plugin.getAllianceCache().getById(NumberConversions.toInt(key));
-                if (alliance == null) {
-                    continue;
-                }
+            for (Alliance alliance : plugin.getAllianceCache()) {
+                int key = alliance.getId();
                 totalScore.put(alliance, section.getInt("total." + key));
                 objectiveScore.put(alliance, section.getInt("objective." + key));
                 playerKillScore.put(alliance, section.getInt("playerKill." + key));
@@ -70,7 +66,9 @@ public class WarScore {
                 tickScoring();
             }
         };
-        tickTask.runTaskTimer(plugin, 0, TICK_DURATION);
+        // A restart must not pay out early
+        nextTickMillis = System.currentTimeMillis() + TICK_DURATION * 50L;
+        tickTask.runTaskTimer(plugin, TICK_DURATION, TICK_DURATION);
     }
 
     /** Minutes until alliances get points for what they hold, at least 1. */

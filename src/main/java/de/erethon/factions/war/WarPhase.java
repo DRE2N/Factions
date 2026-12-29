@@ -1,5 +1,10 @@
 package de.erethon.factions.war;
 
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.entity.Player;
+import org.bukkit.Bukkit;
+import de.erethon.factions.player.RegionTitle;
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.aergia.util.TickUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
@@ -11,7 +16,6 @@ import de.erethon.factions.region.RegionType;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
 import de.erethon.factions.util.FLogger;
-import de.erethon.factions.war.structure.WarFortressStructure;
 import de.erethon.factions.war.structure.WarStructure;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -19,8 +23,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /**
  * @author Fyreum
@@ -35,6 +37,8 @@ public enum WarPhase {
 
     private final Factions plugin = Factions.get();
     private final FMessage displayName, announcementMessage;
+    private static final TextColor BATTLE = TextColor.color(0xE0705E), TRUCE_COLOR = TextColor.color(0xE8A15A), CALM = TextColor.color(0x9CC79A);
+
     private final boolean allowPvP;
     private final boolean allowCapture;
     private final boolean allowRuinBuilding;
@@ -57,39 +61,8 @@ public enum WarPhase {
             // scoring: true -> false
             onScoringClose();
         }
-        if (isAllowPvP() != nextPhase.isAllowPvP()) {
-            if (isAllowPvP()) {
-                // PvP: true -> false
-                foreachWarObjective(obj -> true, WarStructure::deactivate);
-            } else {
-                // PvP: false -> true
-                foreachWarObjective(obj -> obj.getRegion().getType() != RegionType.CAPITAL, WarStructure::activate);
-            }
-        }
-        if (isOpenCapital() != nextPhase.isOpenCapital()) {
-            if (isOpenCapital()) {
-                // openCapital: true -> false
-                onWarEnd();
-            } else {
-                // openCapital: false -> true
-                foreachWarObjective(obj -> obj.getRegion().getType() == RegionType.CAPITAL, WarStructure::activate);
-            }
-        }
-    }
-
-    private void foreachWarObjective(Predicate<WarStructure> filter, Consumer<WarStructure> consumer) {
-        for (RegionCache cache : plugin.getRegionManager()) {
-            for (Region region : cache) {
-                if (!(region instanceof WarRegion warRegion)) {
-                    continue;
-                }
-                Map<String, WarStructure> structures = warRegion.getStructures(WarStructure.class);
-                structures.forEach((name, obj) -> {
-                    if (filter.test(obj)) {
-                        consumer.accept(obj);
-                    }
-                });
-            }
+        if (isOpenCapital() && !nextPhase.isOpenCapital()) {
+            onWarEnd();
         }
     }
 
@@ -112,15 +85,16 @@ public enum WarPhase {
         // Remove every occupied region that is not a fortress
         for (RegionCache cache : plugin.getRegionManager()) {
             for (Region region : cache) {
-                if (region.getType() != RegionType.WAR_ZONE) {
+                if (!(region instanceof WarRegion warRegion)) {
                     continue;
                 }
-                if (!(region instanceof WarRegion warRegion)) {
+                warRegion.getStructures(WarStructure.class).values().forEach(WarStructure::restore);
+                if (region.getType() != RegionType.WAR_ZONE) {
                     continue;
                 }
                 warRegion.getRegionalWarTracker().clearCycleState();
 
-                if (!region.hasAlliance() || !warRegion.getStructures(WarFortressStructure.class).isEmpty()) {
+                if (!region.hasAlliance() || warRegion.getRegionalWarTracker().getTier() == WarObjectiveTier.FORTRESS) {
                     continue;
                 }
                 if (region.hasAlliance()) {
@@ -155,10 +129,12 @@ public enum WarPhase {
             plugin.getWinnersQuarter().newWinner(winner);
         }
         for (Alliance current : ranked) {
-            FBroadcastUtil.broadcastWar(FMessage.WAR_END_RANKING, current.getColoredLongName(), Component.text(Math.round(scores.getOrDefault(current.getId(), 0.0))));
+            FBroadcastUtil.broadcastWar(WarIcon.STAR, FMessage.WAR_END_RANKING, current.getColoredLongName(), Component.text(Math.round(scores.getOrDefault(current.getId(), 0.0))));
         }
-        FBroadcastUtil.broadcastWar(Component.empty());
-        FBroadcastUtil.broadcastWar(FMessage.WAR_END_WINNER, winner.getColoredLongName());
+        FLogger.WAR.log(FMessage.WAR_END_WINNER.message(winner.getColoredLongName()));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            RegionTitle.announce(player, true, winner.getColor(), winner.getColoredLongName(), Component.translatable("factions.war.hud.won"));
+        }
     }
 
     /**
@@ -176,17 +152,10 @@ public enum WarPhase {
     }
 
     public void announce() {
-        FBroadcastUtil.broadcastWar(announcementMessage.message()
-                .hoverEvent(FMessage.WAR_PHASE_HOVER.message(
-                        boolToComponent(isAllowPvP()),
-                        boolToComponent(isInfluencingScoring()),
-                        boolToComponent(isOpenCapital()))
-                )
-        );
-    }
-
-    private Component boolToComponent(boolean bool) {
-        return (bool ? FMessage.GENERAL_YES : FMessage.GENERAL_NO).message();
+        FLogger.WAR.log(announcementMessage.message());
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            RegionTitle.announce(player, allowCapture, allowCapture ? BATTLE : allowPvP ? TRUCE_COLOR : CALM, displayName.message(), announcementMessage.message());
+        }
     }
 
     /* Getters */

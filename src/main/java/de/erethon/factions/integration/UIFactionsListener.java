@@ -1,5 +1,6 @@
 package de.erethon.factions.integration;
 
+import de.erethon.factions.war.hud.WarLine;
 import de.erethon.aergia.player.EPlayer;
 import de.erethon.aergia.ui.ComponentQueue;
 import de.erethon.aergia.ui.UIComponent;
@@ -28,6 +29,7 @@ public class UIFactionsListener implements Listener {
 
     public static final String FACTIONS_INFO_ID = "factionsInfo";
     public static final String REGION_DISPLAY_ID = "regionDisplay";
+    public static final String WAR_ID = "war";
     public static final String RESTED_ID = "rested";
 
     final Factions plugin = Factions.get();
@@ -62,6 +64,10 @@ public class UIFactionsListener implements Listener {
                 },
                 TickUtil.SECOND*6, REGION_DISPLAY_ID));
         uiUpdater.getActionBar().getCenter().add(UIComponent.reactivatable(p -> Component.empty(), TickUtil.SECOND * 4, FACTIONS_INFO_ID));
+        uiUpdater.getBossBar().getRight().add(UIComponent.permanent(p -> {
+            FPlayer fPlayer = getFPlayer(p);
+            return fPlayer == null ? Component.empty() : WarLine.line(plugin, p.getPlayer(), fPlayer);
+        }, WAR_ID), ComponentQueue.Priority.LOW);
         // Low priority, so that the money display takes its place while it shows.
         uiUpdater.getBossBar().getRight().add(UIComponent.permanent(p -> {
             FPlayer fPlayer = getFPlayer(p);

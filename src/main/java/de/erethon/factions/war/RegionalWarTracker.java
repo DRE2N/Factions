@@ -10,14 +10,12 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionType;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FLogger;
-import de.erethon.factions.util.WarMath;
 import de.erethon.factions.war.entities.CrystalChargeCarrier;
 import de.erethon.factions.war.structure.CrystalWarStructure;
+import de.erethon.factions.war.structure.GateWarStructure;
 import de.erethon.factions.war.structure.OccupyWarStructure;
 import de.erethon.factions.war.structure.WarCastleStructure;
-import de.erethon.factions.war.structure.WarFortressStructure;
 import org.bukkit.Location;
-import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -29,14 +27,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 /**
  * @author Fyreum
  */
 public class RegionalWarTracker {
 
-    public static final double DEFAULT_CAPTURE_CAP = 200.0;
     public static final int DEFAULT_REGION_VALUE = 2;
     public static final double WAYPOINT_CONTESTED_DISABLE_PERCENT = 50.0;
 
@@ -44,35 +40,33 @@ public class RegionalWarTracker {
 
     private final WarRegion region;
     private final Map<Alliance, Integer> kills = new HashMap<>();
-    private final Map<Alliance, Double> scores = new HashMap<>();
     private final Map<WarObjectiveUpgrade, Integer> upgrades = new HashMap<>();
     private final Map<Resource, Integer> depot = new EnumMap<>(Resource.class);
     private final Map<Integer, Map<String, Integer>> factionContributions = new HashMap<>();
     private final Set<Player> crystalCarriers = new HashSet<>();
     private Faction operatingFaction;
-    private double captureCap = DEFAULT_CAPTURE_CAP;
     private int regionValue = DEFAULT_REGION_VALUE;
     private WarObjectiveTier tier;
     private Location waypointSpawn;
     private int repairSupplies;
-    private long cooldownDate = 0;
-    private WarScore warScore;
+    /** The region cannot be attacked before this time. */
+    private long protectedUntil;
 
     public RegionalWarTracker(@NotNull WarRegion region) {
         this.region = region;
     }
 
-    public void reset(boolean applyCooldown) {
-        if (applyCooldown) {
-            cooldownDate = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(plugin.getFConfig().getWarRegionCooldownAfterOccupy());
-        }
+    /** @param captured whether the region just changed hands and gets a break */
+    public void reset(boolean captured) {
+        protectedUntil = captured ? System.currentTimeMillis() + (long) (plugin.getObjectiveConfig().protectionMinutes() * 60_000) : 0;
         kills.clear();
-        scores.clear();
-        for (Player carrier : crystalCarriers) {
-            CrystalWarStructure.removeCarryingPlayerBuffs(carrier);
-        }
-        crystalCarriers.clear();
+        Set.copyOf(crystalCarriers).forEach(this::removeCrystalCarrier);
         plugin.getDatabaseManager().saveRegionWarTracker(this);
+    }
+
+    /** @return whether the region changed hands a moment ago */
+    public boolean isProtected() {
+        return System.currentTimeMillis() < protectedUntil;
     }
 
     /* Serialization */
@@ -84,7 +78,6 @@ public class RegionalWarTracker {
         }
         this.tier = WarObjectiveTier.getByName(config.getString("tier", ""));
         this.waypointSpawn = config.getLocation("waypointSpawn");
-        this.captureCap = config.getDouble("captureCap", captureCap);
         this.operatingFaction = plugin.getFactionCache().getById(config.getInt("operatingFaction", -1));
         this.repairSupplies = config.getInt("repairSupplies", repairSupplies);
         ConfigurationSection upgradesSection = config.getConfigurationSection("upgrades");
@@ -137,14 +130,12 @@ public class RegionalWarTracker {
             if (config == null) {
                 return;
             }
-            this.tier = WarObjectiveTier.getByName(config.getString("tier", ""));
-            this.waypointSpawn = config.getLocation("waypointSpawn", waypointSpawn);
-            this.captureCap = config.getDouble("captureCap", captureCap);
+            // The tier and the waypoint are part of the map and only come from the region file
             this.operatingFaction = plugin.getFactionCache().getById(config.getInt("operatingFaction", -1));
             this.repairSupplies = config.getInt("repairSupplies", repairSupplies);
             this.regionValue = config.getInt("regionValue", regionValue);
+            this.protectedUntil = config.getLong("protectedUntil");
             kills.clear();
-            scores.clear();
             upgrades.clear();
             factionContributions.clear();
             loadDepot(config.getConfigurationSection("depot"));
@@ -163,15 +154,6 @@ public class RegionalWarTracker {
                     Alliance alliance = plugin.getAllianceCache().getById(de.erethon.bedrock.misc.NumberUtil.parseInt(key, -1));
                     if (alliance != null) {
                         kills.put(alliance, killsSection.getInt(key));
-                    }
-                }
-            }
-            ConfigurationSection scoresSection = config.getConfigurationSection("scores");
-            if (scoresSection != null) {
-                for (String key : scoresSection.getKeys(false)) {
-                    Alliance alliance = plugin.getAllianceCache().getById(de.erethon.bedrock.misc.NumberUtil.parseInt(key, -1));
-                    if (alliance != null) {
-                        scores.put(alliance, scoresSection.getDouble(key));
                     }
                 }
             }
@@ -214,14 +196,9 @@ public class RegionalWarTracker {
     public @NotNull Map<String, Object> serialize() {
         Map<String, Object> serialized = new HashMap<>();
         Map<String, Object> serializedKills = new HashMap<>(kills.size());
-        Map<String, Object> serializedScores = new HashMap<>(scores.size());
 
         kills.forEach((alliance, kills) -> serializedKills.put(String.valueOf(alliance.getId()), kills));
-        scores.forEach((alliance, score) -> serializedScores.put(String.valueOf(alliance.getId()), score));
 
-        if (captureCap != DEFAULT_CAPTURE_CAP) {
-            serialized.put("captureCap", captureCap);
-        }
         if (regionValue != DEFAULT_REGION_VALUE) {
             serialized.put("regionValue", regionValue);
         }
@@ -239,7 +216,7 @@ public class RegionalWarTracker {
         serialized.put("depot", serializedDepot);
         serialized.put("contributions", serializedContributions);
         serialized.put("kills", serializedKills);
-        serialized.put("scores", serializedScores);
+        serialized.put("protectedUntil", protectedUntil);
         return serialized;
     }
 
@@ -257,80 +234,8 @@ public class RegionalWarTracker {
         return kills.getOrDefault(alliance, 0);
     }
 
-    public double getKillsAsScore(@NotNull Alliance alliance) {
-        int kills = getKills(alliance);
-        if (kills == 0) {
-            return 0;
-        }
-        double score = 0;
-        while (kills > 0) {
-            score += WarMath.scoreForKills(kills);
-            kills--;
-        }
-        return score;
-    }
-
     public void addKill(@NotNull Alliance alliance) {
-        int newKills = getKills(alliance) + 1;
-        kills.put(alliance, newKills);
-        addScore(alliance, WarMath.scoreForKills(newKills));
-        plugin.getDatabaseManager().saveRegionWarTracker(this);
-    }
-
-    public @NotNull Map<Alliance, Double> getScores() {
-        return scores;
-    }
-
-    public double getScore(@NotNull Alliance alliance) {
-        return scores.getOrDefault(alliance, 0.0);
-    }
-
-    // Returns a percentage [0 - 100]%, not a factor [0 - 1]
-    public double getScoreAsPercentage(@NotNull Alliance alliance) {
-        double score = getScore(alliance);
-        if (score == 0) {
-            return 0;
-        }
-        return de.erethon.aergia.util.NumberUtil.round(100 / captureCap * score);
-    }
-
-    public void addScore(@NotNull Alliance alliance, double score) {
-        if (cooldownDate > System.currentTimeMillis()) {
-            return;
-        }
-        double newScore = getScore(alliance) + score;
-        scores.put(alliance, newScore);
-        if (newScore >= captureCap) {
-            alliance.temporaryOccupy(region);
-        }
-        plugin.getDatabaseManager().saveRegionWarTracker(this);
-    }
-
-    public @Nullable Alliance getLeader() {
-        Alliance winner = null;
-        double score = -1;
-        double secondScore = 0;
-        for (Alliance alliance : scores.keySet()) {
-            double currentScore = getScore(alliance);
-            if (currentScore <= 0) {
-                continue;
-            }
-            if (currentScore > score) {
-                winner = alliance;
-                score = currentScore;
-            } else if (currentScore > secondScore) {
-                secondScore = currentScore;
-            }
-        }
-        return score > secondScore ? winner : null;
-    }
-
-    public double getCaptureCap() {
-        return captureCap;
-    }
-
-    public void setCaptureCap(double captureCap) {
-        this.captureCap = captureCap;
+        kills.merge(alliance, 1, Integer::sum);
         plugin.getDatabaseManager().saveRegionWarTracker(this);
     }
 
@@ -352,20 +257,17 @@ public class RegionalWarTracker {
 
     public void setTier(@NotNull WarObjectiveTier tier) {
         this.tier = tier;
-        if (captureCap == DEFAULT_CAPTURE_CAP) {
-            captureCap = tier.getDefaultCaptureCap();
-        }
-        plugin.getDatabaseManager().saveRegionWarTracker(this);
+        region.saveData();
     }
 
     private @NotNull WarObjectiveTier inferTier() {
         if (region.getType() == RegionType.CAPITAL) {
             return WarObjectiveTier.CAPITAL;
         }
-        if (!region.getStructures(WarFortressStructure.class).isEmpty() || !region.getStructures(WarCastleStructure.class).isEmpty()) {
-            return WarObjectiveTier.FORTRESS;
+        if (!region.getStructures(WarCastleStructure.class).isEmpty() || hasRequiredCrystals()) {
+            return WarObjectiveTier.CASTLE;
         }
-        if (!region.getStructures(CrystalWarStructure.class).isEmpty()) {
+        if (!region.getStructures(GateWarStructure.class).isEmpty()) {
             return WarObjectiveTier.TOWER;
         }
         return WarObjectiveTier.CAMP;
@@ -375,12 +277,20 @@ public class RegionalWarTracker {
         return crystalCarriers.contains(player);
     }
 
+    public boolean hasCrystalCarriers() {
+        return !crystalCarriers.isEmpty();
+    }
+
     public void addCrystalCarrier(@NotNull Player player) {
-        crystalCarriers.add(player);
+        if (crystalCarriers.add(player)) {
+            CrystalChargeCarrier.giveCharge(player, region.getAlliance());
+        }
     }
 
     public void removeCrystalCarrier(@NotNull Player player) {
-        crystalCarriers.remove(player);
+        if (crystalCarriers.remove(player)) {
+            CrystalChargeCarrier.takeCharge(player);
+        }
     }
 
     public @Nullable Faction getOperatingFaction() {
@@ -574,22 +484,20 @@ public class RegionalWarTracker {
 
     public void clearCycleState() {
         setOperatingFaction(null);
-        waypointSpawn = null;
         repairSupplies = 0;
         depot.clear();
         upgrades.clear();
         factionContributions.clear();
         reset(false);
-        plugin.getDatabaseManager().saveRegionWarTracker(this);
     }
 
     public boolean hasRequiredCrystals() {
         return !region.getStructures(CrystalWarStructure.class).isEmpty();
     }
 
+    /** Crystals keep the circles locked. Without any, everybody can walk in. */
     public boolean isCaptureUnlocked() {
-        Map<String, CrystalWarStructure> crystals = region.getStructures(CrystalWarStructure.class);
-        return !crystals.isEmpty() && crystals.values().stream().allMatch(CrystalWarStructure::isDepleted);
+        return region.getStructures(CrystalWarStructure.class).values().stream().allMatch(CrystalWarStructure::isDepleted);
     }
 
     public boolean isContested() {
@@ -600,9 +508,18 @@ public class RegionalWarTracker {
 
     public double getHighestCaptureProgressPercent() {
         return region.getStructures(OccupyWarStructure.class).values().stream()
-                .mapToDouble(occupy -> occupy.getOccupyDuration() <= 0 ? 0.0 : (occupy.getCurrentProgress() * 100.0) / occupy.getOccupyDuration())
+                .mapToDouble(OccupyWarStructure::getProgressPercent)
                 .max()
                 .orElse(0.0);
+    }
+
+    /** @return the alliance that has come furthest in taking the region */
+    public @Nullable Alliance getAttacker() {
+        return region.getStructures(OccupyWarStructure.class).values().stream()
+                .filter(occupy -> occupy.getAttacker() != null)
+                .max(java.util.Comparator.comparingDouble(OccupyWarStructure::getProgressPercent))
+                .map(OccupyWarStructure::getAttacker)
+                .orElse(null);
     }
 
     public boolean isWaypointAvailable(@Nullable Alliance alliance) {
@@ -615,7 +532,7 @@ public class RegionalWarTracker {
         if (!getTier().supportsWaypoint() || getUpgradeLevel(WarObjectiveUpgrade.WAYPOINT) <= 0 || waypointSpawn == null) {
             return false;
         }
-        if (isCaptureUnlocked() || getHighestCaptureProgressPercent() >= WAYPOINT_CONTESTED_DISABLE_PERCENT) {
+        if (hasRequiredCrystals() && isCaptureUnlocked() || getHighestCaptureProgressPercent() >= WAYPOINT_CONTESTED_DISABLE_PERCENT) {
             return false;
         }
         return isSafeWaypointSpawn();
@@ -636,11 +553,11 @@ public class RegionalWarTracker {
 
     public void setWaypointSpawn(@Nullable Location waypointSpawn) {
         this.waypointSpawn = waypointSpawn == null ? null : waypointSpawn.clone();
-        plugin.getDatabaseManager().saveRegionWarTracker(this);
+        region.saveData();
     }
 
     public @NotNull String getMapWarState(@Nullable Alliance viewerAlliance) {
-        if (isCaptureUnlocked()) {
+        if (hasRequiredCrystals() && isCaptureUnlocked()) {
             return "crystal-down";
         }
         if (getHighestCaptureProgressPercent() >= WAYPOINT_CONTESTED_DISABLE_PERCENT || isContested()) {

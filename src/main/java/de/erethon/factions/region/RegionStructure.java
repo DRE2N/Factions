@@ -77,7 +77,7 @@ public class RegionStructure {
     }
 
     public boolean containsPosition(double x, double y, double z) {
-        return xRange.containsDouble(x) && yRange.containsDouble(y) && zRange.containsDouble(z);
+        return xRange.containsInt((int) Math.floor(x)) && yRange.containsInt((int) Math.floor(y)) && zRange.containsInt((int) Math.floor(z));
     }
 
     public @NotNull WarRegion getRegion() {

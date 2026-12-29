@@ -29,6 +29,8 @@ public final class LogisticsConfig {
         RAID_WAR_SCORE("raid.warScore", 5, 0, 1000, false),
         ESCORT_RADIUS("escort.radius", 24, 1, 128, false),
         ESCORT_WAR_SCORE("escort.warScore", 2, 0, 1000, false),
+        CAMP_SUPPLIES("camps.supplies", 40, 0, 100000, false),
+        CAMP_INTERVAL("camps.intervalMinutes", 10, 1, 1440, false),
         WAR_CHEST_CAPACITY("warChest.capacity", 3000, 0, 1000000, false),
         WAR_CHEST_DAILY_PLAYER_CAP("warChest.dailyPlayerCap", 200, 0, 100000, false),
         WAR_CHEST_DISBANDED_TOWN_SHARE("warChest.disbandedTownShare", 1, 0, 1, true);
@@ -105,8 +107,8 @@ public final class LogisticsConfig {
         List<String> errors = new ArrayList<>();
         for (Value value : Value.values()) {
             if (!config.contains(value.path)) {
-                if (value == Value.CARAVAN_SPEED) {
-                    // Files from before this setting stay valid
+                if (value == Value.CARAVAN_SPEED || value == Value.CAMP_SUPPLIES || value == Value.CAMP_INTERVAL) {
+                    // Files from before these settings stay valid
                     continue;
                 }
                 errors.add("Missing '" + value.path + "'.");
@@ -200,6 +202,16 @@ public final class LogisticsConfig {
 
     public int getEscortWarScore() {
         return (int) get(Value.ESCORT_WAR_SCORE);
+    }
+
+    /** Repair supplies in every caravan of a camp. 0 = camps send nothing. */
+    public int getCampSupplies() {
+        return (int) get(Value.CAMP_SUPPLIES);
+    }
+
+    /** Minutes between two caravans of a camp on war nights. */
+    public int getCampIntervalMinutes() {
+        return (int) get(Value.CAMP_INTERVAL);
     }
 
     /** Most of each good (and of supplies) an alliance war chest holds. */

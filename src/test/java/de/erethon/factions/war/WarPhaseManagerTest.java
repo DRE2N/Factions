@@ -61,6 +61,14 @@ public class WarPhaseManagerTest {
     }
 
     @Test
+    void theWeekFollowsTheCalendar() {
+        java.time.LocalDate start = java.time.LocalDate.parse("2026-12-23");
+        assertEquals(1, WarPhaseManager.weekOf(start, start.plusDays(4), 6));
+        assertEquals(2, WarPhaseManager.weekOf(start, start.plusDays(5), 6));
+        assertEquals(1, WarPhaseManager.weekOf(start, start.plusWeeks(6), 6));
+    }
+
+    @Test
     void calculateWeeks() {
         String week = "3-2";
         String[] split = week.split("-");

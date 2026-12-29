@@ -14,7 +14,6 @@ import de.erethon.bedrock.user.LoadableUser;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
-import de.erethon.factions.data.db.FDatabaseManager;
 import de.erethon.factions.entity.FEntity;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.poll.Poll;
@@ -25,14 +24,12 @@ import de.erethon.factions.integration.UIFactionsListener;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FPermissionUtil;
 import de.erethon.factions.war.WarStats;
-import de.erethon.factions.war.structure.WarStructure;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -46,7 +43,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,7 +83,6 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     private int trackSeason;
     private final java.util.Map<de.erethon.factions.war.campaign.WarTrack, Integer> trackPoints = new java.util.EnumMap<>(de.erethon.factions.war.campaign.WarTrack.class);
     /* Functionality */
-    private final Set<WarStructure> activeWarStructures = new HashSet<>();
     private final AutomatedChunkManager automatedChunkManager = new AutomatedChunkManager(this);
     private Region lastRegion;
     private PermissionAttachment permissionAttachment;
@@ -596,14 +591,6 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
 
     public @NotNull WarStats getWarStats() {
         return warStats;
-    }
-
-    public @NotNull Set<WarStructure> getActiveWarObjectives() {
-        return activeWarStructures;
-    }
-
-    public boolean hasActiveWarObjectives() {
-        return !activeWarStructures.isEmpty();
     }
 
     public @NotNull AutomatedChunkManager getAutomatedChunkManager() {

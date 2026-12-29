@@ -1,0 +1,128 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\ue600": 1,
+        "\ue601": 2,
+        "\ue602": 4,
+        "\ue603": 8,
+        "\ue604": 16,
+        "\ue605": 32,
+        "\ue606": 64,
+        "\ue607": 128,
+        "\ue608": 256,
+        "\ue610": -1,
+        "\ue611": -2,
+        "\ue612": -4,
+        "\ue613": -8,
+        "\ue614": -16,
+        "\ue615": -32,
+        "\ue616": -64,
+        "\ue617": -128,
+        "\ue618": -256
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_frame.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue640\ue641"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_marks.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue644\ue645"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_fill_0.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue650"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_fill_1.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue651"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_fill_2.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue652"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_fill_3.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue653"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_fill_4.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue654"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_fill_5.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue655"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_icons.png",
+      "ascent": 9,
+      "height": 11,
+      "chars": [
+        "\ue660\ue661\ue662\ue663\ue664\ue665\ue666\ue667\ue668\ue669"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "factions:font/war_hud_crests.png",
+      "ascent": 9,
+      "height": 11,
+      "chars": [
+        "\ue670\ue671\ue672\ue673\ue674\ue675\ue676\ue677",
+        "\ue678\ue679\ue67a\ue67b\ue67c\ue67d\ue67e\ue67f"
+      ]
+    },
+    {
+      "type": "ttf",
+      "file": "factions_ui:body.ttf",
+      "shift": [
+        0,
+        0
+      ],
+      "size": 10,
+      "oversample": 4
+    }
+  ]
+}

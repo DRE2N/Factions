@@ -31,6 +31,8 @@ public final class RegionTitle {
     private static final ShadowColor SHADOW = ShadowColor.shadowColor(0xC00E1117);
     private static final Title.Times TIMES = Title.Times.times(Duration.ofMillis(250), Duration.ofMillis(1800), Duration.ofMillis(700));
 
+    private static final Title.Times ANNOUNCEMENT = Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(3500), Duration.ofMillis(900));
+
     private RegionTitle() {
     }
 
@@ -63,6 +65,21 @@ public final class RegionTitle {
                 .append(Component.text("  ·  " + detail, colour))
                 .append(Component.text(" " + FLOURISH_RIGHT, RULE));
         player.showTitle(Title.title(Component.empty(), line, TIMES));
+    }
+
+    /** A big event of the war. The colours of the detail stay if it has some. */
+    public static void announce(Player player, boolean battle, TextColor colour, Component heading, Component detail) {
+        if (!painted(player)) {
+            player.showTitle(Title.title(heading.colorIfAbsent(colour), detail, Title.DEFAULT_TIMES));
+            return;
+        }
+        Component line = Component.empty().font(FONT).shadowColor(SHADOW)
+                .append(Component.text(FLOURISH_LEFT + " ", RULE))
+                .append(Component.text((battle ? BLADES : SHIELD) + " ", soften(colour)))
+                .append(heading.colorIfAbsent(TEXT))
+                .append(Component.text("  \u00b7  ", RULE)).append(detail.colorIfAbsent(soften(colour)))
+                .append(Component.text(" " + FLOURISH_RIGHT, RULE));
+        player.showTitle(Title.title(Component.empty(), line, ANNOUNCEMENT));
     }
 
     /** Whether the painted variants can be shown to this player. */

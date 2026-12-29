@@ -230,6 +230,14 @@ public class FDatabaseManager extends EDatabaseManager {
                 )
                 """);
 
+            handle.execute("""
+                CREATE TABLE IF NOT EXISTS f_named_state (
+                    name TEXT PRIMARY KEY,
+                    state TEXT NOT NULL DEFAULT '',
+                    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+                )
+                """);
+
             handle.execute("INSERT INTO f_schema_version (version) VALUES (1) ON CONFLICT (version) DO NOTHING");
         }), asyncExecutor);
     }
@@ -349,6 +357,45 @@ public class FDatabaseManager extends EDatabaseManager {
     public void saveRegionWarState(WarRegion region, String state) {
         awaitReady();
         stateDao.upsertRegionWarState(region.getWorldId(), region.getId(), state);
+    }
+
+    /**
+     * Loads the state of a single part of the plugin.
+     *
+     * @param oldFile where the state was kept before. It is taken over once
+     */
+    public YamlConfiguration loadNamedState(String name, java.io.File oldFile) {
+        awaitReady();
+        Optional<String> state = stateDao.getNamedState(name);
+        if (state.isPresent() || !oldFile.isFile()) {
+            return fromString(state.orElse(""));
+        }
+        YamlConfiguration old = YamlConfiguration.loadConfiguration(oldFile);
+        saveNamedState(name, old);
+        if (!oldFile.renameTo(new java.io.File(oldFile.getParentFile(), oldFile.getName() + ".old"))) {
+            FLogger.ERROR.log("Could not rename " + oldFile.getName() + " after moving it to the database.");
+        }
+        return old;
+    }
+
+    public void saveNamedState(String name, YamlConfiguration state) {
+        awaitReady();
+        stateDao.upsertNamedState(name, state.saveToString());
+    }
+
+    public Optional<String> loadStructureState(WarRegion region, String name) {
+        awaitReady();
+        return stateDao.getStructureState(region.getWorldId(), region.getId(), name);
+    }
+
+    public void saveStructureState(WarRegion region, String name, String state) {
+        awaitReady();
+        stateDao.upsertStructureState(region.getWorldId(), region.getId(), name, state);
+    }
+
+    public void deleteStructureState(WarRegion region, String name) {
+        awaitReady();
+        stateDao.deleteStructureState(region.getWorldId(), region.getId(), name);
     }
 
     public void saveRegionWarTracker(RegionalWarTracker tracker) {

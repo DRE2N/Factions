@@ -20,6 +20,7 @@ public final class ScoringConfig {
     private enum Value {
         CAPTURE_CAMP("capture.camp", 10, 0, 10000, false),
         CAPTURE_TOWER("capture.tower", 20, 0, 10000, false),
+        CAPTURE_CASTLE("capture.castle", 30, 0, 10000, false),
         CAPTURE_FORTRESS("capture.fortress", 40, 0, 10000, false),
         CAPTURE_CAPITAL("capture.capital", 80, 0, 10000, false),
         LEADER_BOUNTY("capture.leaderBounty", 0.25, 0, 5, true),
@@ -76,6 +77,10 @@ public final class ScoringConfig {
         List<String> errors = new ArrayList<>();
         for (Value value : Value.values()) {
             if (!config.contains(value.path)) {
+                if (value == Value.CAPTURE_CASTLE) {
+                    // Files from before castles stay valid
+                    continue;
+                }
                 errors.add("Missing '" + value.path + "'.");
                 continue;
             }
@@ -108,6 +113,7 @@ public final class ScoringConfig {
         double base = switch (tier) {
             case CAMP -> get(Value.CAPTURE_CAMP);
             case TOWER -> get(Value.CAPTURE_TOWER);
+            case CASTLE -> get(Value.CAPTURE_CASTLE);
             case FORTRESS -> get(Value.CAPTURE_FORTRESS);
             case CAPITAL -> get(Value.CAPTURE_CAPITAL);
         };

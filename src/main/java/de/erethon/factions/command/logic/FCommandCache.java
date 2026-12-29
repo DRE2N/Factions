@@ -31,7 +31,6 @@ public class FCommandCache extends ECommandCache {
         addCommand(new ClaimCommand());
         addCommand(new ContractsCommand());
         addCommand(new CreateCommand());
-        addCommand(new CreateWarFlagCommand());
         addCommand(new DebugCommand());
         addCommand(new DeclineCommand());
         addCommand(new DemoteCommand());
@@ -73,6 +72,7 @@ public class FCommandCache extends ECommandCache {
         addCommand(new TimetableCommand());
         addCommand(new StatsCommand());
         addCommand(new UnclaimCommand());
+        addCommand(new WarSetupCommand());
         addCommand(new VersionCommand());
         addCommand(new VoteCommand());
         addCommand(new WarCommand());

@@ -1,5 +1,6 @@
 package de.erethon.factions.faction;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.hecate.hint.Hint;
 import de.erethon.hecate.hint.Hints;
 import de.erethon.aergia.util.BroadcastUtil;
@@ -321,6 +322,11 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     @Override
     public @NotNull Iterable<? extends Audience> audiences() {
         return members.getOnlinePlayers();
+    }
+
+    /** Something about the war, at the top of the screen instead of in the chat. */
+    public void notice(@NotNull WarIcon icon, @NotNull Component msg) {
+        members.getOnlinePlayers().forEach(online -> plugin.getWarHud().answer(online.getPlayer(), icon, msg));
     }
 
     public void sendMessage(@NotNull Component msg) {

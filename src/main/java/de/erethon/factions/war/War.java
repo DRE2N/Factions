@@ -4,9 +4,11 @@ import de.erethon.bedrock.misc.FileUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.region.Region;
+import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.war.entities.caravans.CaravanRouting;
 import org.bukkit.Location;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,6 +50,23 @@ public class War {
         caravanRouting = new CaravanRouting();
         supplyDispatcher = new de.erethon.factions.war.logistics.SupplyDispatcher(caravanRouting);
         load();
+        for (RegionCache cache : plugin.getRegionManager()) {
+            for (Region region : cache) {
+                if (region instanceof WarRegion warRegion && region.getType().isWarGround()) {
+                    registerRegion(warRegion.getRegionalWarTracker());
+                }
+            }
+        }
+    }
+
+    /** Enters the current war phase. Needs the plugin to know this war already. */
+    public void start() {
+        if (score == null) {
+            return;
+        }
+        phaseManager.start();
+        score.rebuildPotentialPoints();
+        save();
     }
 
     public de.erethon.factions.war.logistics.SupplyDispatcher getSupplyDispatcher() {
@@ -115,14 +134,13 @@ public class War {
     }
 
     public void save() {
-        phaseManager.save();
-        storage.set("phase.currentWeek", phaseManager.getCurrentWeek());
+        ConfigurationSection phase = storage.getConfigurationSection("phase");
+        phaseManager.saveRuntimeState(phase == null ? storage.createSection("phase") : phase);
         storage.set("score", score.save());
         plugin.getDatabaseManager().saveWarState(storage.saveToString());
     }
 
     public void load() {
-        phaseManager.load();
         plugin.getDatabaseManager().loadWarState().ifPresent(state -> {
             try {
                 storage.loadFromString(state);
@@ -131,6 +149,7 @@ public class War {
                 e.printStackTrace();
             }
         });
+        phaseManager.load();
         phaseManager.loadRuntimeState(storage.getConfigurationSection("phase"));
         if (storage.contains("score")) {
             score = new WarScore(storage.getConfigurationSection("score"));

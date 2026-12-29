@@ -34,6 +34,13 @@ escort:
   # War score for the alliance when an escorted caravan arrives (only while the war phase counts score).
   warScore: 2
 
+camps:
+  # Repair supplies in every caravan of a camp. It goes to the tower or castle of the alliance that needs it most.
+  # 0 = camps send nothing.
+  supplies: 40
+  # Minutes between two caravans of the same camp. They only leave on war nights.
+  intervalMinutes: 10
+
 warChest:
   # The alliance war chest collects goods from town donations, PvE (the faction_war_supply action)
   # and disbanded towns. Faction leaders send it to the front by caravan (ledger: War > War chest).

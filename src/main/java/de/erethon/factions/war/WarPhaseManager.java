@@ -1,13 +1,11 @@
 package de.erethon.factions.war;
 
 import de.erethon.aergia.util.TickUtil;
-import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.bedrock.config.EConfig;
 import de.erethon.factions.Factions;
 import de.erethon.factions.event.WarPhaseChangeEvent;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FUtil;
-import de.erethon.factions.war.task.PhaseSwitchTask;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.scheduler.BukkitTask;
@@ -16,7 +14,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +36,13 @@ public class WarPhaseManager extends EConfig {
 
     final Factions plugin = Factions.get();
 
-    private int currentWeek = 1;
+    /** The Monday a season started. All weeks count from here, so time without the server does not matter. */
+    private LocalDate seasonStart;
+    /** Week to start in if no season has been saved yet. */
+    private int firstWeek = 1;
+    /** What ran when the server stopped. */
+    private WarPhase lastPhase = WarPhase.UNDEFINED;
+    private long lastPhaseEnd;
     private WarPhaseStage currentStage;
     private ZonedDateTime midnight;
     private final Map<Integer, Map<Integer, WarPhaseStage>> schedule = new HashMap<>();
@@ -49,9 +56,7 @@ public class WarPhaseManager extends EConfig {
     }
 
     private void initializeMidnight() {
-        ZonedDateTime now = FUtil.getMidnightDateTime();
-        // If we're within the first hour, treat it as part of the previous day.
-        midnight = (now.getHour() < 1) ? now.minusDays(1) : now;
+        midnight = LocalDate.now(FUtil.ZONE_ID).atStartOfDay(FUtil.ZONE_ID);
     }
 
     private long getCurrentProgress() {
@@ -60,12 +65,33 @@ public class WarPhaseManager extends EConfig {
 
     private void rollOverDay() {
         midnight = midnight.plusDays(1);
-        if (midnight.getDayOfWeek() == DayOfWeek.MONDAY) {
-            currentWeek++;
-            if (currentWeek > schedule.size()) {
-                currentWeek = 1;
-            }
-        }
+    }
+
+    /** The week of the schedule on a day, starting at 1. */
+    static int weekOf(@NotNull LocalDate seasonStart, @NotNull LocalDate day, int weeks) {
+        LocalDate monday = seasonStart.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return (int) Math.floorMod(Math.floorDiv(ChronoUnit.DAYS.between(monday, day), 7L), (long) Math.max(1, weeks)) + 1;
+    }
+
+    private int weekOf(@NotNull LocalDate day) {
+        return weekOf(seasonStart, day, schedule.size());
+    }
+
+    private void startInWeek(int week) {
+        LocalDate monday = midnight.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        seasonStart = monday.minusWeeks(Math.floorMod(week - 1, Math.max(1, schedule.size())));
+    }
+
+    /** Moves the season so that this week is the given one, and switches the phase if that changes it. */
+    public void setCurrentWeek(int week) {
+        startInWeek(week);
+        cancelRunningTask();
+        WarPhaseStage before = currentStage;
+        initializeMidnight();
+        findCurrentStage();
+        WarPhaseStage scheduled = currentStage;
+        currentStage = before;
+        switchTo(scheduled);
     }
 
     public void updateCurrentStage() {
@@ -83,7 +109,9 @@ public class WarPhaseManager extends EConfig {
             currentStage = nextStage;
         }
         scheduleNextPhaseSwitch();
-        saveData(); // Persist state changes
+        if (plugin.getWar() != null) {
+            plugin.getWar().save();
+        }
     }
 
     /** The stage after the current one. Moves on to the next day if this one is over. */
@@ -135,8 +163,21 @@ public class WarPhaseManager extends EConfig {
 
     private void initializeStage() {
         findCurrentStage();
+        closeMissedPhase();
         WarPhase.UNDEFINED.onChangeTo(currentStage.getWarPhase());
         new WarPhaseChangeEvent(WarPhase.UNDEFINED, currentStage.getWarPhase()).callEvent();
+    }
+
+    /** Finishes a war night whose end the server missed. */
+    private void closeMissedPhase() {
+        if (!lastPhase.isInfluencingScoring() && !lastPhase.isOpenCapital()) {
+            return;
+        }
+        if (currentStage.getWarPhase() == lastPhase && System.currentTimeMillis() < lastPhaseEnd) {
+            return;
+        }
+        FLogger.WAR.log("The phase " + lastPhase.name() + " ended while the server was down. Closing it now.");
+        lastPhase.onChangeTo(WarPhase.TRUCE);
     }
 
     private void findCurrentStage() {
@@ -144,7 +185,7 @@ public class WarPhaseManager extends EConfig {
         currentStage = getFirstStageOfTheDay();
 
         // Validate and find the correct stage based on the current progress.
-        while (currentStage != null && currentStage.getFullDuration() < currentProgress) {
+        while (currentStage != null && currentStage.getFullDuration() <= currentProgress) {
             WarPhaseStage nextStage = currentStage.getNextStage();
             Factions.log("Skipping stage " + currentStage.getWarPhase().name() + " with duration " + currentStage.getFullDuration());
             if (nextStage == null) {
@@ -174,18 +215,7 @@ public class WarPhaseManager extends EConfig {
             return WarPhase.PEACE;
         }
         ZonedDateTime target = time.withZoneSameInstant(FUtil.ZONE_ID);
-        java.time.LocalDate from = midnight.toLocalDate();
-        java.time.LocalDate to = target.toLocalDate();
-        int week = currentWeek;
-        long days = java.time.temporal.ChronoUnit.DAYS.between(from, to);
-        if (days > 0) {
-            int untilMonday = (8 - from.getDayOfWeek().getValue()) % 7;
-            int firstMonday = untilMonday == 0 ? 7 : untilMonday;
-            long mondays = days >= firstMonday ? (days - firstMonday) / 7 + 1 : 0;
-            week = (int) ((currentWeek - 1 + mondays) % schedule.size()) + 1;
-        }
-        Map<Integer, WarPhaseStage> weekDays = schedule.getOrDefault(week, schedule.get(1));
-        WarPhaseStage stage = weekDays == null ? null : weekDays.get(to.getDayOfWeek().getValue());
+        WarPhaseStage stage = stageOf(target.toLocalDate());
         long progress = java.time.Duration.between(target.toLocalDate().atStartOfDay(FUtil.ZONE_ID), target).toMillis();
         while (stage != null && stage.getFullDuration() <= progress) {
             stage = stage.getNextStage();
@@ -194,17 +224,18 @@ public class WarPhaseManager extends EConfig {
     }
 
     private WarPhaseStage getFirstStageOfTheDay() {
-        if (schedule.get(currentWeek) == null) {
-            currentWeek = 1;
-        }
-        return schedule.get(currentWeek).get(midnight.getDayOfWeek().getValue());
+        return stageOf(midnight.toLocalDate());
+    }
+
+    private WarPhaseStage stageOf(@NotNull LocalDate day) {
+        return schedule.getOrDefault(weekOf(day), schedule.get(1)).get(day.getDayOfWeek().getValue());
     }
 
     /* Serialization */
 
     @Override
     public void initialize() {
-        initValue("currentWeek", currentWeek);
+        initValue("currentWeek", firstWeek);
         save();
     }
 
@@ -213,13 +244,13 @@ public class WarPhaseManager extends EConfig {
         this.midnight = midnight;
         schedule.clear();
         schedule.put(1, days);
-        currentWeek = 1;
+        startInWeek(1);
         currentStage = getFirstStageOfTheDay();
     }
 
     @Override
     public void load() {
-        currentWeek = config.getInt("currentWeek");
+        firstWeek = config.getInt("currentWeek", 1);
         try {
             ConfigurationSection scheduleSection = config.getConfigurationSection("schedule");
             if (scheduleSection == null) {
@@ -242,6 +273,13 @@ public class WarPhaseManager extends EConfig {
             setupInactiveSchedule();
         }
         validateSchedule();
+        if (seasonStart == null) {
+            startInWeek(firstWeek);
+        }
+    }
+
+    /** Enters the current phase. Everything the phases act on has to exist by now. */
+    public void start() {
         initializeStage();
         scheduleNextPhaseSwitch();
     }
@@ -341,19 +379,40 @@ public class WarPhaseManager extends EConfig {
         return result;
     }
 
-    public void saveData() {
-        config.set("currentWeek", currentWeek);
+    public void saveRuntimeState(@NotNull ConfigurationSection section) {
+        section.set("seasonStart", seasonStart.toString());
+        section.set("currentWeek", null);
+        if (currentStage != null && !debugMode) {
+            section.set("last", currentStage.getWarPhase().name());
+            section.set("lastEnd", midnight.toInstant().toEpochMilli() + currentStage.getFullDuration());
+        }
     }
 
     public void loadRuntimeState(@Nullable ConfigurationSection section) {
         if (section == null) {
             return;
         }
-        currentWeek = section.getInt("currentWeek", currentWeek);
+        String start = section.getString("seasonStart");
+        if (start != null) {
+            seasonStart = LocalDate.parse(start);
+        } else if (section.contains("currentWeek")) {
+            // Saved before seasons had a start date
+            startInWeek(section.getInt("currentWeek"));
+        }
+        lastPhase = WarPhase.parse(section.getString("last", WarPhase.UNDEFINED.name()));
+        lastPhaseEnd = section.getLong("lastEnd");
     }
 
     public int getCurrentWeek() {
-        return currentWeek;
+        return weekOf(midnight.toLocalDate());
+    }
+
+    public int getWeeks() {
+        return schedule.size();
+    }
+
+    public @NotNull LocalDate getSeasonStart() {
+        return seasonStart;
     }
 
     /* Getters and setters */
@@ -369,6 +428,11 @@ public class WarPhaseManager extends EConfig {
         return currentStage.getWarPhase();
     }
 
+    /** @return less than 0 while the schedule is on hold */
+    public long getMillisUntilNextPhase() {
+        return debugMode || currentStage == null ? -1 : currentStage.getDelay(midnight.toInstant().toEpochMilli()) * 50;
+    }
+
     public @NotNull WarPhaseStage getNextWarPhaseStage() {
         return currentStage.getNextStage() == null ? getNextDayWarPhaseStage() : currentStage.getNextStage();
     }
@@ -378,12 +442,7 @@ public class WarPhaseManager extends EConfig {
     }
 
     public @NotNull WarPhaseStage getNextDayWarPhaseStage() {
-        int week = currentWeek;
-        ZonedDateTime nextDay = midnight.plusDays(1);
-        if (nextDay.getDayOfWeek() == DayOfWeek.MONDAY && ++week > schedule.size()) {
-            week = 1;
-        }
-        return schedule.get(week).get(nextDay.getDayOfWeek().getValue());
+        return stageOf(midnight.toLocalDate().plusDays(1));
     }
 
     public @NotNull WarPhase getNextDayWarPhase() {
@@ -417,6 +476,9 @@ public class WarPhaseManager extends EConfig {
         oldPhase.onChangeTo(warPhase);
         this.currentStage = new WarPhaseStage(DAY_DURATION, 0, warPhase);
         this.currentStage.setNextStage(currentStage);
+        if (oldPhase != warPhase) {
+            new WarPhaseChangeEvent(oldPhase, warPhase).callEvent();
+        }
         warPhase.announce();
     }
 

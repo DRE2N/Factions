@@ -30,6 +30,7 @@ dependencies {
     compileOnly("de.erethon.aergia:Aergia:1.0.2-SNAPSHOT")
     compileOnly("de.erethon.hephaestus:Hephaestus:26.4.1-SNAPSHOT")
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
+    compileOnly("de.erethon:Daedalus:1.4-SNAPSHOT") { isTransitive = false }
     compileOnly("de.erethon.tyche:Tyche:1.0-SNAPSHOT")
     implementation("de.erethon.rhea:Rhea:0.1.0-SNAPSHOT")
     compileOnly("de.erethon.questsxl:QuestsXL:1.0.6-SNAPSHOT")

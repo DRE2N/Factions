@@ -1,5 +1,8 @@
 package de.erethon.factions.economy.gui;
 
+import de.erethon.factions.war.structure.GateWarStructure;
+import de.erethon.factions.war.hud.SiegeMeter;
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -370,16 +373,17 @@ public final class FactionWarUi {
     private Status status(WarRegion region) {
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         if (tracker.isContested() || tracker.getHighestCaptureProgressPercent() >= RegionalWarTracker.WAYPOINT_CONTESTED_DISABLE_PERCENT) return Status.FIGHT;
-        return tracker.isCaptureUnlocked() && plugin.getCurrentWarPhase().isAllowCapture() ? Status.OPEN : Status.CALM;
+        return tracker.hasRequiredCrystals() && tracker.isCaptureUnlocked() && plugin.getCurrentWarPhase().isAllowCapture() ? Status.OPEN : Status.CALM;
     }
 
-    /** Alliances that try to take the region or have taken points in it, the strongest first. */
+    /** Alliances that try to take the region, the one that has come furthest first. */
     private static List<Alliance> attackers(WarRegion region) {
-        RegionalWarTracker tracker = region.getRegionalWarTracker();
-        Set<Alliance> attackers = new LinkedHashSet<>(tracker.getScores().keySet());
+        Set<Alliance> attackers = new LinkedHashSet<>();
+        Alliance leading = region.getRegionalWarTracker().getAttacker();
+        if (leading != null) attackers.add(leading);
         region.getStructures(OccupyWarStructure.class).values().forEach(place -> attackers.addAll(place.getActiveAlliances()));
-        return attackers.stream().filter(alliance -> alliance != region.getAlliance())
-                .sorted(Comparator.comparingDouble(tracker::getScore).reversed()).toList();
+        attackers.remove(region.getAlliance());
+        return List.copyOf(attackers);
     }
 
     private static @Nullable Alliance attacker(WarRegion region) {
@@ -389,9 +393,7 @@ public final class FactionWarUi {
 
     /** How close the region is to being taken, from 0 to 1. */
     private static double progress(WarRegion region) {
-        Alliance attacker = attacker(region);
-        RegionalWarTracker tracker = region.getRegionalWarTracker();
-        return Math.clamp(Math.max(tracker.getHighestCaptureProgressPercent(), attacker == null ? 0 : tracker.getScoreAsPercentage(attacker)) / 100, 0, 1);
+        return Math.clamp(region.getRegionalWarTracker().getHighestCaptureProgressPercent() / 100, 0, 1);
     }
 
     /** @return the regions to look at, those with fights first */
@@ -441,7 +443,7 @@ public final class FactionWarUi {
         page.icon("region_icon", tracker.getTier() == WarObjectiveTier.CAPITAL ? "crown" : "building",
                 region.getAlliance() == null ? NOBODY : region.getAlliance().getColor());
         ui.put(page, "region_name", name(viewer, region));
-        ui.put(page, "region_sub", tr(viewer, "tier_" + tracker.getTier().name().toLowerCase(Locale.ROOT)).append(Component.text(" · ")).append(owner(viewer, region)));
+        ui.put(page, "region_sub", tier(viewer, region));
         ui.put(page, "region_state", tr(viewer, status.key).color(status.color));
         ui.put(page, "way", tr(viewer, "way"));
         page.action("way:region", click -> lead(click, region, false));
@@ -452,17 +454,32 @@ public final class FactionWarUi {
         ui.put(page, id + "_value", value);
     }
 
+    private Component tier(Viewer viewer, WarRegion region) {
+        return tr(viewer, "tier_" + region.getRegionalWarTracker().getTier().name().toLowerCase(Locale.ROOT)).append(Component.text(" · ")).append(owner(viewer, region));
+    }
+
+    private void strength(Viewer viewer, Rhea.DialogBuilder page, String id, @Nullable SiegeMeter meter) {
+        pair(viewer, page, id, meter == null ? tr(viewer, "none").color(DIM) : meter.share() <= 0 ? tr(viewer, "destroyed").color(RED) : Component.text(meter.percent() + " %"));
+        if (meter != null) {
+            page.meter(id + "_bar", meter.share(), meter.color());
+        }
+    }
+
     /** Opens the window at a region. */
     public void showRegion(@NotNull Player player, @NotNull WarRegion region) {
         Viewer viewer = viewer(player);
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         Rhea.DialogBuilder page = page(viewer, viewer.page("war-region"), click -> showRegion(click, region));
         regionHead(viewer, page, region);
-        var crystals = region.getStructures(CrystalWarStructure.class).values();
-        long standing = crystals.stream().filter(crystal -> !crystal.isDepleted()).count();
-        pair(viewer, page, "crystals", crystals.isEmpty() ? tr(viewer, "none") : standing == 0 ? tr(viewer, "destroyed").color(RED) : of(standing, crystals.size()));
-        pair(viewer, page, "command", commander(viewer, tracker));
+        // One broken gate is enough to get in, and one crystal is enough to protect the circle
+        strength(viewer, page, "gate", region.getStructures(GateWarStructure.class).values().stream().map(GateWarStructure::getMeter)
+                .min(Comparator.comparingDouble(SiegeMeter::share)).orElse(null));
+        strength(viewer, page, "crystals", region.getStructures(CrystalWarStructure.class).values().stream().map(CrystalWarStructure::getMeter)
+                .max(Comparator.comparingDouble(SiegeMeter::share)).orElse(null));
         if (viewer.officer()) {
+            if (tracker.getOperatingFaction() != null) {
+                ui.put(page, "region_sub", tier(viewer, region).append(Component.text(" · ")).append(commander(viewer, tracker)));
+            }
             pair(viewer, page, "capture", Component.text(percent(progress(region)) + " %"));
             Alliance attacker = attacker(region);
             page.meter("capture_bar", progress(region), attacker == null ? RED : attacker.getColor());
@@ -471,12 +488,13 @@ public final class FactionWarUi {
             notice(viewer, page, tr(viewer, "orders"));
             orders(viewer, page, region);
         } else {
+            pair(viewer, page, "command", commander(viewer, tracker));
             ui.put(page, "capture_heading", tr(viewer, "capture"));
-            List<Alliance> attackers = attackers(region).stream().filter(alliance -> tracker.getScore(alliance) > 0).toList();
+            List<Alliance> attackers = attackers(region);
             if (attackers.isEmpty()) ui.put(page, "capture_name_0", tr(viewer, "no_attack").color(SOFT));
             for (int i = 0; i < Math.min(ALLIANCES, attackers.size()); i++) {
                 Alliance alliance = attackers.get(i);
-                double share = Math.clamp(tracker.getScoreAsPercentage(alliance) / 100, 0, 1);
+                double share = alliance == tracker.getAttacker() ? progress(region) : 0;
                 ui.put(page, "capture_name_" + i, Component.text(alliance.getDisplayShortName()));
                 page.meter("capture_bar_" + i, share, alliance.getColor());
                 ui.put(page, "capture_value_" + i, Component.text(percent(share) + " %"));
@@ -766,7 +784,7 @@ public final class FactionWarUi {
             case SUCCESS -> {
                 region.saveData();
                 tell(player, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(name, name(viewer, region)));
-                if (upgrade == WarObjectiveUpgrade.WAYPOINT) FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
+                if (upgrade == WarObjectiveUpgrade.WAYPOINT) FBroadcastUtil.broadcastWar(WarIcon.FLAG, FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
             }
         }
     }
@@ -780,6 +798,7 @@ public final class FactionWarUi {
             case POINT_VALUE -> "star";
             case CRYSTAL_CAPACITY -> "mithril";
             case CRYSTAL_RECHARGE -> "up";
+            case GATE_STRENGTH -> "building";
             case REPAIR_RATE -> "hammer";
             case OBJECTIVE_GUARDS -> "armor";
             case WAYPOINT -> "right";
@@ -1057,7 +1076,7 @@ public final class FactionWarUi {
             tell(player, nothing.message());
         } else {
             Component message = donated.message(Component.text(viewer.faction().getName()), Component.text(moved), goodName(viewer, good));
-            viewer.alliance().sendMessage(message);
+            viewer.alliance().notice(WarIcon.CART, message);
             tell(player, message);
         }
     }
@@ -1078,7 +1097,7 @@ public final class FactionWarUi {
         plan(viewer, page);
         titles(viewer, page);
         List<WarHistory.Entry> wars = List.copyOf(plugin.getWarHistory().getEntries().descendingSet());
-        button(page, "go:history", "history", tr(viewer, "history"), wars.isEmpty() ? tr(viewer, "no_history") : null, this::showHistory);
+        button(page, "go:history", "history", tr(viewer, "history"), wars.isEmpty() && chronicle(player) == null ? tr(viewer, "no_history") : null, this::showHistory);
         notice(viewer, page, Component.empty());
         page.show(player);
     }
@@ -1141,9 +1160,17 @@ public final class FactionWarUi {
         };
     }
 
+    private @Nullable String chronicle(Player player) {
+        return plugin.getWarCampaign().getLastChronicle(player.locale().getLanguage().equals("de"));
+    }
+
     private void showHistory(Player player) {
         Viewer viewer = viewer(player);
         List<Component> body = new ArrayList<>();
+        String chronicle = chronicle(player);
+        if (chronicle != null) {
+            body.add(Component.text(chronicle));
+        }
         plugin.getWarHistory().getEntries().descendingSet().stream().limit(12).forEach(war -> {
             Component line = Component.text(DateTimeFormatter.ofPattern("d.M.yyyy").format(Instant.ofEpochMilli(war.getEndDate()).atZone(FUtil.ZONE_ID)) + "   ");
             List<Map.Entry<Integer, Double>> scores = war.getAllianceScores().entrySet().stream()

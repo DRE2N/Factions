@@ -1,478 +1,355 @@
 package de.erethon.factions.war.structure;
 
+import de.erethon.factions.war.hud.WarIcon;
+import de.erethon.factions.war.hud.WarHudStyle;
+import de.erethon.factions.war.hud.SiegeMeter;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
-import de.erethon.factions.entity.Relation;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.policy.FPolicy;
-import de.erethon.factions.region.LazyChunk;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
+import de.erethon.factions.war.RegionalWarTracker;
+import de.erethon.factions.war.WarObjectiveUpgrade;
+import de.erethon.factions.war.entities.CrystalBody;
 import de.erethon.factions.war.entities.CrystalChargeCarrier;
 import io.papermc.paper.math.Position;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
-import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
+import org.bukkit.Color;
+import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
-import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.EnderCrystal;
-import org.bukkit.entity.Interaction;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.TextDisplay;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Random;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
+ * Locks the capture circle of a castle while it has energy. It runs dry while enemies are in the region, and only
+ * charges from outside the walls fill it up again. So defenders cannot just wait behind their gates.
+ *
  * @author Fyreum, Malfrador
  */
-public class CrystalWarStructure extends TickingWarStructure implements Listener {
+public class CrystalWarStructure extends WarStructure implements SiegeTarget {
 
-    /* Settings */
-    protected Alliance alliance;
-    protected double energyLossOnDamage;
-    protected double energyLossPerInterval;
-    protected double maxEnergy;
-    protected double energyGainPerCarrier;
-    protected double energyLossForCarrierSpawn;
-    /* Temporary */
-    protected EnderCrystal crystal;
-    protected Interaction crystalHitbox;
-    protected double energy;
-    protected double energyAtLastCarrierSpawn;
-    protected TextDisplay energyDisplay;
-    protected Location crystalLocation;
-    protected Set<CrystalChargeCarrier> carriers = new HashSet<>();
-    protected boolean defenderCrystal;
-    protected boolean depleted;
-    protected long carrierSpawnInterval;
-    protected long ticksSinceCarrierSpawn;
+    private static final double DEPOSIT_DISTANCE = 4;
+    private static final int CARRIER_ATTEMPTS = 16;
+    private static final float WIDTH = 1.7f, HEIGHT = 2.9f;
+    private static final double BURST_HEIGHT = 1.5;
+
+    private final HitClock hitClock = new HitClock();
+    /** From 0 to 1, so that it keeps its meaning when the strength changes. */
+    private double energy;
+    private CrystalModel model;
+    /** Only without the model. */
+    private EnderCrystal crystal;
+    private CrystalBody body;
+    private CrystalChargeCarrier carrier;
+    private boolean carrierOnItsWay;
+    private long lastCarrier;
 
     public CrystalWarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config) {
         super(region, config);
+        loadState();
     }
 
     public CrystalWarStructure(@NotNull WarRegion region, @NotNull ConfigurationSection config, @NotNull Position a, @NotNull Position b) {
         super(region, config, a, b);
+        loadState();
     }
 
     @Override
-    protected void load(@NotNull ConfigurationSection config) {
-        super.load(config);
-        this.alliance = plugin.getAllianceCache().getById(config.getInt("alliance", -1));
-        this.energyLossOnDamage = config.getDouble("energyLossOnDamage", 10.0);
-        this.energyLossPerInterval = config.getDouble("energyLossPerInterval", 1.0);
-        this.maxEnergy = config.getDouble("maxEnergy", 600.0);
-        this.energyGainPerCarrier = config.getDouble("energyGainPerCarrier", 200.0);
-        this.energyLossForCarrierSpawn = config.getDouble("energyLossForCarrierSpawn", 180.0);
-        this.carrierSpawnInterval = config.getLong("carrierSpawnInterval", 120);
-        this.depleted = config.getBoolean("depleted", false);
-        this.energy = maxEnergy;
-
-        World world = region.getWorld();
-        int x = (getXRange().getMaximumInteger() + getXRange().getMinimumInteger()) / 2,
-                y = getYRange().getMaximumInteger(),
-                z = (getZRange().getMaximumInteger() + getZRange().getMinimumInteger()) / 2;
-
-        while (world.getType(x, y, z).isEmpty()) {
-            if (--y < yRange.getMinimumInteger()) {
-                break;
-            }
-        }
-        crystalLocation = new Location(world, x, y + 1, z);
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-    }
-
-    @Override
-    public void tick() {
-        if (depleted || alliance == null || energy >= maxEnergy || !plugin.getCurrentWarPhase().isAllowCapture()) {
-            return;
-        }
-        removeEnergy(defenderCrystal ? energyLossPerInterval : energyLossPerInterval * 1.25, null);
-        if (++ticksSinceCarrierSpawn >= carrierSpawnInterval && maxEnergy - energy >= energyLossForCarrierSpawn) {
-            spawnCrystalCarrier();
-            ticksSinceCarrierSpawn = 0;
-        }
-    }
-
-    public void damage(double damage, @Nullable FPlayer damager) {
-        double energyLoss = energyLossOnDamage;
-        if (alliance != null && alliance.hasPolicy(FPolicy.CRYSTAL_DAMAGE_REDUCTION)) {
-            energyLoss *= 0.5;
-        }
-        removeEnergy(energyLoss, damager);
-    }
-
-    public void destroy(@Nullable FPlayer damager) {
-        if (depleted) {
-            return;
-        }
-        if (damager != null) {
-            FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_DESYTROYED_BY_PLAYER, alliance.getDisplayShortName(), region.getName(true), damager.getLastName());
+    public void tick(@NotNull List<FPlayer> fighters, boolean open) {
+        Alliance owner = region.getAlliance();
+        if (!open) {
+            // Between the war nights the crystal recovers completely
+            restore();
         } else {
-            FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_DESYTROYED, alliance.getDisplayShortName(), region.getName(true));
-        }
-        deactivate();
-        depleted = true;
-        crystalLocation.createExplosion(4f, false, false);
-    }
-
-    public void forceDeplete(@Nullable FPlayer causingPlayer) {
-        energy = 0;
-        displayEnergy();
-        destroy(causingPlayer);
-    }
-
-    public void forceRecharge() {
-        energy = maxEnergy;
-        depleted = false;
-        ticksSinceCarrierSpawn = 0;
-        displayEnergy();
-        if (plugin.getCurrentWarPhase().isAllowPvP()) {
-            activate();
-        }
-    }
-
-    @EventHandler
-    private void onInteract(PlayerInteractEntityEvent event) {
-        if (crystalHitbox == null || !event.getRightClicked().getUniqueId().equals(crystalHitbox.getUniqueId())) {
-            return;
-        }
-        Player player = event.getPlayer();
-        FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
-        if (!player.getPersistentDataContainer().has(CrystalChargeCarrier.CARRIER_PLAYER_KEY)
-                || fPlayer.getWarAlliance() != alliance) {
-            return;
-        }
-        handleCarrierDeposit(player);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    private void onDeath(PlayerDeathEvent event) {
-        if (region.getRegionalWarTracker().isCrystalCarrier(event.getPlayer())) {
-            region.getRegionalWarTracker().removeCrystalCarrier(event.getPlayer());
-        }
-    }
-
-    @EventHandler
-    private void onQuit(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        region.getRegionalWarTracker().removeCrystalCarrier(player);
-        player.getPersistentDataContainer().remove(CrystalChargeCarrier.CARRIER_PLAYER_KEY);
-        player.setGlowing(false);
-        // The rest of the buffs/debuffs doesn't get saved anyway.
-    }
-
-    public void spawnCrystalCarrier() {
-        double locationX = 0, locationZ = 0;
-        Random random = new Random();
-        Chunk chunk = null;
-        int chunkIndex = random.nextInt(region.getChunks().size());
-        int i = 0;
-        for (LazyChunk lc : region.getChunks()) {
-            if (i++ == chunkIndex) {
-                locationX = lc.getX() * 16 + random.nextDouble(16);
-                locationZ = lc.getZ() * 16 + random.nextDouble(16);
-                chunk = lc.asBukkitChunk(region.getWorld());
-                break;
+            boolean besieged = fighters.stream().anyMatch(fighter -> fighter.getWarAlliance() != owner);
+            if (besieged && !isDepleted() && !region.getRegionalWarTracker().isProtected()) {
+                drain(1 / (config().siegeSeconds() * getCapacityFactor()), null);
+            }
+            if (owner != null) {
+                acceptCharges(fighters, owner);
+                callCarrier(owner);
             }
         }
-        if (chunk == null) {
+        updateVisuals(open);
+    }
+
+    @Override
+    public void damage(double seconds, @NotNull FPlayer attacker) {
+        if (isDepleted()) {
+            return;
+        }
+        Alliance owner = region.getAlliance();
+        if (owner != null && owner.hasPolicy(FPolicy.CRYSTAL_DAMAGE_REDUCTION)) {
+            seconds *= 0.5;
+        }
+        drain(seconds / (config().crystalStrength(region.getRegionalWarTracker().getTier()) * getCapacityFactor()), attacker);
+        showHit();
+        plugin.getWarHud().refresh(attacker);
+    }
+
+    private double getCapacityFactor() {
+        return 1 + 0.2 * region.getRegionalWarTracker().getUpgradeLevel(WarObjectiveUpgrade.CRYSTAL_CAPACITY);
+    }
+
+    private void drain(double share, @Nullable FPlayer attacker) {
+        energy -= share;
+        markChanged();
+        if (energy > 0) {
+            return;
+        }
+        energy = 0;
+        Component owner = region.getAlliance() == null ? Component.text("-") : Component.text(region.getAlliance().getDisplayShortName());
+        if (attacker != null) {
+            FBroadcastUtil.broadcastWar(WarIcon.CRYSTAL, FMessage.WAR_OBJECTIVE_DESYTROYED_BY_PLAYER, owner, Component.text(region.getName()), Component.text(attacker.getLastName()));
+        } else {
+            FBroadcastUtil.broadcastWar(WarIcon.CRYSTAL, FMessage.WAR_OBJECTIVE_DESYTROYED, owner, Component.text(region.getName()));
+        }
+        if (body != null) {
+            Location burst = getLocation().add(0, BURST_HEIGHT, 0);
+            burst.getWorld().spawnParticle(Particle.EXPLOSION, burst, 3, 0.6, 0.8, 0.6);
+            burst.getWorld().spawnParticle(Particle.BLOCK, burst, 120, 0.6, 0.9, 0.6, 0.1, Material.AMETHYST_CLUSTER.createBlockData());
+            burst.getWorld().playSound(burst, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 1.5f, 1.3f);
+            burst.getWorld().playSound(burst, org.bukkit.Sound.BLOCK_AMETHYST_CLUSTER_BREAK, SoundCategory.BLOCKS, 2f, 0.6f);
+        }
+    }
+
+    /* Charges */
+
+    private void acceptCharges(List<FPlayer> fighters, Alliance owner) {
+        RegionalWarTracker tracker = region.getRegionalWarTracker();
+        for (FPlayer fighter : fighters) {
+            Player player = fighter.getPlayer();
+            if (fighter.getWarAlliance() != owner || !tracker.isCrystalCarrier(player)
+                    || player.getLocation().distanceSquared(getLocation()) > DEPOSIT_DISTANCE * DEPOSIT_DISTANCE) {
+                continue;
+            }
+            tracker.removeCrystalCarrier(player);
+            energy = Math.min(1, energy + config().chargeShare() * (1 + 0.2 * tracker.getUpgradeLevel(WarObjectiveUpgrade.CRYSTAL_RECHARGE)));
+            markChanged();
+            player.playSound(Sound.sound(org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, Sound.Source.RECORD, 0.8f, 0.6f));
+            FBroadcastUtil.broadcastWar(WarIcon.CRYSTAL, FMessage.WAR_OBJECTIVE_CRYSTAL_RECHARGED, region.getName());
+        }
+    }
+
+    private void callCarrier(Alliance owner) {
+        if (carrier != null && (!carrier.isAlive() || carrier.isRemoved())) {
+            region.getWorld().removePluginChunkTicket(carrier.getHomeChunkX(), carrier.getHomeChunkZ(), plugin);
+            carrier = null;
+        }
+        if (carrier != null || carrierOnItsWay || energy > 1 - config().chargeShare() || region.getRegionalWarTracker().hasCrystalCarriers()
+                || System.currentTimeMillis() - lastCarrier < config().carrierMillis()) {
+            return;
+        }
+        carrierOnItsWay = true;
+        findCarrierSpot(owner, CARRIER_ATTEMPTS);
+    }
+
+    /** Looks for solid ground outside the walls. */
+    private void findCarrierSpot(Alliance owner, int attempts) {
+        if (attempts <= 0) {
+            carrierOnItsWay = false;
+            lastCarrier = System.currentTimeMillis();
+            plugin.getLogger().warning("Found no place for a charge carrier around the crystal in " + region.getName());
             return;
         }
         World world = region.getWorld();
-        double finalLocationX = locationX;
-        double finalLocationZ = locationZ;
-        CompletableFuture<Chunk> chunkLoad = world.getChunkAtAsync(chunk.getX(), chunk.getZ());
-        chunkLoad.thenAccept(c -> {
-            CrystalChargeCarrier carrier = new CrystalChargeCarrier(world, new Location(world, finalLocationX, world.getHighestBlockYAt((int) finalLocationX, (int) finalLocationZ), finalLocationZ), region, alliance);
-            carriers.add(carrier);
-            Title title = Title.title(Component.empty(), FMessage.WAR_CARRIER_SPAWN.message());
-            region.showTitle(title);
-        });
-
-    }
-
-    private void handleCarrierDeposit(Player player) {
-        region.getRegionalWarTracker().removeCrystalCarrier(player);
-        removeCarryingPlayerBuffs(player);
-        player.playSound(Sound.sound(org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, Sound.Source.RECORD, 0.8f, 0.6f));
-        player.playSound(Sound.sound(org.bukkit.Sound.ENTITY_PHANTOM_SWOOP, Sound.Source.RECORD, 0.8f, 1.0f));
-        Title title = Title.title(Component.empty(), FMessage.WAR_CARRIER_DEPOSIT.message());
-        player.showTitle(title);
-        BukkitRunnable animation = new BukkitRunnable() {
-            int i = 0;
-
-            @Override
-            public void run() {
-                if (i++ > 40) {
-                    addEnergy(energyGainPerCarrier);
-                    if (depleted && energy > 0) {
-                        depleted = false;
-                        activate();
-                    }
-                    FBroadcastUtil.broadcastWar(FMessage.WAR_OBJECTIVE_CRYSTAL_RECHARGED, region.getName());
-                    cancel();
-                    return;
+        Location center = getLocation();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double angle = random.nextDouble(2 * Math.PI);
+        double distance = random.nextDouble(config().carrierMinDistance(), config().carrierMaxDistance() + 0.01);
+        int x = (int) Math.floor(center.getX() + Math.cos(angle) * distance), z = (int) Math.floor(center.getZ() + Math.sin(angle) * distance);
+        world.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {
+            Block ground = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            boolean usable = plugin.getRegionManager().getRegionByLocation(ground.getLocation()) == region && ground.isSolid() && !ground.isLiquid()
+                    && region.getStructures(WarCastleStructure.class).values().stream().noneMatch(castle -> castle.containsColumn(x, z));
+            if (!usable) {
+                findCarrierSpot(owner, attempts - 1);
+                return;
+            }
+            carrierOnItsWay = false;
+            if (region.getAlliance() != owner) {
+                return;
+            }
+            lastCarrier = System.currentTimeMillis();
+            // Without players near, the chunk would unload and take the carrier with it
+            world.addPluginChunkTicket(x >> 4, z >> 4, plugin);
+            carrier = new CrystalChargeCarrier(world, ground.getLocation().add(0.5, 1, 0.5), region, owner);
+            for (FPlayer fPlayer : plugin.getFPlayerCache().getCachedUsers()) {
+                if (fPlayer.isOnline() && fPlayer.getCurrentRegion() == region && fPlayer.getWarAlliance() == owner) {
+                    plugin.getWarHud().notice(fPlayer.getPlayer(), WarIcon.CRYSTAL, Component.translatable("factions.war.carrier.appeared"));
                 }
-                crystal.setBeamTarget(player.getLocation().add(0, 1, 0));
             }
-        };
-        animation.runTaskTimer(plugin, 0, 1);
-    }
-
-    public static void removeCarryingPlayerBuffs(Player player) {
-        player.setGlowing(false);
-        player.getAttribute(Attribute.MOVEMENT_SPEED).removeModifier(CrystalChargeCarrier.CARRIER_BUFF);
-        player.getAttribute(Attribute.ATTACK_DAMAGE).removeModifier(CrystalChargeCarrier.CARRIER_DEBUFF);
-        player.getAttribute(Attribute.ADVANTAGE_PHYSICAL).removeModifier(CrystalChargeCarrier.CARRIER_DEBUFF);
-        player.getAttribute(Attribute.ADVANTAGE_MAGICAL).removeModifier(CrystalChargeCarrier.CARRIER_DEBUFF);
-        player.getPersistentDataContainer().remove(CrystalChargeCarrier.CARRIER_PLAYER_KEY);
-        for (org.bukkit.entity.Entity entity : player.getPassengers()) {
-            if (entity instanceof ItemDisplay display && display.getItemStack().getType() == Material.END_CRYSTAL) {
-                entity.remove();
-            }
-        }
-    }
-
-    public static void addCarryingPlayerBuffs(Player player) {
-        player.getPersistentDataContainer().set(CrystalChargeCarrier.CARRIER_PLAYER_KEY, PersistentDataType.BYTE, (byte) 1);
-        player.setGlowing(true);
-        player.getAttribute(Attribute.MOVEMENT_SPEED).addTransientModifier(CrystalChargeCarrier.CARRIER_BUFF);
-        player.getAttribute(Attribute.ATTACK_DAMAGE).addTransientModifier(CrystalChargeCarrier.CARRIER_DEBUFF);
-        player.getAttribute(Attribute.ADVANTAGE_PHYSICAL).addTransientModifier(CrystalChargeCarrier.CARRIER_DEBUFF);
-        player.getAttribute(Attribute.ADVANTAGE_MAGICAL).addTransientModifier(CrystalChargeCarrier.CARRIER_DEBUFF);
-        ItemDisplay itemDisplay = player.getWorld().spawn(player.getLocation().add(0, 1, 0), ItemDisplay.class, display -> {
-            display.setPersistent(false);
-            ItemStack itemStack = new ItemStack(Material.END_CRYSTAL);
-            itemStack.editMeta(
-                    meta -> meta.setEnchantmentGlintOverride(true)
-            );
-            display.setItemStack(itemStack);
-            display.setInvulnerable(true);
         });
-        player.addPassenger(itemDisplay);
     }
 
-    /* Setup */
+    /* Visuals */
 
-    @Override
-    public void activate() {
-        super.activate();
-        if (depleted || crystal != null) {
+    private void updateVisuals(boolean open) {
+        if (!isLoaded(getCenterPosition())) {
+            hideCrystal();
             return;
         }
-        World world = crystalLocation.getWorld();
-        crystal = world.spawn(crystalLocation, EnderCrystal.class, entity -> {
-            entity.setShowingBottom(false);
-            entity.setInvulnerable(true);
-            entity.setPersistent(false);
-            entity.getPersistentDataContainer().set(NAME_KEY, PersistentDataType.STRING, name);
-        });
-        crystalHitbox = world.spawn(crystalLocation, Interaction.class, interaction -> {
-            interaction.setInteractionWidth(2.2f);
-            interaction.setInteractionHeight(3.0f);
-            interaction.setResponsive(true);
-            interaction.setPersistent(false);
-            interaction.getPersistentDataContainer().set(NAME_KEY, PersistentDataType.STRING, name);
-        });
-        crystal.addPassenger(energyDisplay = world.spawn(crystalLocation, TextDisplay.class, display -> {
-            display.setBillboard(Display.Billboard.VERTICAL);
-            display.setPersistent(false);
-            displayEnergy(display);
-        }));
+        Location location = getLocation();
+        if (model == null && crystal == null && CrystalModel.isAvailable()) {
+            model = new CrystalModel(location);
+        }
+        Alliance owner = region.getAlliance();
+        if (model != null && !model.update(energy, owner == null ? Color.WHITE : Color.fromRGB(owner.getColor().value()))) {
+            model = null;
+        }
+        if (model == null) {
+            showPlainCrystal(location);
+        }
+        // Without it, nothing is in the way of builders
+        boolean attackable = open && !isDepleted();
+        if (body != null && (!attackable || body.isRemoved())) {
+            body.discard();
+            body = null;
+        }
+        if (body == null && attackable) {
+            body = new CrystalBody(location, WIDTH, HEIGHT);
+            body.getBukkitEntity().getPersistentDataContainer().set(WarObjectives.CRYSTAL_KEY, PersistentDataType.STRING, name);
+            body.spawn();
+        }
     }
 
-    @Override
-    public void deactivate() {
-        super.deactivate();
-        if (energyDisplay != null) {
-            energyDisplay.remove();
-            energyDisplay = null;
+    private void showPlainCrystal(Location location) {
+        if (isDepleted()) {
+            if (crystal != null) {
+                crystal.remove();
+                crystal = null;
+            }
+        } else if (crystal == null || !crystal.isValid()) {
+            crystal = location.getWorld().spawn(location, EnderCrystal.class, entity -> {
+                entity.setShowingBottom(false);
+                entity.setInvulnerable(true);
+                entity.setPersistent(false);
+                entity.getPersistentDataContainer().set(WarObjectives.CRYSTAL_KEY, PersistentDataType.STRING, name);
+            });
+        }
+    }
+
+    private void showHit() {
+        if (model != null) {
+            model.hit();
+        }
+        Location middle = getLocation().add(0, BURST_HEIGHT, 0);
+        middle.getWorld().spawnParticle(Particle.BLOCK, middle, 14, 0.45, 0.7, 0.45, 0.05, Material.AMETHYST_CLUSTER.createBlockData());
+        // The emptier it is, the lower it sounds
+        middle.getWorld().playSound(middle, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_HIT, SoundCategory.BLOCKS, 1.2f, (float) (0.6 + 0.8 * energy));
+    }
+
+    private void hideCrystal() {
+        if (model != null) {
+            model.remove();
+            model = null;
         }
         if (crystal != null) {
             crystal.remove();
             crystal = null;
         }
-        if (crystalHitbox != null) {
-            crystalHitbox.remove();
-            crystalHitbox = null;
+        if (body != null) {
+            body.discard();
+            body = null;
         }
-        for (CrystalChargeCarrier carrier : carriers) {
-            carrier.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+    }
+
+    private void removeCarrier() {
+        if (carrier == null) {
+            return;
         }
-        carriers.clear();
+        region.getWorld().removePluginChunkTicket(carrier.getHomeChunkX(), carrier.getHomeChunkZ(), plugin);
+        carrier.discard();
+        carrier = null;
     }
 
     @Override
-    public void deleteStructure() {
-        if (defenderCrystal) {
-            return;
+    public void hide() {
+        hideCrystal();
+        removeCarrier();
+    }
+
+    @Override
+    public void restore() {
+        removeCarrier();
+        hitClock.clear();
+        lastCarrier = 0;
+        if (energy < 1) {
+            energy = 1;
+            markChanged();
         }
-        super.deleteStructure();
     }
 
     @Override
     public void onTemporaryOccupy(@NotNull Alliance alliance) {
-        deactivate();
-        this.alliance = alliance;
-        this.energy = maxEnergy;
-        this.depleted = false;
-        this.ticksSinceCarrierSpawn = 0;
-        if (plugin.getCurrentWarPhase().isAllowPvP()) {
-            activate();
-        }
+        restore();
     }
 
-    private void displayEnergy() {
-        displayEnergy(energyDisplay);
+    /** For tests in game. */
+    public void forceDeplete() {
+        drain(1, null);
     }
-
-    private void displayEnergy(TextDisplay display) {
-        displayPercentage(display, maxEnergy, energy);
-    }
-
-    private void displayPercentage(TextDisplay display, double max, double current) {
-        if (display == null) {
-            return;
-        }
-        int colored = (int) (20 * (1 / max * current));
-        display.text(Component.text().color(NamedTextColor.BLUE).content("█".repeat(colored))
-                .append(Component.text().color(NamedTextColor.GRAY).content("█".repeat(20 - colored))).build());
-    }
-
-    /* Serialization */
 
     @Override
-    public @NotNull Map<String, Object> serialize() {
-        Map<String, Object> serialized = super.serialize();
-        serialized.put("alliance", alliance == null ? null : alliance.getId());
-        serialized.put("energyLossOnDamage", energyLossOnDamage);
-        serialized.put("energyLossPerInterval", energyLossPerInterval);
-        serialized.put("maxEnergy", maxEnergy);
-        serialized.put("energyGainPerCarrier", energyGainPerCarrier);
-        serialized.put("energyLossForCarrierSpawn", energyLossForCarrierSpawn);
-        serialized.put("carrierSpawnInterval", carrierSpawnInterval);
-        serialized.put("depleted", depleted);
-        return serialized;
+    protected void loadState(@NotNull ConfigurationSection state) {
+        energy = Math.clamp(state.getDouble("energy", 1), 0, 1);
     }
 
-    /* Getters and setters */
-
-    public double getEnergyLossOnDamage() {
-        return energyLossOnDamage;
+    @Override
+    protected void saveState(@NotNull ConfigurationSection state) {
+        state.set("energy", energy);
     }
 
-    public void setEnergyLossOnDamage(double energyLossOnDamage) {
-        this.energyLossOnDamage = energyLossOnDamage;
+    /* Getters */
+
+    public @NotNull Location getLocation() {
+        Position center = getCenterPosition();
+        return new Location(region.getWorld(), center.blockX() + 0.5, center.blockY(), center.blockZ() + 0.5);
     }
 
-    public double getEnergyLossPerInterval() {
-        return energyLossPerInterval;
+    public @NotNull BoundingBox getBoundingBox() {
+        return BoundingBox.of(getLocation().add(0, HEIGHT / 2, 0), WIDTH / 2, HEIGHT / 2, WIDTH / 2);
     }
 
-    public void setEnergyLossPerInterval(double energyLossPerInterval) {
-        this.energyLossPerInterval = energyLossPerInterval;
+    /** @return where the golem with the charge is right now, null if there is none */
+    public @Nullable Location getCarrierLocation() {
+        return carrier == null || !carrier.isAlive() || carrier.isRemoved() ? null : carrier.getBukkitEntity().getLocation();
     }
 
-    public void setEnergyGainPerCarrier(double energyGainPerCarrier) {
-        this.energyGainPerCarrier = energyGainPerCarrier;
-    }
-
-    public void setEnergyLossForCarrierSpawn(double energyLossForCarrierSpawn) {
-        this.energyLossForCarrierSpawn = energyLossForCarrierSpawn;
-    }
-
-    public void setCarrierSpawnInterval(long carrierSpawnInterval) {
-        this.carrierSpawnInterval = carrierSpawnInterval;
-    }
-
-    public double getMaxEnergy() {
-        return maxEnergy;
-    }
-
-    public void setMaxEnergy(double maxEnergy) {
-        this.maxEnergy = maxEnergy;
-        if (maxEnergy < energy) {
-            setEnergy(maxEnergy);
-        }
+    public @NotNull SiegeMeter getMeter() {
+        Alliance owner = region.getAlliance();
+        return new SiegeMeter(WarIcon.CRYSTAL, Component.translatable("factions.war.hud.crystal"), energy, owner == null ? WarHudStyle.TEXT : owner.getColor());
     }
 
     public double getEnergy() {
         return energy;
     }
 
-    public void setEnergy(double energy) {
-        assert energy > 0 && energy <= maxEnergy : "The energy number must be greater than 0 and less or equal to " + maxEnergy;
-        this.energy = energy;
-        displayEnergy();
+    @Override
+    public @NotNull HitClock getHitClock() {
+        return hitClock;
     }
 
-    public void addEnergy(double amount) {
-        this.energy = Math.min(energy + amount, maxEnergy);
-        if (energy > 0 && depleted) {
-            depleted = false;
-            if (plugin.getCurrentWarPhase().isAllowPvP()) {
-                activate();
-            }
-        }
-        displayEnergy();
-    }
-
-    public void removeEnergy(double amount, @Nullable FPlayer causingPlayer) {
-        if (depleted) {
-            return;
-        }
-        energy -= amount;
-        displayEnergy();
-        if (energy <= 0) {
-            destroy(causingPlayer);
-        }
-    }
-
-    public @NotNull Alliance getAlliance() {
-        return alliance;
-    }
-
-    public @NotNull CrystalWarStructure setAlliance(@NotNull Alliance alliance) {
-        this.alliance = alliance;
-        return this;
-    }
-
-    public @Nullable EnderCrystal getCrystal() {
-        return crystal;
+    public int getPercent() {
+        return (int) Math.ceil(energy * 100);
     }
 
     public boolean isDepleted() {
-        return depleted;
-    }
-
-    public boolean isDefenderCrystal() {
-        return defenderCrystal;
-    }
-
-    public void setDefenderCrystal(boolean defenderCrystal) {
-        this.defenderCrystal = defenderCrystal;
+        return energy <= 0;
     }
 }

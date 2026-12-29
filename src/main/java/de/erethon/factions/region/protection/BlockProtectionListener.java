@@ -12,12 +12,12 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionType;
 import de.erethon.factions.region.RegionStructure;
 import de.erethon.factions.region.WarRegion;
+import de.erethon.factions.war.structure.WarCastleStructure;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Chunk;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
-import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -123,15 +123,23 @@ public class BlockProtectionListener implements Listener {
         callEventForAllBuildingsInRegion(region, fPlayer, event);
         List<RegionStructure> structures = region instanceof WarRegion wr ? wr.getStructuresAt(block.getLocation()) : List.of();
         TriState state = TriState.NOT_SET;
-        // Loop until a structure dictates the following behaviour.
+        // A single structure that forbids it is enough, such as a gate in a castle
         for (RegionStructure structure : structures) {
-            if (state != TriState.NOT_SET) {
+            if (state == TriState.FALSE) {
                 break;
             }
-            state = event instanceof BlockPlaceEvent ? structure.canPlace(fPlayer, block) : structure.canBuild(fPlayer, block);
+            TriState answer = event instanceof BlockPlaceEvent ? structure.canPlace(fPlayer, block) : structure.canBuild(fPlayer, block);
+            if (answer != TriState.NOT_SET) {
+                state = answer;
+            }
         }
         if (state == TriState.TRUE) {
             doBuildingChecks(player, block, event);
+            return;
+        }
+        if (structures.stream().anyMatch(structure -> structure instanceof WarCastleStructure castle && castle.mayBuild(fPlayer))) {
+            // Builders already know why
+            event.setCancelled(true);
             return;
         }
         if (region instanceof WarRegion) {

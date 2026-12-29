@@ -154,7 +154,8 @@ public final class WarUpgradeConfig {
                 maxCapacity = Math.max(maxCapacity, capacitySection.getInt(key));
             }
             for (WarObjectiveTier tier : WarObjectiveTier.values()) {
-                if (!capacitySection.contains(tier.name())) {
+                // Files from before castles stay valid
+                if (!capacitySection.contains(tier.name()) && tier != WarObjectiveTier.CASTLE) {
                     errors.add("depotCapacity: missing tier '" + tier.name() + "'.");
                 }
             }
@@ -221,7 +222,7 @@ public final class WarUpgradeConfig {
             }
         }
         for (WarObjectiveUpgrade upgrade : WarObjectiveUpgrade.values()) {
-            if (!containsIgnoreCase(upgradesSection, upgrade.name())) {
+            if (!containsIgnoreCase(upgradesSection, upgrade.name()) && upgrade != WarObjectiveUpgrade.GATE_STRENGTH) {
                 errors.add("upgrades: missing upgrade '" + upgrade.name() + "'. The built-in default cost is used.");
             }
         }
@@ -273,12 +274,14 @@ public final class WarUpgradeConfig {
         Map<WarObjectiveTier, Integer> capacity = new EnumMap<>(WarObjectiveTier.class);
         capacity.put(WarObjectiveTier.CAMP, 250);
         capacity.put(WarObjectiveTier.TOWER, 500);
+        capacity.put(WarObjectiveTier.CASTLE, 700);
         capacity.put(WarObjectiveTier.FORTRESS, 800);
         capacity.put(WarObjectiveTier.CAPITAL, 1200);
         Map<WarObjectiveUpgrade, List<UpgradeCost>> levels = new EnumMap<>(WarObjectiveUpgrade.class);
         levels.put(WarObjectiveUpgrade.POINT_VALUE, linear(new UpgradeCost(500, 0, Map.of()), 3));
         levels.put(WarObjectiveUpgrade.CRYSTAL_CAPACITY, linear(new UpgradeCost(0, 60, Map.of(Resource.MITHRIL, 5)), 3));
         levels.put(WarObjectiveUpgrade.CRYSTAL_RECHARGE, linear(new UpgradeCost(0, 60, Map.of(Resource.MITHRIL, 5)), 3));
+        levels.put(WarObjectiveUpgrade.GATE_STRENGTH, linear(new UpgradeCost(0, 40, Map.of(Resource.WOOD, 150)), 3));
         levels.put(WarObjectiveUpgrade.REPAIR_RATE, linear(new UpgradeCost(0, 0, Map.of(Resource.STONE, 200, Resource.WOOD, 100)), 3));
         levels.put(WarObjectiveUpgrade.OBJECTIVE_GUARDS, linear(new UpgradeCost(100, 0, Map.of(Resource.WEAPONS, 40, Resource.ARMOR, 20)), 3));
         levels.put(WarObjectiveUpgrade.WAYPOINT, List.of(new UpgradeCost(500, 80, Map.of(Resource.BRICKS, 150))));

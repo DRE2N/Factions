@@ -1,5 +1,6 @@
 package de.erethon.factions.war.logistics;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -11,6 +12,7 @@ import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.war.LogisticsConfig;
 import de.erethon.factions.war.RegionalWarTracker;
+import de.erethon.factions.war.WarObjectiveTier;
 import de.erethon.factions.war.WarUpgradeConfig;
 import de.erethon.factions.war.entities.caravans.ActiveCaravanRoute;
 import de.erethon.factions.war.entities.caravans.CaravanRoute;
@@ -23,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,10 +41,13 @@ public final class SupplyDispatcher {
 
     private final Factions plugin = Factions.get();
     private final CaravanRouting routing;
+    /** When the next caravan of a camp may leave. */
+    private final Map<WarRegion, CampDeparture> departures = new HashMap<>();
 
     public SupplyDispatcher(@NotNull CaravanRouting routing) {
         this.routing = routing;
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::runMusterOrders, CHECK_INTERVAL_TICKS, CHECK_INTERVAL_TICKS);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::runCamps, CHECK_INTERVAL_TICKS, CHECK_INTERVAL_TICKS);
     }
 
     /**
@@ -206,7 +212,7 @@ public final class SupplyDispatcher {
         }
         routing.startRoute(new ActiveCaravanRoute(route, shipment.supplies(), shipment.cargo(), faction.getId()), false);
         destination.getRegionalWarTracker().addContribution(faction, "supplies_sent", shipment.total());
-        faction.sendMessage(FMessage.WAR_CARAVAN_DISPATCHED.message(shipment.describe(), route.start().getName(), destination.getName()));
+        faction.notice(WarIcon.CART, FMessage.WAR_CARAVAN_DISPATCHED.message(shipment.describe(), route.start().getName(), destination.getName()));
         return Result.SENT;
     }
 
@@ -268,7 +274,7 @@ public final class SupplyDispatcher {
         alliance.saveData();
         routing.startRoute(new ActiveCaravanRoute(route, shipment.supplies(), shipment.cargo(), sender.getId()), false);
         destination.getRegionalWarTracker().addContribution(sender, "supplies_sent", shipment.total());
-        alliance.sendMessage(FMessage.WAR_CHEST_DISPATCHED.message(sender.getName(), shipment.describe(), route.start().getName(), destination.getName()));
+        alliance.notice(WarIcon.CART, FMessage.WAR_CHEST_DISPATCHED.message(sender.getName(), shipment.describe(), route.start().getName(), destination.getName()));
         return Result.SENT;
     }
 
@@ -328,7 +334,7 @@ public final class SupplyDispatcher {
         alliance.saveData();
         List<String> text = new ArrayList<>();
         moved.forEach((id, amount) -> text.add(amount + " " + id));
-        alliance.sendMessage(FMessage.WAR_CHEST_DISBANDED_TOWN.message(faction.getName(), String.join(", ", text)));
+        alliance.notice(WarIcon.CART, FMessage.WAR_CHEST_DISBANDED_TOWN.message(faction.getName(), String.join(", ", text)));
     }
 
     /** Sends the muster order now and restarts its timer. */
@@ -348,6 +354,60 @@ public final class SupplyDispatcher {
         return Math.max(0, faction.getMusterOrder().getLastDispatch() + interval - System.currentTimeMillis());
     }
 
+    private record CampDeparture(Alliance alliance, long time) {
+    }
+
+    /** On war nights, camps supply the towers and castles of whoever holds them. */
+    private void runCamps() {
+        LogisticsConfig config = plugin.getLogisticsConfig();
+        if (!plugin.getCurrentWarPhase().isAllowCapture() || config.getCampSupplies() <= 0) {
+            departures.clear();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        for (RegionCache cache : plugin.getRegionManager()) {
+            for (Region region : cache) {
+                if (!(region instanceof WarRegion camp) || camp.getRegionalWarTracker().getTier() != WarObjectiveTier.CAMP) {
+                    continue;
+                }
+                Alliance alliance = camp.getAlliance();
+                CampDeparture next = departures.get(camp);
+                if (next == null || next.alliance() != alliance) {
+                    // A new owner has to hold the camp for a while first
+                    departures.put(camp, new CampDeparture(alliance, now + config.getCampIntervalMinutes() * 60_000L));
+                } else if (alliance != null && now >= next.time() && supplyFrom(camp, alliance, config.getCampSupplies())) {
+                    departures.put(camp, new CampDeparture(alliance, now + config.getCampIntervalMinutes() * 60_000L));
+                }
+            }
+        }
+    }
+
+    private boolean supplyFrom(WarRegion camp, Alliance alliance, int supplies) {
+        List<WarRegion> hungry = new ArrayList<>();
+        for (RegionCache cache : plugin.getRegionManager()) {
+            for (Region region : cache) {
+                if (region instanceof WarRegion war && war.getAlliance() == alliance && war.getWorldId().equals(camp.getWorldId())
+                        && war.getRegionalWarTracker().getTier() != WarObjectiveTier.CAMP && !war.getStructures().isEmpty() && getRoom(war, null) >= supplies) {
+                    hungry.add(war);
+                }
+            }
+        }
+        hungry.sort(Comparator.comparingDouble((WarRegion war) -> getRoom(war, null) / (double) Math.max(1, war.getRegionalWarTracker().getDepotCapacity())).reversed());
+        for (WarRegion destination : hungry) {
+            SupplyRoute found = routing.findRoute(camp, destination);
+            if (found.status() == CaravanRoutePlanner.Status.SEARCHING) {
+                // Known soon
+                return false;
+            }
+            if (found.route() != null) {
+                Faction operator = camp.getRegionalWarTracker().getOperatingFaction();
+                routing.startRoute(new ActiveCaravanRoute(found.route(), supplies, Map.of(), operator == null ? -1 : operator.getId()), false);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void runMusterOrders() {
         LogisticsConfig config = plugin.getLogisticsConfig();
         for (Faction faction : plugin.getFactionCache()) {
@@ -361,7 +421,7 @@ public final class SupplyDispatcher {
             if (route == CaravanRoutePlanner.Status.NONE) {
                 Region lost = plugin.getRegionManager().getRegionById(order.getDestinationRegionId());
                 order.setDestinationRegionId(-1);
-                faction.sendMessage(FMessage.WAR_MUSTER_DESTINATION_LOST.message(lost == null ? "?" : lost.getName()));
+                faction.notice(WarIcon.CART, FMessage.WAR_MUSTER_DESTINATION_LOST.message(lost == null ? "?" : lost.getName()));
                 faction.saveData();
                 continue;
             }

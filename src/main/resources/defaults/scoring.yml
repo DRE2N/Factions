@@ -7,6 +7,7 @@ capture:
   # One-off score for capturing an objective, by objective tier.
   camp: 10
   tower: 20
+  castle: 30
   fortress: 40
   capital: 80
   # Bonus on captures of objectives held by the alliance leading the season. 0.25 = +25%.

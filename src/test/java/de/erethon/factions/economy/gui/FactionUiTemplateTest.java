@@ -147,7 +147,7 @@ class FactionUiTemplateTest {
         labels.put("war-region", Map.of("capture_heading", List.of("war_capture"), "region_state", List.of("war_calm", "war_open", "war_fight"), "capture_name_0", List.of("war_no_attack"),
                 "command_label", List.of("war_command"), "waypoint_label", List.of("war_waypoint"), "worth_label", List.of("war_worth"),
                 "way", List.of("war_way"), "overview", List.of("war_overview")));
-        labels.put("war-region-officer", Map.of("supplies_label", List.of("war_supplies"), "crystals_label", List.of("war_crystals"),
+        labels.put("war-region-officer", Map.of("supplies_label", List.of("war_supplies"), "gate_label", List.of("war_gate"), "crystals_label", List.of("war_crystals"),
                 "order_command", List.of("war_order_command", "war_order_commanded"), "order_front", List.of("war_order_front"),
                 "order_supply", List.of("war_order_supply"), "order_chest", List.of("war_order_chest")));
         labels.put("war-score", Map.of("titles_heading", List.of("war_titles"), "history", List.of("war_history"), "title_name_0", List.of("war_no_title"),

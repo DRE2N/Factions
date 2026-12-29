@@ -1,5 +1,6 @@
 package de.erethon.factions;
 
+import de.erethon.factions.war.hud.WarHud;
 import de.erethon.aergia.Aergia;
 import de.erethon.aergia.placeholder.ChatPlaceholder;
 import de.erethon.aergia.placeholder.ChatPlaceholders;
@@ -67,7 +68,10 @@ import de.erethon.factions.region.deadlands.DeadLandsService;
 import de.erethon.factions.region.AutomatedChunkManager;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionBorderCalculator;
+import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.RegionManager;
+import de.erethon.factions.region.RegionType;
+import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.region.living.LivingConfig;
 import de.erethon.factions.region.living.LivingRegions;
 import de.erethon.factions.region.TerrainSimulationPublisher;
@@ -80,18 +84,18 @@ import de.erethon.factions.util.FLogger;
 import de.erethon.factions.buildpalette.BuildPaletteManager;
 import de.erethon.bedrock.misc.FileUtil;
 import de.erethon.factions.util.DataBackups;
+import de.erethon.factions.war.ObjectiveConfig;
 import de.erethon.factions.war.War;
 import de.erethon.factions.war.WarHistory;
 import de.erethon.factions.war.WarListener;
 import de.erethon.factions.war.WarPhase;
 import de.erethon.factions.war.entities.CrystalChargeCarrier;
-import de.erethon.factions.war.entities.CrystalMob;
 import de.erethon.factions.war.entities.ObjectiveGuard;
+import de.erethon.factions.war.structure.WarObjectives;
 import de.erethon.factions.web.RegionHttpServer;
 import de.erethon.hecate.Hecate;
 import de.erethon.questsxl.QuestsXL;
 import de.erethon.questsxl.common.QRegistries;
-import de.erethon.questsxl.common.data.QDatabaseManager;
 import de.erethon.spellbook.teams.SpellbookTeam;
 import de.erethon.spellbook.teams.TeamManager;
 import de.erethon.tyche.EconomyService;
@@ -117,8 +121,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
@@ -190,6 +192,9 @@ public final class Factions extends EPlugin {
     private de.erethon.factions.economy.charter.TownCharters townCharters = de.erethon.factions.economy.charter.TownCharters.disabled();
     private de.erethon.factions.war.gear.GearNormalizer gearNormalizer;
     private de.erethon.factions.meta.MetaScheduler metaScheduler;
+    private ObjectiveConfig objectiveConfig = ObjectiveConfig.load(new org.bukkit.configuration.MemoryConfiguration());
+    private WarObjectives warObjectives;
+    private WarHud warHud;
     private de.erethon.factions.war.landsturm.Landsturm landsturm;
     private de.erethon.factions.war.landsturm.Mercenaries mercenaries;
     private de.erethon.factions.alliance.PopulationConfig populationConfig = de.erethon.factions.alliance.PopulationConfig.defaults();
@@ -273,6 +278,8 @@ public final class Factions extends EPlugin {
         shutDown("town contracts", townContracts, de.erethon.factions.economy.contract.TownContracts::shutdown);
         shutDown("living regions", livingRegions, LivingRegions::shutdown);
         livingRegions = null;
+        shutDown("war objectives", warObjectives, WarObjectives::shutdown);
+        shutDown("war hud", warHud, WarHud::shutdown);
         shutDown("landsturm", landsturm, de.erethon.factions.war.landsturm.Landsturm::shutdown);
         shutDown("terrain simulation", terrainSimulationPublisher, TerrainSimulationPublisher::close);
         terrainSimulationPublisher = null;
@@ -346,6 +353,7 @@ public final class Factions extends EPlugin {
         loadWarUpgrades();
         loadLogistics();
         loadScoring();
+        loadObjectives();
         loadGearNormalization();
         loadEconomyRules();
         loadTownCharters();
@@ -361,7 +369,10 @@ public final class Factions extends EPlugin {
         War.initializeAlliances();
         loadTaxManager();
         loadWarHistory();
+        warHud = new WarHud(this);
         war = new War();
+        war.start();
+        warObjectives = new WarObjectives(this);
         if (Bukkit.getPluginManager().isPluginEnabled("PrometheusExporter")) {
             FStatistics.initialize();
         }
@@ -469,11 +480,23 @@ public final class Factions extends EPlugin {
         markerCache = new MarkerCache(MARKERS);
     }
 
+    /** Alliances know what they occupied only from the owners of the regions. */
+    private void restoreOccupiedRegions() {
+        for (RegionCache cache : regionManager) {
+            for (Region region : cache) {
+                if (region instanceof WarRegion && region.getType() == RegionType.WAR_ZONE && region.getAlliance() != null) {
+                    region.getAlliance().getTemporaryRegions().add(region);
+                }
+            }
+        }
+    }
+
     public void loadCaches() {
         allianceCache.loadAll();
         regionManager.loadAll();
         factionCache.loadAll();
         databaseManager.applyRegionOwnership();
+        restoreOccupiedRegions();
         regionBorderCalculator.loadCache();
         portalManager.loadAll();
         fPlayerCache.loadAll();
@@ -547,6 +570,28 @@ public final class Factions extends EPlugin {
             FLogger.WAR.log("war/scoring.yml: " + problem);
         }
         scoringConfig = de.erethon.factions.war.ScoringConfig.load(config);
+    }
+
+    /** Loads war/objectives.yml: how gates, crystals, capture circles and castle walls behave. */
+    public void loadObjectives() {
+        File file = FileUtil.initFile(this, new File(WAR, "objectives.yml"), "defaults/objectives.yml");
+        org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        for (String problem : ObjectiveConfig.validate(config)) {
+            FLogger.WAR.log("war/objectives.yml: " + problem);
+        }
+        objectiveConfig = ObjectiveConfig.load(config);
+    }
+
+    public @NotNull WarObjectives getWarObjectives() {
+        return warObjectives;
+    }
+
+    public @NotNull WarHud getWarHud() {
+        return warHud;
+    }
+
+    public @NotNull ObjectiveConfig getObjectiveConfig() {
+        return objectiveConfig;
     }
 
     public @NotNull de.erethon.factions.war.ScoringConfig getScoringConfig() {
@@ -1009,6 +1054,7 @@ public final class Factions extends EPlugin {
             fPlayer.getUIBossBar().getCenter().remove(UIFactionsListener.FACTIONS_INFO_ID);
             fPlayer.getUIBossBar().getCenter().remove(UIFactionsListener.REGION_DISPLAY_ID);
             fPlayer.getUIBossBar().getRight().remove(UIFactionsListener.RESTED_ID);
+            fPlayer.getUIBossBar().getRight().remove(UIFactionsListener.WAR_ID);
             fPlayer.getUIActionBar().getCenter().remove(AutomatedChunkManager.ACTION_BAR_ID);
         }
         // Remove faction placeholders.
@@ -1032,7 +1078,6 @@ public final class Factions extends EPlugin {
 
     public void registerCustomEntities() {
         EntityType.customEntities.put("factions_crystal_charge_carrier", Map.entry(this, CrystalChargeCarrier.class));
-        EntityType.customEntities.put("factions_crystal_mob", Map.entry(this, CrystalMob.class));
         EntityType.customEntities.put("factions_objective_guard", Map.entry(this, ObjectiveGuard.class));
         EntityType.customEntities.put("factions_revolutionary", Map.entry(this, Revolutionary.class));
         EntityType.customEntities.put("factions_councillor", Map.entry(this, Councillor.class));

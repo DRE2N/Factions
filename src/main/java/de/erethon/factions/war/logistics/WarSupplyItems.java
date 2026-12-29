@@ -1,5 +1,6 @@
 package de.erethon.factions.war.logistics;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -44,7 +45,7 @@ public class WarSupplyItems implements Listener {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         Alliance alliance = fPlayer == null ? null : fPlayer.getAlliance();
         if (alliance == null || fPlayer.getCurrentRegion() == null || fPlayer.getCurrentRegion().getAlliance() != alliance) {
-            player.sendMessage(FMessage.WAR_CHEST_OWN_LAND.message());
+            plugin.getWarHud().notice(player, WarIcon.CART, FMessage.WAR_CHEST_OWN_LAND.message());
             return;
         }
         int dailyCap = plugin.getLogisticsConfig().getWarChestDailyPlayerCap();
@@ -53,12 +54,12 @@ public class WarSupplyItems implements Listener {
         int added = allowed < supplies || alliance.getWarChest().getRoom(null) < supplies ? 0 : alliance.getWarChest().add(null, supplies);
         fPlayer.refundWarSupplyAllowance(allowed - added);
         if (added == 0) {
-            player.sendMessage(allowed < supplies ? FMessage.WAR_CHEST_DAILY_CAP.message(String.valueOf(dailyCap)) : FMessage.WAR_CHEST_FULL.message());
+            plugin.getWarHud().notice(player, WarIcon.CART, allowed < supplies ? FMessage.WAR_CHEST_DAILY_CAP.message(String.valueOf(dailyCap)) : FMessage.WAR_CHEST_FULL.message());
             return;
         }
         item.subtract();
         alliance.saveData();
         player.playSound(player.getLocation(), Sound.BLOCK_BARREL_CLOSE, 0.7f, 1);
-        player.sendMessage(FMessage.WAR_CHEST_SUPPLIED.message(Component.text(added), Component.text(WarUpgradeConfig.SUPPLIES), Component.text(alliance.getName())));
+        plugin.getWarHud().notice(player, WarIcon.CART, FMessage.WAR_CHEST_SUPPLIED.message(Component.text(added), Component.text(WarUpgradeConfig.SUPPLIES), Component.text(alliance.getName())));
     }
 }

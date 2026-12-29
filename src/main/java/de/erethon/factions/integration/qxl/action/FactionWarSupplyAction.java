@@ -1,5 +1,6 @@
 package de.erethon.factions.integration.qxl.action;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -43,13 +44,13 @@ public class FactionWarSupplyAction extends FBaseAction {
             fPlayer.refundWarSupplyAllowance(allowed - added);
             if (added > 0) {
                 alliance.saveData();
-                fPlayer.sendMessage(FMessage.WAR_CHEST_SUPPLIED.message(Component.text(added),
+                Factions.get().getWarHud().answer(fPlayer.getPlayer(), WarIcon.CART, FMessage.WAR_CHEST_SUPPLIED.message(Component.text(added),
                         resource == null ? Component.text(WarUpgradeConfig.SUPPLIES) : resource.displayName(),
                         Component.text(alliance.getName())));
             } else if (allowed > 0) {
-                fPlayer.sendMessage(FMessage.WAR_CHEST_FULL.message());
+                Factions.get().getWarHud().answer(fPlayer.getPlayer(), WarIcon.CART, FMessage.WAR_CHEST_FULL.message());
             } else {
-                fPlayer.sendMessage(FMessage.WAR_CHEST_DAILY_CAP.message(String.valueOf(Factions.get().getLogisticsConfig().getWarChestDailyPlayerCap())));
+                Factions.get().getWarHud().answer(fPlayer.getPlayer(), WarIcon.CART, FMessage.WAR_CHEST_DAILY_CAP.message(String.valueOf(Factions.get().getLogisticsConfig().getWarChestDailyPlayerCap())));
             }
         }
         onFinish(quester);

@@ -78,7 +78,6 @@ public class FConfig extends EConfig {
     /* War */
     private long warCastleRestoreInterval = TickUtil.MINUTE;
     private int warMaximumOccupiedRegions = 2;
-    private long warRegionCooldownAfterOccupy = 5; // minutes
     private double warScorePerKill = 5.0;
     private int warDailyVictoryPointPool = 10;
     private int warDailyWinnerBonus = 2;
@@ -211,7 +210,6 @@ public class FConfig extends EConfig {
         effectsPerTick = config.getInt("effectsPerTick", effectsPerTick);
         warCastleRestoreInterval = config.getLong("war.castleRestoreInterval", warCastleRestoreInterval);
         warMaximumOccupiedRegions = config.getInt("war.maximumOccupiedRegions", warMaximumOccupiedRegions);
-        warRegionCooldownAfterOccupy = config.getLong("war.regionCooldownAfterOccupy", warRegionCooldownAfterOccupy);
         warScorePerKill = config.getDouble("war.scorePerKill", warScorePerKill);
         warDailyVictoryPointPool = config.getInt("war.dailyVictoryPointPool", warDailyVictoryPointPool);
         warDailyWinnerBonus = config.getInt("war.dailyWinnerBonus", warDailyWinnerBonus);
@@ -424,10 +422,6 @@ public class FConfig extends EConfig {
 
     public int getWarMaximumOccupiedRegions() {
         return warMaximumOccupiedRegions;
-    }
-
-    public long getWarRegionCooldownAfterOccupy() {
-        return warRegionCooldownAfterOccupy;
     }
 
     public double getWarScorePerKill() {

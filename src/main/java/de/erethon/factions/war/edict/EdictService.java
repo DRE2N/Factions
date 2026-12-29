@@ -1,5 +1,6 @@
 package de.erethon.factions.war.edict;
 
+import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.data.FMessage;
@@ -12,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -26,13 +26,11 @@ import java.util.stream.Collectors;
 public final class EdictService {
 
     private final Factions plugin;
-    private final File file;
     private final List<String> active = new ArrayList<>();
 
     public EdictService(@NotNull Factions plugin, @NotNull File file) {
         this.plugin = plugin;
-        this.file = file;
-        YamlConfiguration state = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration state = plugin.getDatabaseManager().loadNamedState("edicts", file);
         active.addAll(state.getStringList("active"));
     }
 
@@ -63,7 +61,7 @@ public final class EdictService {
         active.clear();
         config().getAlways().forEach(edict -> active.add(edict.id()));
         save();
-        FBroadcastUtil.broadcastWar(FMessage.WAR_EDICT_REIGN_BEGINS, emperor.getColoredLongName(),
+        FBroadcastUtil.broadcastWar(WarIcon.CROWN, FMessage.WAR_EDICT_REIGN_BEGINS, emperor.getColoredLongName(),
                 Component.text(config().getEdictsPerReign()));
         if (config().getVotable().size() >= config().getEdictsPerReign()) {
             emperor.addPoll(new EdictPoll(emperor), config().getPollHours() * 72_000L /* ticks */);
@@ -82,7 +80,7 @@ public final class EdictService {
         save();
         String names = getActive().stream().map(edict -> edict.name(false)).collect(Collectors.joining(", "));
         FLogger.WAR.log("Emperor " + emperor.getName() + " enacted edicts: " + names);
-        FBroadcastUtil.broadcastWar(FMessage.WAR_EDICT_ENACTED, emperor.getColoredLongName(), Component.text(names));
+        FBroadcastUtil.broadcastWar(WarIcon.CROWN, FMessage.WAR_EDICT_ENACTED, emperor.getColoredLongName(), Component.text(names));
     }
 
     /** Active edicts that still exist in war/edicts.yml, in file order. */
@@ -159,10 +157,6 @@ public final class EdictService {
     private void save() {
         YamlConfiguration state = new YamlConfiguration();
         state.set("active", new ArrayList<>(active));
-        try {
-            state.save(file);
-        } catch (IOException e) {
-            FLogger.ERROR.log("Could not save " + file.getName() + ": " + e.getMessage());
-        }
+        plugin.getDatabaseManager().saveNamedState("edicts", state);
     }
 }

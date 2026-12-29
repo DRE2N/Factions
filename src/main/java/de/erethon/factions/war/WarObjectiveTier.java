@@ -5,27 +5,27 @@ import org.jetbrains.annotations.Nullable;
 
 public enum WarObjectiveTier {
 
-    CAMP(1, 120.0, false),
-    TOWER(3, 180.0, false),
-    FORTRESS(6, 260.0, true),
-    CAPITAL(10, 320.0, true);
+    /** A post in the open that sends supplies. */
+    CAMP(1, false),
+    /** A gate and a capture circle. */
+    TOWER(3, false),
+    /** Two rings of walls that a faction builds itself. */
+    CASTLE(5, true),
+    /** One of the anchors the season is about. */
+    FORTRESS(6, true),
+    /** Theanor. */
+    CAPITAL(10, true);
 
     private final int defaultPointValue;
-    private final double defaultCaptureCap;
     private final boolean supportsWaypoint;
 
-    WarObjectiveTier(int defaultPointValue, double defaultCaptureCap, boolean supportsWaypoint) {
+    WarObjectiveTier(int defaultPointValue, boolean supportsWaypoint) {
         this.defaultPointValue = defaultPointValue;
-        this.defaultCaptureCap = defaultCaptureCap;
         this.supportsWaypoint = supportsWaypoint;
     }
 
     public int getDefaultPointValue() {
         return defaultPointValue;
-    }
-
-    public double getDefaultCaptureCap() {
-        return defaultCaptureCap;
     }
 
     public boolean supportsWaypoint() {

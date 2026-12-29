@@ -152,6 +152,29 @@ public interface FStateDao {
         """)
     void upsertRegionWarState(@Bind("worldId") UUID worldId, @Bind("regionId") int regionId, @Bind("state") String state);
 
+    @SqlQuery("SELECT state FROM f_named_state WHERE name = :name")
+    Optional<String> getNamedState(@Bind("name") String name);
+
+    @SqlUpdate("""
+        INSERT INTO f_named_state (name, state, updated_at)
+        VALUES (:name, :state, NOW())
+        ON CONFLICT (name) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()
+        """)
+    void upsertNamedState(@Bind("name") String name, @Bind("state") String state);
+
+    @SqlQuery("SELECT state FROM f_war_structure_state WHERE world_id = :worldId AND region_id = :regionId AND structure_name = :name")
+    Optional<String> getStructureState(@Bind("worldId") UUID worldId, @Bind("regionId") int regionId, @Bind("name") String name);
+
+    @SqlUpdate("""
+        INSERT INTO f_war_structure_state (world_id, region_id, structure_name, state, updated_at)
+        VALUES (:worldId, :regionId, :name, :state, NOW())
+        ON CONFLICT (world_id, region_id, structure_name) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()
+        """)
+    void upsertStructureState(@Bind("worldId") UUID worldId, @Bind("regionId") int regionId, @Bind("name") String name, @Bind("state") String state);
+
+    @SqlUpdate("DELETE FROM f_war_structure_state WHERE world_id = :worldId AND region_id = :regionId AND structure_name = :name")
+    void deleteStructureState(@Bind("worldId") UUID worldId, @Bind("regionId") int regionId, @Bind("name") String name);
+
     @SqlQuery("SELECT end_date AS endDate, state FROM f_war_history ORDER BY end_date")
     List<WarHistoryState> getWarHistory();
 
