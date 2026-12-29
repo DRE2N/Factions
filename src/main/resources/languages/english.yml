@@ -26,6 +26,8 @@ alliance:
     recruitInfo: "<green>This is the smallest alliance. Joining it grants the recruit bonus for <arg:0> days."
     dominantWarning: "<red>This alliance already has <arg:0>% of all active players. You will often face small enemy groups or none at all and wait longer for fair fights."
     recruitLoseWarning: "<yellow>Switching ends your recruit bonus."
+    envoyRecruit: "We are the smallest alliance. Join us now and the recruit bonus is yours for <arg:0> days."
+    envoyDominant: "That is already <arg:0>% of all players. Expect to wait longer for a fair fight."
     freeInfo: "<gray>Wrong choice, or friends somewhere else? You can switch freely until you swear an oath to a faction."
     oathInfo: "<gray>Your oath to <white><arg:0></white> binds you to your alliance."
     unlockedInfo: "<gray>You can switch your alliance."

@@ -26,6 +26,8 @@ alliance:
     recruitInfo: "<green>Dies ist die kleinste Allianz. Wer ihr beitritt, erhält <arg:0> Tage lang den Rekrutenbonus."
     dominantWarning: "<red>Diese Allianz hat bereits <arg:0>% aller aktiven Spieler. Du triffst oft auf kleine oder gar keine Gegnergruppen und wartest länger auf faire Kämpfe."
     recruitLoseWarning: "<yellow>Ein Wechsel beendet deinen Rekrutenbonus."
+    envoyRecruit: "Wir sind die kleinste Allianz. Wer sich uns jetzt anschließt, bekommt <arg:0> Tage lang den Rekrutenbonus."
+    envoyDominant: "Das sind schon <arg:0> % aller Spieler. Auf faire Kämpfe wartet Ihr bei uns länger."
     freeInfo: "<gray>Falsch gewählt oder Freunde woanders? Du kannst frei wechseln, bis du einer Fraktion den Eid schwörst."
     oathInfo: "<gray>Dein Eid auf <white><arg:0></white> bindet dich an deine Allianz."
     unlockedInfo: "<gray>Du kannst deine Allianz wechseln."

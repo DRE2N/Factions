@@ -20,6 +20,7 @@ import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -141,6 +142,18 @@ public final class AllianceChoice {
         }
         body.add(switchInfo(player, fPlayer));
         return body;
+    }
+
+    /** @return what an envoy adds to the number of players, or null if there is nothing to say */
+    public @Nullable Component envoyNote(@NotNull FPlayer fPlayer, @NotNull Alliance alliance) {
+        AlliancePopulation population = plugin.getAlliancePopulation();
+        if (alliance == population.getSmallest() && recruitEligible(fPlayer)) {
+            return Component.translatable("factions.alliance.choose.envoyRecruit", Component.text(plugin.getPopulationConfig().getRecruitDays()));
+        }
+        if (population.isDominant(alliance)) {
+            return Component.translatable("factions.alliance.choose.envoyDominant", Component.text(Math.round(population.getShare(alliance) * 100)));
+        }
+        return null;
     }
 
     private Component switchInfo(Player player, FPlayer fPlayer) {

@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 @QLoadableDoc(
         value = "alliance_status",
         description = "Tells the player how many active players an alliance has, whether joining it grants the recruit bonus "
-                + "or it is crowded, and how alliance switching works. Meant for the alliance envoys in the tutorial.",
+                + "or it is crowded, and how alliance switching works. Writes to the chat. In a dialogue, use %alliance_2_active% and %alliance_2_note% in the text instead.",
         shortExample = "alliance_status: alliance=2",
         longExample = {
                 "alliance_status:",

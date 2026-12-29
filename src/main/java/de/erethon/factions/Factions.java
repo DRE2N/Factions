@@ -1088,6 +1088,7 @@ public final class Factions extends EPlugin {
         if (qxl == null) {
             return;
         }
+        de.erethon.factions.integration.qxl.AllianceVariables.register(this);
         // Actions
         qxl.registerComponent(QRegistries.ACTIONS, "population_happiness", PopulationHappinessAction::new);
         qxl.registerComponent(QRegistries.ACTIONS, "faction_resource", FactionResourceAction::new);
