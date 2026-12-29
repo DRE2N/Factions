@@ -12,6 +12,7 @@ import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.war.War;
 import de.erethon.factions.war.WarPhase;
 import de.erethon.factions.war.WarScore;
+import de.erethon.questsxl.player.PlayerUi;
 import de.erethon.rhea.RheaText;
 import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.region.living.Leader;
@@ -187,6 +188,7 @@ public final class PlayerListDisplay {
     // -- War
 
     private Component footer(EPlayer entry) {
+        if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL") && PlayerUi.isNewcomer(entry.getPlayer())) return Component.empty();
         WarScore score = plugin.getWar() == null ? null : plugin.getWar().getScore();
         if (score == null || War.ALLIANCE_RED == null || War.ALLIANCE_GREEN == null || War.ALLIANCE_BLUE == null) return Component.empty();
         List<Side> sides = new ArrayList<>();

@@ -10,6 +10,7 @@ import de.erethon.factions.war.structure.CrystalWarStructure;
 import de.erethon.factions.war.structure.GateWarStructure;
 import de.erethon.factions.war.structure.OccupyWarStructure;
 import de.erethon.factions.war.structure.WarCastleStructure;
+import de.erethon.questsxl.player.PlayerUi;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -102,6 +103,13 @@ public final class WarHud implements Listener {
     }
 
     private void update(Player player) {
+        if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL")) {
+            boolean newcomer = PlayerUi.isNewcomer(player);
+            if (newcomer || PlayerUi.isInCutscene(player)) {
+                hide(player, newcomer);
+                return;
+            }
+        }
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         List<SiegeMeter> meters = fPlayer != null && fPlayer.getCurrentRegion() instanceof WarRegion region ? meters(fPlayer, region) : List.of();
         Component status = fPlayer != null && fPlayer.getCurrentRegion() instanceof WarRegion region ? status(fPlayer, region) : null;
@@ -119,6 +127,21 @@ public final class WarHud implements Listener {
         advance(view);
         Notice notice = view.current;
         show(player, view, view.notice, notice == null ? null : painted ? WarHudStyle.line(notice.icon(), notice.text()) : notice.text(), painted, BossBar.Color.WHITE, 0);
+    }
+
+    /** Notices wait until a cutscene is over. In the tutorial they are dropped, since they would mean nothing to the player. */
+    private void hide(Player player, boolean forget) {
+        View view = views.get(player.getUniqueId());
+        if (view == null) {
+            return;
+        }
+        for (BossBar bar : List.of(view.meters, view.status, view.notice)) {
+            show(player, view, bar, null, false, BossBar.Color.WHITE, 0);
+        }
+        if (forget) {
+            view.waiting.clear();
+            view.current = null;
+        }
     }
 
     private static void advance(View view) {
