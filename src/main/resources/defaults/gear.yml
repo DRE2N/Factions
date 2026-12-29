@@ -12,7 +12,7 @@ liftLowerGear: true
 capOrbs: true
 # Lucky rolls and reinforcing count for nothing, so only the choice of items and orbs matters.
 equalStats: true
-# Players without armor in a slot get the stats of these pieces: helmet, chestplate, leggings, boots.
+# Players without armor in a slot get the stats of these pieces: helmet, chestplate, leggings, boots. Empty: nothing is lent.
 loan:
-  light: ["erethon:hardened_helmet", "erethon:hardened_chestplate", "erethon:hardened_leggings", "erethon:hardened_boots"]
-  heavy: ["erethon:steel_helmet", "erethon:steel_chestplate", "erethon:steel_leggings", "erethon:steel_boots"]
+  light: []
+  heavy: []

@@ -13,7 +13,7 @@ import java.util.List;
  * and orbs are scaled in the same way.
  *
  * @param equalStats whether lucky rolls and reinforcing count for nothing, so that only the choice of items and orbs matters
- * @param loan       the armor whose stats players without their own get, from head to feet
+ * @param loan       the armor whose stats players without their own get, from head to feet. Empty to lend nothing
  */
 public record GearNormalizationConfig(boolean enabled, int baselineItemLevel, boolean liftLowerGear, boolean capOrbs, boolean equalStats, @NotNull Loan loan) {
 
@@ -21,17 +21,12 @@ public record GearNormalizationConfig(boolean enabled, int baselineItemLevel, bo
     public record Loan(@NotNull List<String> light, @NotNull List<String> heavy) {
         public static final int PIECES = 4;
         static final Loan NONE = new Loan(List.of(), List.of());
-        static final Loan DEFAULT = new Loan(pieces("hardened"), pieces("steel"));
-
-        private static List<String> pieces(String material) {
-            return List.of("erethon:" + material + "_helmet", "erethon:" + material + "_chestplate", "erethon:" + material + "_leggings", "erethon:" + material + "_boots");
-        }
     }
 
     public static final int MAX_ITEM_LEVEL = 100;
 
     public static @NotNull GearNormalizationConfig defaults() {
-        return new GearNormalizationConfig(true, 30, true, true, true, Loan.DEFAULT);
+        return new GearNormalizationConfig(true, 30, true, true, true, Loan.NONE);
     }
 
     public static @NotNull GearNormalizationConfig load(@NotNull ConfigurationSection config) {

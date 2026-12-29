@@ -436,6 +436,12 @@ public enum FMessage implements Message {
         return translatable();
     }
 
+    /** The bare text in the language of a player, for places that measure it. {@link #getMessage()} uses that of the server. */
+    public String plain(java.util.Locale locale) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(net.kyori.adventure.translation.GlobalTranslator.render(translatable(), locale));
+    }
+
     @Override
     public Component message(String... args) {
         Component[] components = new Component[args.length];

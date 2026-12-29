@@ -36,7 +36,7 @@ public final class WarLine {
         boolean german = player.locale().getLanguage().equals("de");
         boolean painted = RegionTitle.painted(player);
         if (phase.isAllowCapture()) {
-            TextComponent.Builder line = start(painted, WarIcon.SWORDS, phase.getDisplayName().getMessage());
+            TextComponent.Builder line = start(painted, WarIcon.SWORDS, phase.getDisplayName().plain(player.locale()));
             if (left >= 0) {
                 line.append(Component.text(" " + time(left, german), WarHudStyle.MUTED));
             }
@@ -51,10 +51,10 @@ public final class WarLine {
         }
         WarPhase next = left < 0 || left > NOTICE_BEFORE ? null : phases.getNextWarPhase();
         if (next != null && next.isAllowCapture()) {
-            return start(painted, WarIcon.SWORDS, next.getDisplayName().getMessage())
+            return start(painted, WarIcon.SWORDS, next.getDisplayName().plain(player.locale()))
                     .append(Component.text(" in " + time(left, german), WarHudStyle.MUTED)).build();
         }
-        return fPlayer.getCurrentRegion() instanceof WarRegion ? start(painted, WarIcon.SHIELD, phase.getDisplayName().getMessage()).build() : Component.empty();
+        return fPlayer.getCurrentRegion() instanceof WarRegion ? start(painted, WarIcon.SHIELD, phase.getDisplayName().plain(player.locale())).build() : Component.empty();
     }
 
     private static TextComponent.Builder start(boolean painted, WarIcon icon, String text) {

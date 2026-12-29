@@ -45,9 +45,9 @@ public class UIFactionsListener implements Listener {
                     Region region = fPlayer.getLastRegion();
                     if (region == null) {
                         if (RegionTitle.painted(p.getPlayer())) {
-                            return RegionTitle.regionBanner(FMessage.GENERAL_WILDERNESS.getMessage(), null, null);
+                            return RegionTitle.regionBanner(FMessage.GENERAL_WILDERNESS.plain(p.getPlayer().locale()), null, null);
                         }
-                        return Component.text().color(NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(FMessage.GENERAL_WILDERNESS.getMessage()).build();
+                        return Component.text().color(NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(FMessage.GENERAL_WILDERNESS.plain(p.getPlayer().locale())).build();
                     }
                     int minLevel = region instanceof PvERegion pve ? pve.getLowerLevelBound() : -1;
                     int maxLevel = region instanceof PvERegion pve ? pve.getUpperLevelBound() : -1;
