@@ -30,6 +30,11 @@ public class JoinCommand extends FCommand {
 
         assurePlayerIsFactionless(fPlayer);
 
+        if (!fPlayer.isBypassRaw() && !fPlayer.hasSwornOath()) {
+            assure(faction.isOpen() || faction.isInvitedPlayer(fPlayer), FMessage.CMD_JOIN_NOT_INVITED);
+            plugin.getAllianceChoice().showOath(fPlayer.getPlayer(), faction);
+            return;
+        }
         if (!fPlayer.isBypassRaw()) {
             assureSameAlliance(faction, fPlayer);
             assure(faction.isOpen() || faction.isInvitedPlayer(fPlayer), FMessage.CMD_JOIN_NOT_INVITED);

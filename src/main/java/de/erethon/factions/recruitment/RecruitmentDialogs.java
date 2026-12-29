@@ -95,6 +95,9 @@ public final class RecruitmentDialogs {
                 buttons.add(FDialogFactory.button(text("poster.ask"), null, clicker -> askToJoin(clicker, faction)));
             } else {
                 body.add(problem);
+                if (!fPlayer.hasSwornOath() && fPlayer.getAlliance() != faction.getAlliance()) {
+                    buttons.add(FDialogFactory.button(text("board.chooseAlliance"), null, Factions.get().getAllianceChoice()::showChooser));
+                }
             }
         }
         buttons.add(FDialogFactory.button(text("poster.others"), null, clicker -> showBoard(clicker, board)));
@@ -102,7 +105,10 @@ public final class RecruitmentDialogs {
     }
 
     private static void askToJoin(Player player, Faction faction) {
-        FDialogFactory.showTextInput(player, text("ask.title", Component.text(faction.getName())), List.of(text("ask.intro")),
+        List<Component> intro = fPlayer(player).hasSwornOath() ? List.of(text("ask.intro"))
+                : List.of(text("ask.intro"), Component.translatable("factions.oath.binds", faction.getAlliance().getColoredName(),
+                        Component.text(java.util.concurrent.TimeUnit.MILLISECONDS.toDays(Factions.get().getFConfig().getAllianceJoinCooldown()))));
+        FDialogFactory.showTextInput(player, text("ask.title", Component.text(faction.getName())), intro,
                 text("ask.message"), service().settings().maximumMessageChars(), text("ask.send"),
                 (message, sender) -> service().request(sender, faction, message));
     }

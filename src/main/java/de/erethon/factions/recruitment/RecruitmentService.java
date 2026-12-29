@@ -266,7 +266,7 @@ public final class RecruitmentService implements Listener {
         long now = System.currentTimeMillis();
         if (fPlayer.hasFaction()) return text("problem.inFaction");
         if (!fPlayer.hasAlliance()) return text("problem.noAlliance");
-        if (fPlayer.getAlliance() != faction.getAlliance()) return text("problem.otherAlliance", faction.getAlliance().getColoredName());
+        if (fPlayer.getAlliance() != faction.getAlliance()) return text(fPlayer.hasSwornOath() ? "problem.otherAlliance" : "problem.otherAllianceFree", faction.getAlliance().getColoredName());
         if (!faction.getRecruitment().isPosted() || plugin.getFactionCache().getById(faction.getId()) != faction) return text("problem.gone");
         if (isFull(faction)) return text("problem.full");
         long left = faction.getRecruitment().declinedFor(fPlayer.getUniqueId(), now, settings().declinedMillis());

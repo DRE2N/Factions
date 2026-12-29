@@ -35,7 +35,8 @@ public class InviteCommand extends FCommand {
         }
         assure(faction.isPrivileged(sender), FMessage.ERROR_NO_PERMISSION);
         assurePlayerIsFactionless(fPlayer);
-        assureSameAlliance(fPlayer, faction);
+        // Before their first oath players can still come over from another alliance
+        if (fPlayer.hasSwornOath()) assureSameAlliance(fPlayer, faction);
         double maxPlayers = faction.getAttributeValue("max_players");
         int members = faction.getMembers().size();
         if (maxPlayers <= members) {

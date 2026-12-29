@@ -1,0 +1,43 @@
+@font-face { font-family: Alegreya; src: url('assets/AlegreyaSans-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: Alegreya; src: url('assets/AlegreyaSans-Bold.ttf'); font-weight: 700; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+#rhea-page { position: relative; width: 700px; height: 360px; overflow: hidden; color: #f1ece2;
+  font: 13px/15px Alegreya, sans-serif; background: linear-gradient(#0b1013b0, #0b1013d8), url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
+
+/* Leads back, or closes the page if it was opened directly. */
+.back { position: absolute; left: 13px; top: 9px; width: 28px; height: 28px; cursor: pointer;
+  background: url('assets/paint-back.png') center / 26px 20px no-repeat; }
+.header-title { position: absolute; left: 100px; top: 2px; width: 500px; height: 25px; text-align: center; align-content: center;
+  font-size: 23px; line-height: 25px; font-weight: 700; color: #f0c878; }
+.subtitle { position: absolute; left: 50px; top: 27px; width: 600px; height: 17px; text-align: center; align-content: center;
+  font-size: 14px; line-height: 17px; color: #d5d9d6; }
+
+.alliance { position: absolute; top: 49px; width: 220px; height: 284px; border: 1px solid #0a0d0f; outline: 1px solid var(--edge); outline-offset: -3px;
+  background: linear-gradient(var(--deep) 100px, #0d1214 280px); box-shadow: 0 0 7px #000c; }
+.a0 { left: 12px; --color: #d0353b; --edge: #a8484a; --deep: #3a1216; }
+.a1 { left: 240px; --color: #3f9a4d; --edge: #58955f; --deep: #123020; }
+.a2 { left: 468px; --color: #3b6fe0; --edge: #5b7dc4; --deep: #131f45; }
+.alliance > * { position: absolute; }
+/* The picture runs out into the color of the alliance. */
+.art { left: 2px; top: 2px; width: 214px; height: 114px; background: center / cover no-repeat; }
+.a0 .art { background-image: linear-gradient(#0a0d0fd0, transparent 32%, transparent 45%, var(--deep) 98%), url('assets/alliance-0.png'); }
+.a1 .art { background-image: linear-gradient(#0a0d0fd0, transparent 32%, transparent 45%, var(--deep) 98%), url('assets/alliance-1.png'); }
+.a2 .art { background-image: linear-gradient(#0a0d0fd0, transparent 32%, transparent 45%, var(--deep) 98%), url('assets/alliance-2.png'); }
+.arms { left: 77px; top: 53px; width: 64px; height: 64px; image-rendering: pixelated; filter: drop-shadow(0 2px 3px #000); }
+.tag { left: 8px; top: 7px; width: 202px; height: 16px; text-align: right; font-weight: 700; }
+.name { left: 5px; top: 117px; width: 208px; height: 20px; text-align: center; align-content: center;
+  font-size: 16px; line-height: 20px; font-weight: 700; }
+.about { left: 11px; top: 139px; width: 196px; height: 60px; text-align: center; }
+.fact { left: 11px; width: 196px; height: 15px; }
+.start { top: 203px; } .active { top: 218px; }
+.label, .value { position: absolute; top: 0; height: 15px; }
+.label { left: 0; width: 60px; color: #a9b2b1; }
+.value { right: 0; width: 134px; text-align: right; font-weight: 700; }
+.share { left: 11px; top: 237px; width: 196px; height: 5px; background: #06090a; }
+.join { left: 11px; top: 247px; width: 196px; height: 29px; cursor: pointer; }
+.join::before { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--color), var(--color)), url('assets/paint-button.png') center / 100% 100%;
+  background-blend-mode: color; mask: url('assets/paint-button.png') center / 100% 100%; filter: brightness(1.15) saturate(1.1); }
+.join span { position: absolute; left: 4px; right: 7px; top: 0; height: 27px; font-size: 16px; line-height: 19px;
+  text-align: center; align-content: center; font-weight: 700; color: #fff; }
+.hint { position: absolute; left: 16px; top: 338px; width: 668px; height: 18px; text-align: center; align-content: center; color: #c3c9c8; }

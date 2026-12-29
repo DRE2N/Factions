@@ -580,6 +580,11 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         this.recruitGranted = recruitGranted;
     }
 
+    /** Whether the player has ever joined or founded a faction. Until then they may switch alliances as they like. */
+    public boolean hasSwornOath() {
+        return faction != null || lastFactionJoinDate > 0;
+    }
+
     public long getLastFactionJoinDate() {
         return lastFactionJoinDate;
     }

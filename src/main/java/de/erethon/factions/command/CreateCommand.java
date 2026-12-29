@@ -147,6 +147,10 @@ public class CreateCommand extends FCommand {
         pendingCreations.put(playerId, args[1]);
         plugin.getLogger().info("Player " + fPlayer.getName() + " is creating faction '" + args[1] + "'");
         fPlayer.sendMessage(Component.translatable("factions.cmd.create.notice"));
+        if (!fPlayer.hasSwornOath() && fPlayer.getAlliance() != null) {
+            fPlayer.sendMessage(Component.translatable("factions.oath.binds", fPlayer.getAlliance().getColoredName(),
+                    Component.text(java.util.concurrent.TimeUnit.MILLISECONDS.toDays(plugin.getFConfig().getAllianceJoinCooldown()))));
+        }
         fPlayer.sendMessage(Component.translatable("factions.cmd.create.confirm", Component.text(args[1])));
     }
 

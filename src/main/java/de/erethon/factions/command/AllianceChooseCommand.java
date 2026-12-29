@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Without an argument, opens the alliance chooser for switching later on. With an alliance argument it
  * joins directly; the tutorial NPCs use this for the first choice. Both apply the same rules
- * (cooldown, free switch, recruit bonus).
+ * (cooldown after an oath, recruit bonus).
  *
  * @author Fyreum
  */

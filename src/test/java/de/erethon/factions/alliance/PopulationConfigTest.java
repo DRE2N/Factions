@@ -60,14 +60,10 @@ class PopulationConfigTest {
     }
 
     @Test
-    void freeSwitchEndsByLevelOrTime() {
-        PopulationConfig config = PopulationConfig.defaults();
+    void oathLocksTheAlliance() {
         long joined = 1_000 * DAY;
-        assertTrue(config.isFreeSwitch(joined, joined + 3 * DAY, 5));
-        assertTrue(config.isFreeSwitch(joined, joined + 3 * DAY, -1), "level unknown");
-        assertFalse(config.isFreeSwitch(joined, joined + 3 * DAY, 10));
-        assertFalse(config.isFreeSwitch(joined, joined + 8 * DAY, 5));
-        assertFalse(config.isFreeSwitch(0, joined, 1), "never joined");
+        assertEquals(0, AllianceChoice.lockedUntil(false, joined, 0, 30 * DAY));
+        assertEquals(joined + 130 * DAY, AllianceChoice.lockedUntil(true, joined, joined + 100 * DAY, 30 * DAY));
     }
 
     @Test

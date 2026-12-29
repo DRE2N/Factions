@@ -1,5 +1,7 @@
 package de.erethon.factions.alliance;
 
+import de.erethon.factions.region.living.LocalText;
+import java.util.HashMap;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 
@@ -13,8 +15,8 @@ import java.util.concurrent.TimeUnit;
  * Content configuration for alliance join balancing, stored in {@code war/population.yml}.
  * <p>
  * New players see each alliance's active population. Joining the smallest one grants a recruit
- * bonus; joining an alliance with a dominant share needs a confirmation. Alliances can be switched
- * freely until the player reaches a level or a number of days have passed, whichever comes first.
+ * bonus; joining an alliance with a dominant share needs a confirmation. Also what the chooser says about
+ * each alliance.
  */
 public final class PopulationConfig {
 
@@ -22,8 +24,6 @@ public final class PopulationConfig {
         ACTIVE_DAYS("activeDays", 14, 1, 90, false),
         MIN_ACTIVE("minActivePlayers", 10, 0, 10000, false),
         DOMINANT_SHARE("dominantShare", 0.40, 0.34, 1, true),
-        FREE_MAX_LEVEL("freeSwitch.maxLevel", 10, 0, 100, false),
-        FREE_DAYS("freeSwitch.days", 7, 0, 60, false),
         RECRUIT_DAYS("recruit.days", 14, 0, 90, false),
         RECRUIT_VAULT("recruit.vaultBonus", 0.5, 0, 5, true);
 
@@ -44,10 +44,18 @@ public final class PopulationConfig {
 
     private final double[] values;
     private final List<String> recruitCommands;
+    private final Map<Integer, Profile> profiles;
 
-    private PopulationConfig(double[] values, List<String> recruitCommands) {
+    /** What new players read about an alliance, and the city its members start in. */
+    public record Profile(@NotNull LocalText about, @NotNull LocalText start) {
+
+        static final Profile EMPTY = new Profile(new LocalText("", ""), new LocalText("", ""));
+    }
+
+    private PopulationConfig(double[] values, List<String> recruitCommands, Map<Integer, Profile> profiles) {
         this.values = values;
         this.recruitCommands = recruitCommands;
+        this.profiles = profiles;
     }
 
     public static @NotNull PopulationConfig defaults() {
@@ -55,7 +63,7 @@ public final class PopulationConfig {
         for (Value value : Value.values()) {
             values[value.ordinal()] = value.defaultValue;
         }
-        return new PopulationConfig(values, List.of());
+        return new PopulationConfig(values, List.of(), Map.of());
     }
 
     /** Loads leniently: invalid values fall back to the defaults, out-of-range values are clamped. */
@@ -69,7 +77,16 @@ public final class PopulationConfig {
                 .map(command -> command.startsWith("/") ? command.substring(1) : command)
                 .filter(command -> !command.isBlank())
                 .toList();
-        return new PopulationConfig(values, commands);
+        Map<Integer, Profile> profiles = new HashMap<>();
+        ConfigurationSection alliances = config.getConfigurationSection("alliances");
+        if (alliances != null) {
+            for (String id : alliances.getKeys(false)) {
+                if (!id.matches("\\d{1,4}")) continue;
+                profiles.put(Integer.parseInt(id), new Profile(LocalText.read(alliances.getConfigurationSection(id + ".about"), ""),
+                        LocalText.read(alliances.getConfigurationSection(id + ".start"), "")));
+            }
+        }
+        return new PopulationConfig(values, commands, profiles);
     }
 
     public static @NotNull List<String> validate(@NotNull ConfigurationSection config) {
@@ -91,6 +108,15 @@ public final class PopulationConfig {
         }
         if (config.contains("recruit.commands") && !config.isList("recruit.commands")) {
             errors.add("recruit.commands must be a list of commands.");
+        }
+        ConfigurationSection alliances = config.getConfigurationSection("alliances");
+        if (alliances != null) {
+            for (String id : alliances.getKeys(false)) {
+                if (!id.matches("\\d{1,4}")) errors.add("alliances." + id + ": use the number of the alliance.");
+                for (String text : List.of("about", "start")) {
+                    LocalText.validate(alliances.getConfigurationSection(id + "." + text), "alliances." + id + "." + text, errors);
+                }
+            }
         }
         return errors;
     }
@@ -120,14 +146,6 @@ public final class PopulationConfig {
         return get(Value.DOMINANT_SHARE);
     }
 
-    public int getFreeSwitchMaxLevel() {
-        return (int) get(Value.FREE_MAX_LEVEL);
-    }
-
-    public int getFreeSwitchDays() {
-        return (int) get(Value.FREE_DAYS);
-    }
-
     public long getRecruitMillis() {
         return TimeUnit.DAYS.toMillis((long) get(Value.RECRUIT_DAYS));
     }
@@ -139,6 +157,10 @@ public final class PopulationConfig {
     /** Extra chronicle vault progress for recruits (0.5 = +50%). Read by the vault once it exists. */
     public double getRecruitVaultBonus() {
         return get(Value.RECRUIT_VAULT);
+    }
+
+    public @NotNull Profile getProfile(@NotNull Alliance alliance) {
+        return profiles.getOrDefault(alliance.getId(), Profile.EMPTY);
     }
 
     /** Console commands run once when a player earns the recruit bonus; {@code %player%} is replaced. */
@@ -180,22 +202,5 @@ public final class PopulationConfig {
             return false;
         }
         return counts.getOrDefault(allianceId, 0) / (double) total > getDominantShare();
-    }
-
-    /**
-     * The free switch ends when the player reaches the level limit or the days have passed,
-     * whichever comes first.
-     *
-     * @param firstJoin when the player first joined an alliance, 0 if unknown
-     * @param level the player's level, or -1 if unknown
-     */
-    public boolean isFreeSwitch(long firstJoin, long now, int level) {
-        if (firstJoin <= 0) {
-            return false;
-        }
-        if (level >= 0 && level >= getFreeSwitchMaxLevel()) {
-            return false;
-        }
-        return now < firstJoin + TimeUnit.DAYS.toMillis(getFreeSwitchDays());
     }
 }

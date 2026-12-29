@@ -5,10 +5,6 @@ activeDays: 14
 minActivePlayers: 10
 # An alliance above this share of active players is shown as crowded and needs a confirmation.
 dominantShare: 0.40
-freeSwitch:
-  # New players may switch without cooldown until they reach this level or the days pass.
-  maxLevel: 10
-  days: 7
 recruit:
   # Bonus for joining the smallest alliance, granted once per player.
   days: 14
@@ -16,3 +12,20 @@ recruit:
   vaultBonus: 0.5
   # Console commands run once when the bonus is granted. %player% is the player's name.
   commands: []
+alliances:
+  # What the alliance chooser shows for each alliance number, and the city where its members start.
+  0:
+    about:
+      en: "The Templar Order holds back the dead lands in the northeast. Its rules are strict, but nobody stands alone."
+      de: "Der Templerorden hält im Nordosten die toten Lande auf. Seine Regeln sind streng, doch niemand steht allein."
+    start: {en: "Rotterswall", de: "Rotterswall"}
+  1:
+    about:
+      en: "The proud Tavi and the elves of the west. Knowledge, trade and wealth count for more than faith."
+      de: "Die stolzen Tavi und die Elfen des Westens. Wissen, Handel und Reichtum zählen hier mehr als Glaube."
+    start: {en: "Greel", de: "Greel"}
+  2:
+    about:
+      en: "Dwarves, free towns and old royal houses in the southeast. They argue a lot, and everyone believes what they want."
+      de: "Zwerge, freie Städte und alte Königshäuser im Südosten. Sie streiten viel, und jeder glaubt, was er will."
+    start: {en: "Arvisburg", de: "Arvisburg"}
