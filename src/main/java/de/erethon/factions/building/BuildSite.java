@@ -18,7 +18,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
+import org.bukkit.ChunkSnapshot;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -40,6 +40,7 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.NumberConversions;
 import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -50,6 +51,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,6 +60,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.function.Predicate;
 
 /**
@@ -88,6 +91,7 @@ public class BuildSite extends YamlConfiguration {
     private boolean active;
     private boolean hasTicket = false;
     private boolean isBusy = false;
+    private boolean changedWhileBusy = false;
     /** How much of its resource inputs the site got this payday, from 0 to 1. */
     private double inputShare = 1;
     private boolean upgradeReady = false;
@@ -558,22 +562,15 @@ public class BuildSite extends YamlConfiguration {
         }
     }
 
+    /** Counts the blocks of the site again. Changes that come in while that happens are counted right after it. */
     public void scheduleProgressUpdate() {
         if (isBusy) {
+            changedWhileBusy = true;
             return;
         }
-        CompletableFuture<Chunk> chunk = getCorner().getWorld().getChunkAtAsync(getCorner());
         isBusy = true;
-        BukkitRunnable waitForChunk = new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (chunk.isDone()) {
-                    checkProgress();
-                    cancel();
-                }
-            }
-        };
-        waitForChunk.runTaskTimer(plugin, 10,10);
+        // Not at once, as most changes come together.
+        Bukkit.getScheduler().runTaskLater(plugin, this::checkProgress, 10);
     }
 
     public boolean isDestroyed() {
@@ -594,105 +591,118 @@ public class BuildSite extends YamlConfiguration {
         return damaged;
     }
 
+    /**
+     * Counts the blocks of the site. The chunks are copied on the main thread as soon as they are loaded, the counting happens on another one,
+     * as a large site has several hundred thousand blocks.
+     */
     public void checkProgress() {
         isBusy = true;
-        BukkitRunnable complete = new BukkitRunnable() {
-            @Override
-            public void run() {
-                isBusy = false;
-                boolean fini = true;
-                updateHolo();
-                for (BlockRequirement req : building.getBlockRequirements()) {
-                    if (req.isTagRequirement()) {
-                        if (placedBlocksByTag.getOrDefault(req.getTag(), 0) < req.getAmount()) {
-                            fini = false;
-                        }
-                    }
-                    if (req.isMaterialRequirement()) {
-                        if (placedBlocks.getOrDefault(req.getMaterial(), 0) < req.getAmount()) {
-                            fini = false;
-                        }
-                    }
-                }
+        changedWhileBusy = false;
+        World world = corner.getWorld();
+        BlockScan.Box box = getBox(world);
+        List<CompletableFuture<ChunkSnapshot>> chunks = new ArrayList<>();
+        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) {
+            for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) {
+                chunks.add(world.getChunkAtAsync(x, z).thenApply(chunk -> chunk.getChunkSnapshot(false, false, false)));
+            }
+        }
+        BlockScan<Material> scan = new BlockScan<>(box, Set.copyOf(building.getBlocksOfInterest()));
+        Executor background = task -> Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
+        Executor mainThread = task -> Bukkit.getScheduler().runTask(plugin, task);
+        CompletableFuture.allOf(chunks.toArray(CompletableFuture[]::new)).thenRunAsync(() -> {
+            for (CompletableFuture<ChunkSnapshot> chunk : chunks) {
+                ChunkSnapshot blocks = chunk.join();
+                scan.add(blocks.getX(), blocks.getZ(), blocks::getBlockType);
+            }
+        }, background).whenCompleteAsync((done, error) -> {
+            isBusy = false;
+            if (error != null) {
+                FLogger.ERROR.log("Could not count the blocks of building site " + uuid + ": " + error);
+                return;
+            }
+            takeOver(scan);
+            updateProgress();
+            if (changedWhileBusy) {
+                scheduleProgressUpdate();
+            }
+        }, mainThread);
+    }
 
-                if (finished && !fini) {
-                    finished = false;
-                    active = false;
-                    state = BuildSiteState.DAMAGED;
-                    upgradeReady = false;
-                    upgradeInProgress = false;
-                    getRegion().getOwner().sendTranslatable("factions.building.status.destroyed", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
-                    removeEffects();
-                    return;
-                }
-                if (finished && upgradeInProgress && isUpgradeComplete()) {
-                    completeUpgrade();
-                    return;
-                }
-                if (fini && !isFinished() && !hasTicket) {
-                    buildingManager.getBuildingTickets().add(getSite());
-                    hasTicket = true;
-                    state = BuildSiteState.READY_FOR_REVIEW;
-                    getRegion().getOwner().sendTranslatable("factions.building.status.completed.info", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
-                    getRegion().getOwner().sendTranslatable("factions.building.status.completed.ticketHint");
-                    FLogger.BUILDING.log("A new BuildSite ticket for " + getBuilding().getId() + " in " + getRegion().getName() + " was created.");
-                    for (Player player : interactive.getNearbyPlayers(16)) {
-                        Hints.show(player, Hint.BUILDING_FINISHED);
-                    }
+    private BlockScan.Box getBox(World world) {
+        int minX = NumberConversions.floor(Math.min(corner.getX(), otherCorner.getX())), minZ = NumberConversions.floor(Math.min(corner.getZ(), otherCorner.getZ()));
+        int maxX = NumberConversions.floor(Math.max(corner.getX(), otherCorner.getX())), maxZ = NumberConversions.floor(Math.max(corner.getZ(), otherCorner.getZ()));
+        int minY = NumberConversions.floor(Math.min(corner.getY(), otherCorner.getY())), maxY = NumberConversions.floor(Math.max(corner.getY(), otherCorner.getY()));
+        return new BlockScan.Box(minX, Math.max(minY, world.getMinHeight()), minZ, maxX, Math.min(maxY, world.getMaxHeight() - 1), maxZ);
+    }
+
+    private void takeOver(BlockScan<Material> scan) {
+        placedBlocks = new HashMap<>();
+        placedBlocksByTag = new HashMap<>();
+        upgradePlacedBlocks = new HashMap<>();
+        upgradePlacedBlocksByTag = new HashMap<>();
+        scan.getCounts().forEach((type, amount) -> {
+            count(building.getBlockRequirements(), type, amount, placedBlocks, placedBlocksByTag);
+            count(getUpgradeRequirements(), type, amount, upgradePlacedBlocks, upgradePlacedBlocksByTag);
+        });
+        blocksOfInterest.clear();
+        blocksOfInterest.putAll(scan.getFound());
+    }
+
+    private static void count(Collection<BlockRequirement> requirements, Material type, int amount, Map<Material, Integer> byType, Map<FSetTag, Integer> byTag) {
+        for (BlockRequirement req : requirements) {
+            if (!req.matches(type)) {
+                continue;
+            }
+            if (req.isTagRequirement()) {
+                byTag.merge(req.getTag(), amount, Integer::sum);
+            } else if (req.isMaterialRequirement()) {
+                byType.merge(type, amount, Integer::sum);
+            }
+        }
+    }
+
+    /** Finishes, damages or upgrades the building, depending on the blocks counted last. */
+    private void updateProgress() {
+        boolean fini = true;
+        updateHolo();
+        for (BlockRequirement req : building.getBlockRequirements()) {
+            if (req.isTagRequirement()) {
+                if (placedBlocksByTag.getOrDefault(req.getTag(), 0) < req.getAmount()) {
+                    fini = false;
                 }
             }
-        };
-
-        BukkitRunnable scanBlocks = new BukkitRunnable() {
-            @Override
-            public void run() {
-                Set<Block> blocks;
-                Map<Material, Integer> placedByBlock = new HashMap<>();
-                Map<FSetTag, Integer> placedByTag = new HashMap<>();
-                Map<Material, Integer> upgradePlacedByBlock = new HashMap<>();
-                Map<FSetTag, Integer> upgradePlacedByTag = new HashMap<>();
-                Map<Material, Set<BuildSiteCoordinate>> foundBlocksOfInterest = new HashMap<>();
-                blocks = getBlocks(corner.getWorld());
-                for (Block block : blocks) {
-                    Material type = block.getType();
-                    for (BlockRequirement req : building.getBlockRequirements()) {
-                        if (req.isTagRequirement() && req.matches(type)) {
-                            FSetTag tag = req.getTag();
-                            int amount = placedByTag.getOrDefault(tag, 0);
-                            placedByTag.put(tag, amount + 1);
-                        }
-                        if (req.isMaterialRequirement() && req.matches(type)) {
-                            int amount = placedByBlock.getOrDefault(type, 0);
-                            placedByBlock.put(type, amount + 1);
-                        }
-                    }
-                    for (BlockRequirement req : getUpgradeRequirements()) {
-                        if (req.isTagRequirement() && req.matches(type)) {
-                            FSetTag tag = req.getTag();
-                            upgradePlacedByTag.put(tag, upgradePlacedByTag.getOrDefault(tag, 0) + 1);
-                        }
-                        if (req.isMaterialRequirement() && req.matches(type)) {
-                            upgradePlacedByBlock.put(type, upgradePlacedByBlock.getOrDefault(type, 0) + 1);
-                        }
-                    }
-
-                    if (building.getBlocksOfInterest().contains(type)) {
-                        foundBlocksOfInterest.computeIfAbsent(type, ignored -> new HashSet<>())
-                            .add(new BuildSiteCoordinate(block.getX(), block.getY(), block.getZ()));
-                    }
+            if (req.isMaterialRequirement()) {
+                if (placedBlocks.getOrDefault(req.getMaterial(), 0) < req.getAmount()) {
+                    fini = false;
                 }
-
-                placedBlocks = placedByBlock;
-                placedBlocksByTag = placedByTag;
-                upgradePlacedBlocks = upgradePlacedByBlock;
-                upgradePlacedBlocksByTag = upgradePlacedByTag;
-                blocksOfInterest.clear();
-                blocksOfInterest.putAll(foundBlocksOfInterest);
-                complete.run();
             }
-        };
+        }
 
-        scanBlocks.runTask(plugin);
+        if (finished && !fini) {
+            finished = false;
+            active = false;
+            state = BuildSiteState.DAMAGED;
+            upgradeReady = false;
+            upgradeInProgress = false;
+            getRegion().getOwner().sendTranslatable("factions.building.status.destroyed", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
+            removeEffects();
+            return;
+        }
+        if (finished && upgradeInProgress && isUpgradeComplete()) {
+            completeUpgrade();
+            return;
+        }
+        if (fini && !isFinished() && !hasTicket) {
+            buildingManager.getBuildingTickets().add(getSite());
+            hasTicket = true;
+            state = BuildSiteState.READY_FOR_REVIEW;
+            getRegion().getOwner().sendTranslatable("factions.building.status.completed.info", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
+            getRegion().getOwner().sendTranslatable("factions.building.status.completed.ticketHint");
+            FLogger.BUILDING.log("A new BuildSite ticket for " + getBuilding().getId() + " in " + getRegion().getName() + " was created.");
+            for (Player player : interactive.getNearbyPlayers(16)) {
+                Hints.show(player, Hint.BUILDING_FINISHED);
+            }
+        }
     }
 
     public @NotNull Component getProgressComponentForTag(@NotNull FSetTag tag, int requiredAmount) {
@@ -762,28 +772,6 @@ public class BuildSite extends YamlConfiguration {
         }
         Location location = player.getLocation();
         return isInBuildSite(location);
-    }
-
-    public @NotNull Set<Block> getBlocks(@NotNull World world) {
-        Set<Block> blockList = new HashSet<>();
-        Set<Location> result = new HashSet<>();
-        double minX = Math.min(corner.getX(), otherCorner.getX());
-        double minY = Math.min(corner.getY(), otherCorner.getY());
-        double minZ = Math.min(corner.getZ(), otherCorner.getZ());
-        double maxX = Math.max(corner.getX(), otherCorner.getX());
-        double maxY = Math.max(corner.getY(), otherCorner.getY());
-        double maxZ = Math.max(corner.getZ(), otherCorner.getZ());
-        for (double x = minX; x <= maxX; x+=1) {
-            for (double y = minY; y <= maxY; y+=1) {
-                for (double z = minZ; z <= maxZ; z+=1) {
-                    result.add(new Location(world, x, y, z));
-                }
-            }
-        }
-        for (Location location : result) {
-            blockList.add(world.getBlockAt(location));
-        }
-        return blockList;
     }
 
     public Set<BuildSiteCoordinate> getCoordinatesFor(Material material) {
