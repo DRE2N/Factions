@@ -205,7 +205,9 @@ void loadSky() {
     ivec3 shown = slotBytes(HEADER + 5);
     strength = float(shown.g * shown.b) / 65025.0;
 
-    float day = fract((GameTime * 24000.0 + float(slotValue(HEADER + 4))) / 24000.0);
+    // Either the distance to the game time or, marked with a bit, the time itself where it stands still.
+    int clock = slotValue(HEADER + 4);
+    float day = fract(((clock >= 65536 ? 0.0 : GameTime * 24000.0) + float(clock & 65535)) / 24000.0);
     float angle = (day - 0.25) * 6.2831853;
     daylight = clamp(cos(angle) * 2.0 + 0.5, 0.0, 1.0);
     // Never flat, or the beams would get endlessly long. The moon takes over at night.

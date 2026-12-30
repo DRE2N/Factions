@@ -28,9 +28,6 @@ final class AtmosphereView {
     private static final int HEADER_START = 0xA7305E;
     private static final int HEADER_END = 0xA7305F;
     private static final int COORDINATE_OFFSET = 8388608;
-    private static final int DAY = 24000;
-    /** Smaller differences between the clocks come from the server reading them at different moments. */
-    private static final int CLOCK_TOLERANCE = 20;
     private static final int REGRID_UPDATES = 8;
 
     private final Player player;
@@ -39,7 +36,7 @@ final class AtmosphereView {
     private MoodMap.Cell[] cells = {};
     private int centerX, centerZ;
     private int updates;
-    private int clock;
+    private final SkyClock clock = new SkyClock();
     private float outdoors;
     private double strength = Familiarity.ARRIVAL;
 
@@ -69,12 +66,10 @@ final class AtmosphereView {
         outdoors = !spawned ? sky : outdoors < sky ? Math.min(sky, outdoors + 0.1f) : Math.max(sky, outdoors - 0.1f);
         // Slow enough that nobody sees it change.
         strength = !spawned ? targetStrength : Math.clamp(targetStrength, strength - 0.01, strength + 0.01);
-        int offset = (int) Math.floorMod(player.getPlayerTime() - world.getGameTime(), (long) DAY);
-        int drift = Math.floorMod(offset - clock + DAY / 2, DAY) - DAY / 2;
-        if (!spawned || Math.abs(drift) > CLOCK_TOLERANCE) {
-            clock = offset;
+        if (!spawned) {
+            clock.reset();
         }
-        int[] payload = payload(cells, cellX - GRID / 2, cellZ - GRID / 2, clock, Math.round(outdoors * 20) * 255 / 20, (int) Math.round(strength * 50) * 255 / 50);
+        int[] payload = payload(cells, cellX - GRID / 2, cellZ - GRID / 2, clock.update(player.getPlayerTime(), world.getGameTime()), Math.round(outdoors * 20) * 255 / 20, (int) Math.round(strength * 50) * 255 / 50);
         if (!spawned) {
             display = new FrameDisplay(player);
         }
