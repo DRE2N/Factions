@@ -20,6 +20,7 @@ import de.erethon.factions.region.living.LivingRegions;
 import de.erethon.factions.region.living.LivingUi;
 import de.erethon.factions.region.living.Theme;
 import de.erethon.factions.region.living.Threat;
+import de.erethon.factions.util.PlayerTimer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -83,9 +84,7 @@ public final class PlayerListDisplay {
         EScoreboard board = Aergia.inst().getEScoreboard();
         board.setHeaderBuilder(this::header);
         board.setFooterBuilder(this::footer);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            for (Player player : Bukkit.getOnlinePlayers()) update(player);
-        }, UPDATE_TICKS, UPDATE_TICKS);
+        PlayerTimer.start(plugin, UPDATE_TICKS, UPDATE_TICKS, PlayerListDisplay::update);
     }
 
     static void update(@NotNull Player player) {

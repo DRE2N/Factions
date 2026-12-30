@@ -6,6 +6,7 @@ import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.player.RegionTitle;
 import de.erethon.factions.region.WarRegion;
+import de.erethon.factions.util.PlayerTimer;
 import de.erethon.factions.war.structure.CrystalWarStructure;
 import de.erethon.factions.war.structure.GateWarStructure;
 import de.erethon.factions.war.structure.OccupyWarStructure;
@@ -65,7 +66,7 @@ public final class WarHud implements Listener {
     public WarHud(@NotNull Factions plugin) {
         this.plugin = plugin;
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::update), 20, 10);
+        PlayerTimer.start(plugin, 20, 10, this::update);
     }
 
     /* Notices */

@@ -13,6 +13,7 @@ import de.erethon.factions.home.HomePlaces.Inn;
 import de.erethon.factions.home.HomePlaces.Spot;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
+import de.erethon.factions.util.PlayerTimer;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -92,6 +93,7 @@ public final class HomeService implements Listener {
     private final Map<String, Npc> npcs = new HashMap<>();
     private volatile HomeConfig config;
     private BukkitTask task;
+    private BukkitTask residentTask;
 
     public HomeService(@NotNull Factions plugin, @NotNull HomeConfig config) {
         this.plugin = plugin;
@@ -100,7 +102,8 @@ public final class HomeService implements Listener {
     }
 
     public void start() {
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40, INTERVAL_SECONDS * 20L);
+        task = PlayerTimer.start(plugin, 40, INTERVAL_SECONDS * 20, this::tick);
+        residentTask = Bukkit.getScheduler().runTaskTimer(plugin, this::updateResidents, 40, INTERVAL_SECONDS * 20L);
         // Hecate may be enabled after Factions.
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (Bukkit.getPluginManager().isPluginEnabled("Hecate")) HecateBonus.register(this);
@@ -110,6 +113,7 @@ public final class HomeService implements Listener {
 
     public void shutdown() {
         if (task != null) task.cancel();
+        if (residentTask != null) residentTask.cancel();
         Bukkit.getOnlinePlayers().forEach(player -> setDigSpeed(player, 0));
         removeNpcs();
         if (Bukkit.getPluginManager().isPluginEnabled("Hecate")) HecateBonus.unregister();
@@ -129,12 +133,9 @@ public final class HomeService implements Listener {
         return places;
     }
 
-    private void tick() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (config.enabled()) rest(player);
-            setDigSpeed(player, isActive(plugin.getFPlayerCache().getByPlayer(player)) ? config.rested().digSpeed() : 0);
-        }
-        updateResidents();
+    private void tick(Player player) {
+        if (config.enabled()) rest(player);
+        setDigSpeed(player, isActive(plugin.getFPlayerCache().getByPlayer(player)) ? config.rested().digSpeed() : 0);
     }
 
     // Resting
@@ -288,12 +289,21 @@ public final class HomeService implements Listener {
             for (int z = -radius; z <= radius; z++) {
                 if (!center.getWorld().isChunkLoaded(center.getX() + x >> 4, center.getZ() + z >> 4)) continue;
                 for (int y = -HEARTH_HEIGHT; y <= HEARTH_HEIGHT; y++) {
+                    if (!canBurn(center.getWorld().getType(center.getX() + x, center.getY() + y, center.getZ() + z))) continue;
                     Block block = center.getRelative(x, y, z);
                     if (burns(block)) return new Place(block, town);
                 }
             }
         }
         return null;
+    }
+
+    /** Hundreds of blocks are asked for each player who stands still in a town. */
+    private static boolean canBurn(Material type) {
+        return switch (type) {
+            case CAMPFIRE, SOUL_CAMPFIRE, FURNACE, SMOKER, BLAST_FURNACE, FIRE, SOUL_FIRE -> true;
+            default -> false;
+        };
     }
 
     private static boolean burns(Block block) {
