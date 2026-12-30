@@ -8,14 +8,13 @@ import de.erethon.factions.blocklog.dao.RegionBaselineDAO;
 import de.erethon.factions.blocklog.dao.RenaturationProgressDAO;
 import de.erethon.factions.blocklog.model.BlockChange;
 import de.erethon.factions.blocklog.model.ChangeType;
+import de.erethon.factions.blocklog.model.LoggedChange;
 import de.erethon.factions.util.FLogger;
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.ObjectOutputStream;
+import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -23,12 +22,15 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -44,14 +46,21 @@ public class BlockLogManager extends EDatabaseManager {
     private static final int BATCH_SIZE = 10000;
     private static final int BATCH_INTERVAL_MS = 5000;
     private static final int MAX_QUEUE_SIZE = 100000;
+    private static final int THREADS = 2;
+    private static final int SHUTDOWN_LIMIT_MS = 30000;
     private static final DateTimeFormatter PARTITION_NAME_FORMAT = DateTimeFormatter.ofPattern("yyyy_MM");
 
     private final Factions plugin;
-    private final ConcurrentLinkedQueue<BlockChange> blockQueue;
+    private final ConcurrentLinkedQueue<LoggedChange> blockQueue;
     private final AtomicLong queueSize;
     private final AtomicBoolean shuttingDown;
     private final AtomicInteger externalEditLoggingSuppressionDepth;
-    private final File emergencyBufferFile;
+    private final AtomicBoolean overflowing = new AtomicBoolean(false);
+    private final BlockLogOverflow overflow;
+    /** Whether there may be changes on disk. At the start those from before. */
+    private volatile boolean stored = true;
+    /** region id → current baseline version, so that logging a block needs no query */
+    private final Map<Integer, Integer> baselineVersions = new ConcurrentHashMap<>();
     private final Set<YearMonth> ensuredPartitions;
 
     private BlockLogDAO blockLogDAO;
@@ -64,13 +73,13 @@ public class BlockLogManager extends EDatabaseManager {
     private Thread batchProcessorThread;
 
     public BlockLogManager(Factions plugin, BedrockDBConnection connection) {
-        super(connection, new ThreadPoolExecutor(2, 4, 60L, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>()));
+        super(connection, Executors.newFixedThreadPool(THREADS, Thread.ofPlatform().name("Factions-BlockLog-", 1).factory()));
         this.plugin = plugin;
         this.blockQueue = new ConcurrentLinkedQueue<>();
         this.queueSize = new AtomicLong(0);
         this.shuttingDown = new AtomicBoolean(false);
         this.externalEditLoggingSuppressionDepth = new AtomicInteger(0);
-        this.emergencyBufferFile = new File(plugin.getDataFolder(), "blocklog_emergency_buffer.dat");
+        this.overflow = new BlockLogOverflow(plugin.getDataFolder().toPath().resolve("blocklog-overflow"));
         this.ensuredPartitions = ConcurrentHashMap.newKeySet();
     }
 
@@ -221,6 +230,8 @@ public class BlockLogManager extends EDatabaseManager {
             this.regionBaselineDAO = getDao(RegionBaselineDAO.class);
             this.renaturationProgressDAO = getDao(RenaturationProgressDAO.class);
 
+            regionBaselineDAO.getCurrentVersions().forEach(version -> baselineVersions.put(version.regionId(), version.version()));
+
             startBatchProcessor();
             ready = true;
             FLogger.REGION.log("BlockLogManager initialized and batch processor started");
@@ -234,23 +245,34 @@ public class BlockLogManager extends EDatabaseManager {
         return ready;
     }
 
+    /** The current baseline version of a region, 0 if it has none. From memory, for any thread. */
+    public int getBaselineVersion(int regionId) {
+        return baselineVersions.getOrDefault(regionId, 0);
+    }
+
+    /** Has to follow every change of the version in the database. */
+    void setBaselineVersion(int regionId, int version) {
+        baselineVersions.put(regionId, version);
+    }
+
     /**
      * Queues a block change for logging.
      *
      * @param change The block change to log
      */
     public void logBlockChange(BlockChange change) {
+        log(new LoggedChange(change));
+    }
+
+    private void log(LoggedChange change) {
         if (shuttingDown.get()) {
             FLogger.ERROR.log("Cannot log block change - system is shutting down");
             return;
         }
 
-        long currentSize = queueSize.incrementAndGet();
         blockQueue.offer(change);
-
-        if (currentSize > MAX_QUEUE_SIZE) {
-            FLogger.ERROR.log("Block log queue exceeded maximum size (" + MAX_QUEUE_SIZE + "), writing to emergency buffer");
-            writeToEmergencyBuffer();
+        if (queueSize.incrementAndGet() > MAX_QUEUE_SIZE && overflowing.compareAndSet(false, true)) {
+            asyncExecutor.execute(this::storeOverflow);
         }
     }
 
@@ -272,16 +294,10 @@ public class BlockLogManager extends EDatabaseManager {
      */
     public void logPlace(int regionId, int x, int y, int z, String worldName,
                          byte[] oldBlockData, byte[] newBlockData,
-                         UUID causeUuid, String causeName, int baselineVersion) {
-        int oldId = palette.getOrCreate(oldBlockData);
-        int newId = palette.getOrCreate(newBlockData);
-        BlockChange change = new BlockChange(
-                0, regionId, x, y, z, worldName,
-                oldId, newId,
-                ChangeType.PLAYER_PLACE, causeUuid, causeName,
-                Timestamp.from(Instant.now()), baselineVersion
-        );
-        logBlockChange(change);
+                         UUID causeUuid, String causeName) {
+        log(new LoggedChange(new BlockChange(regionId, x, y, z, worldName, BlockPalette.AIR_ID, BlockPalette.AIR_ID,
+                ChangeType.PLAYER_PLACE, causeUuid, causeName, Timestamp.from(Instant.now()), getBaselineVersion(regionId)),
+                oldBlockData, newBlockData));
     }
 
     /**
@@ -289,16 +305,19 @@ public class BlockLogManager extends EDatabaseManager {
      */
     public void logBreak(int regionId, int x, int y, int z, String worldName,
                         byte[] oldBlockData, byte[] newBlockData,
-                        UUID causeUuid, String causeName, int baselineVersion) {
-        int oldId = palette.getOrCreate(oldBlockData);
-        int newId = palette.getOrCreate(newBlockData);
-        BlockChange change = new BlockChange(
-                0, regionId, x, y, z, worldName,
-                oldId, newId,
-                ChangeType.PLAYER_BREAK, causeUuid, causeName,
-                Timestamp.from(Instant.now()), baselineVersion
-        );
-        logBlockChange(change);
+                        UUID causeUuid, String causeName) {
+        log(new LoggedChange(new BlockChange(regionId, x, y, z, worldName, BlockPalette.AIR_ID, BlockPalette.AIR_ID,
+                ChangeType.PLAYER_BREAK, causeUuid, causeName, Timestamp.from(Instant.now()), getBaselineVersion(regionId)),
+                oldBlockData, newBlockData));
+    }
+
+    /**
+     * Logs a block that was blown up.
+     */
+    public void logExplosion(int regionId, int x, int y, int z, String worldName, byte[] oldBlockData, String causeName) {
+        log(new LoggedChange(new BlockChange(regionId, x, y, z, worldName, BlockPalette.AIR_ID, BlockPalette.AIR_ID,
+                ChangeType.EXPLOSION, null, causeName, Timestamp.from(Instant.now()), getBaselineVersion(regionId)),
+                oldBlockData, null));
     }
 
     /**
@@ -309,23 +328,34 @@ public class BlockLogManager extends EDatabaseManager {
             FLogger.REGION.log("Batch processor thread started");
             long lastBatch = System.currentTimeMillis();
 
-            while (!shuttingDown.get() || !blockQueue.isEmpty()) {
+            while (!shuttingDown.get()) {
                 try {
                     long now = System.currentTimeMillis();
-                    long timeSinceLastBatch = now - lastBatch;
+                    boolean due = now - lastBatch >= BATCH_INTERVAL_MS;
                     long queueCount = queueSize.get();
 
                     // Process batch if we hit size threshold or time threshold
-                    if (queueCount >= BATCH_SIZE || (queueCount > 0 && timeSinceLastBatch >= BATCH_INTERVAL_MS)) {
-                        processBatch();
+                    if (due && queueCount > 0 || queueCount >= BATCH_SIZE) {
+                        boolean written = processBatch();
                         lastBatch = now;
+                        if (!written) {
+                            Thread.sleep(BATCH_INTERVAL_MS);
+                        }
+                    } else if (due && stored) {
+                        lastBatch = now;
+                        stored = false;
+                        boolean more = true;
+                        try {
+                            more = writeOverflow();
+                        } finally {
+                            stored |= more;
+                        }
                     }
 
                     // Sleep for a bit to avoid spinning
                     Thread.sleep(100);
                 } catch (InterruptedException e) {
-                    FLogger.ERROR.log("Batch processor interrupted: " + e.getMessage());
-                    Thread.currentThread().interrupt();
+                    // On shutdown, the rest is written there.
                     break;
                 } catch (Exception e) {
                     FLogger.ERROR.log("Error in batch processor: " + e.getMessage());
@@ -335,99 +365,145 @@ public class BlockLogManager extends EDatabaseManager {
 
             FLogger.REGION.log("Batch processor thread stopped");
         }, "BlockLog-BatchProcessor");
-
-        batchProcessorThread.setDaemon(false); // Important: don't make this daemon so it can finish on shutdown
         batchProcessorThread.start();
     }
 
     /**
      * Processes a batch of block changes from the queue.
+     *
+     * @return false if the database did not take it. The changes are back in the queue then
      */
-    private void processBatch() {
-        List<BlockChange> batch = new ArrayList<>(BATCH_SIZE);
-        int count = 0;
-
-        // Drain up to BATCH_SIZE items from queue
-        while (count < BATCH_SIZE && !blockQueue.isEmpty()) {
-            BlockChange change = blockQueue.poll();
-            if (change != null) {
-                batch.add(change);
-                queueSize.decrementAndGet();
-                count++;
-            }
-        }
-
+    private boolean processBatch() {
+        List<LoggedChange> batch = take(BATCH_SIZE);
         if (batch.isEmpty()) {
-            return;
+            return true;
         }
-
-        // Insert batch
         try {
-            jdbi.useHandle(handle -> {
-                ensurePartitionsForBatch(handle, batch);
-                BlockLogDAO dao = handle.attach(BlockLogDAO.class);
-                dao.batchInsert(batch);
-            });
+            insert(batch);
             FLogger.REGION.log("Processed batch of " + batch.size() + " block changes");
+            return true;
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to insert batch of " + batch.size() + " block changes: " + e.getMessage());
             e.printStackTrace();
             // Re-queue the failed changes
             blockQueue.addAll(batch);
             queueSize.addAndGet(batch.size());
+            return false;
         }
     }
 
-    /**
-     * Writes the current queue to an emergency buffer file on disk.
-     */
-    private void writeToEmergencyBuffer() {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(emergencyBufferFile, true))) {
-            List<BlockChange> overflow = new ArrayList<>();
-            // Drain excess items
-            while (queueSize.get() > MAX_QUEUE_SIZE / 2) {
-                BlockChange change = blockQueue.poll();
-                if (change != null) {
-                    overflow.add(change);
-                    queueSize.decrementAndGet();
-                }
+    private List<LoggedChange> take(long limit) {
+        List<LoggedChange> changes = new ArrayList<>();
+        LoggedChange change;
+        while (changes.size() < limit && (change = blockQueue.poll()) != null) {
+            changes.add(change);
+            queueSize.decrementAndGet();
+        }
+        return changes;
+    }
+
+    /** All or nothing. */
+    private void insert(List<LoggedChange> changes) {
+        List<BlockChange> resolved = new ArrayList<>(changes.size());
+        for (LoggedChange change : changes) {
+            resolved.add(change.resolve(palette::getOrCreate));
+        }
+        jdbi.useHandle(handle -> ensurePartitionsForBatch(handle, resolved));
+        jdbi.useTransaction(handle -> {
+            BlockLogDAO dao = handle.attach(BlockLogDAO.class);
+            for (int from = 0; from < resolved.size(); from += BATCH_SIZE) {
+                dao.batchInsert(resolved.subList(from, Math.min(from + BATCH_SIZE, resolved.size())));
             }
-            oos.writeObject(overflow);
-            FLogger.REGION.log("Wrote " + overflow.size() + " block changes to emergency buffer");
+        });
+    }
+
+    /**
+     * Moves half of the queue to the disk, if the database is slower than the changes come in.
+     */
+    private void storeOverflow() {
+        try {
+            while (queueSize.get() > MAX_QUEUE_SIZE) {
+                store(take(MAX_QUEUE_SIZE / 2));
+            }
         } catch (IOException e) {
-            FLogger.ERROR.log("Failed to write emergency buffer: " + e.getMessage());
-            e.printStackTrace();
+            FLogger.ERROR.log("Failed to store block changes on disk, keeping them in memory: " + e.getMessage());
+        } finally {
+            overflowing.set(false);
+        }
+    }
+
+    private void store(List<LoggedChange> changes) throws IOException {
+        try {
+            overflow.store(changes);
+            stored = true;
+            FLogger.REGION.log("Stored " + changes.size() + " block changes on disk until the database can take them");
+        } catch (IOException e) {
+            blockQueue.addAll(changes);
+            queueSize.addAndGet(changes.size());
+            throw e;
         }
     }
 
     /**
-     * Shuts down the block log manager gracefully.
+     * Writes the oldest changes that were stored on disk to the database.
+     *
+     * @return true if there may be more
+     */
+    private boolean writeOverflow() throws IOException {
+        Path file = overflow.oldest();
+        if (file == null) {
+            return false;
+        }
+        List<LoggedChange> changes;
+        try {
+            changes = overflow.read(file);
+        } catch (IOException e) {
+            FLogger.ERROR.log("Could not read the block changes in " + file + ": " + e.getMessage());
+            overflow.setAside(file);
+            return true;
+        }
+        insert(changes);
+        overflow.remove(file);
+        FLogger.REGION.log("Wrote " + changes.size() + " block changes from the disk to the database");
+        return true;
+    }
+
+    /**
+     * Shuts down the block log manager gracefully. What the database does not take in time is stored on disk for the next start.
      */
     public void shutdown() {
         FLogger.REGION.log("Shutting down BlockLogManager...");
         shuttingDown.set(true);
+        long deadline = System.currentTimeMillis() + SHUTDOWN_LIMIT_MS;
+        ExecutorService executor = (ExecutorService) asyncExecutor;
+        executor.shutdown();
+        try {
+            // Not interrupted, as that could break a batch that is just being written.
+            if (batchProcessorThread != null) {
+                batchProcessorThread.join(SHUTDOWN_LIMIT_MS);
+            }
+            executor.awaitTermination(Math.max(1, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
 
-        // Wait for batch processor to finish
-        if (batchProcessorThread != null && batchProcessorThread.isAlive()) {
+        if (!blockQueue.isEmpty()) {
+            FLogger.REGION.log("Processing remaining " + queueSize.get() + " block changes before shutdown");
+        }
+        boolean written = true;
+        while (written && !blockQueue.isEmpty() && System.currentTimeMillis() < deadline) {
+            written = processBatch();
+        }
+        if (!blockQueue.isEmpty()) {
             try {
-                batchProcessorThread.join(30000); // Wait up to 30 seconds
-                if (batchProcessorThread.isAlive()) {
-                    FLogger.ERROR.log("Batch processor thread did not finish in time, forcing shutdown");
-                }
-            } catch (InterruptedException e) {
-                FLogger.ERROR.log("Interrupted while waiting for batch processor: " + e.getMessage());
-                Thread.currentThread().interrupt();
+                store(take(Long.MAX_VALUE));
+            } catch (IOException e) {
+                FLogger.ERROR.log("Lost " + queueSize.get() + " block changes on shutdown: " + e.getMessage());
             }
         }
 
-        // Process any remaining items in queue
-        if (!blockQueue.isEmpty()) {
-            FLogger.REGION.log("Processing remaining " + queueSize.get() + " block changes before shutdown");
-            processBatch();
-        }
-
         close();
-        FLogger.REGION.log("BlockLogManager shut down successfully");
+        FLogger.REGION.log("BlockLogManager shut down");
     }
 
     private void ensurePartitionsForBatch(Handle handle, List<BlockChange> batch) {

@@ -2,11 +2,13 @@ package de.erethon.factions.blocklog.dao;
 
 import de.erethon.factions.blocklog.model.RegionBaseline;
 import org.jdbi.v3.sqlobject.config.RegisterBeanMapper;
+import org.jdbi.v3.sqlobject.config.RegisterConstructorMapper;
 import org.jdbi.v3.sqlobject.customizer.Bind;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 
 import java.sql.Timestamp;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -89,6 +91,13 @@ public interface RegionBaselineDAO {
         WHERE region_id = :regionId
         """)
     Optional<Integer> getCurrentVersion(@Bind("regionId") int regionId);
+
+    record CurrentVersion(int regionId, int version) {
+    }
+
+    @RegisterConstructorMapper(CurrentVersion.class)
+    @SqlQuery("SELECT region_id AS regionId, current_version AS version FROM region_baseline")
+    List<CurrentVersion> getCurrentVersions();
 
     /**
      * Checks if a region has a baseline.

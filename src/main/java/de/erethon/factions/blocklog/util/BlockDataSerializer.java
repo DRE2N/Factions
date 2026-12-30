@@ -14,7 +14,7 @@ import net.minecraft.world.level.storage.TagValueInput;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
+import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.block.data.CraftBlockData;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.slf4j.Logger;
@@ -24,6 +24,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -37,6 +41,7 @@ import java.util.zip.GZIPOutputStream;
 public class BlockDataSerializer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BlockDataSerializer.class);
+    private static final Map<BlockState, byte[]> STATES = new ConcurrentHashMap<>();
 
     /**
      * Serializes a block to compressed NBT data.
@@ -45,7 +50,24 @@ public class BlockDataSerializer {
      * @return Gzipped NBT data as byte array
      */
     public static byte[] serializeBlock(Block block) {
-        return serializeBlockState(block.getState());
+        BlockState state = ((CraftBlock) block).getBlockState();
+        return state.hasBlockEntity() ? serializeBlockState(block.getState()) : serializeState(state);
+    }
+
+    /** The data of a state without a block entity. It is always the same, so it is only compressed once. Not to be changed. */
+    private static byte[] serializeState(BlockState state) {
+        return STATES.computeIfAbsent(state, key -> {
+            try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                 GZIPOutputStream gzos = new GZIPOutputStream(baos);
+                 DataOutputStream dos = new DataOutputStream(gzos)) {
+                NbtIo.write(NbtUtils.writeBlockState(key), dos);
+                dos.writeBoolean(false);
+                gzos.finish();
+                return baos.toByteArray();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
     }
 
     /**
@@ -56,6 +78,10 @@ public class BlockDataSerializer {
      * @return Gzipped NBT data as byte array
      */
     public static byte[] serializeBlockState(org.bukkit.block.BlockState blockState) {
+        // CraftBlockEntityState holds a snapshot of the tile entity
+        if (!(blockState instanceof org.bukkit.craftbukkit.block.CraftBlockEntityState<?> craftBEState)) {
+            return serializeState(((org.bukkit.craftbukkit.block.CraftBlockState) blockState).getHandle());
+        }
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
              GZIPOutputStream gzos = new GZIPOutputStream(baos);
              DataOutputStream dos = new DataOutputStream(gzos)) {
@@ -65,15 +91,8 @@ public class BlockDataSerializer {
 
             NbtIo.write(NbtUtils.writeBlockState(nmsState), dos);
 
-            // Check for block entity from the snapshot
-            // CraftBlockEntityState holds a snapshot of the tile entity
-            if (blockState instanceof org.bukkit.craftbukkit.block.CraftBlockEntityState<?> craftBEState) {
-                dos.writeBoolean(true);
-                CompoundTag blockEntityTag = craftBEState.getSnapshotNBT();
-                NbtIo.write(blockEntityTag, dos);
-            } else {
-                dos.writeBoolean(false);
-            }
+            dos.writeBoolean(true);
+            NbtIo.write(craftBEState.getSnapshotNBT(), dos);
 
             gzos.finish();
             return baos.toByteArray();
@@ -89,22 +108,12 @@ public class BlockDataSerializer {
      * into the same compressed format used by the palette.
      */
     public static byte[] serializeBlockDataString(String blockDataString) {
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-             GZIPOutputStream gzos = new GZIPOutputStream(baos);
-             DataOutputStream dos = new DataOutputStream(gzos)) {
-
-            if (blockDataString == null || blockDataString.isBlank() || "minecraft:air".equals(blockDataString)) {
-                return new byte[0];
-            }
-
-            BlockData bukkitData = Bukkit.createBlockData(blockDataString);
-            BlockState nmsState = ((CraftBlockData) bukkitData).getState();
-
-            NbtIo.write(NbtUtils.writeBlockState(nmsState), dos);
-            dos.writeBoolean(false); // WorldEdit hook does not track block-entity NBT in this path.
-
-            gzos.finish();
-            return baos.toByteArray();
+        if (blockDataString == null || blockDataString.isBlank() || "minecraft:air".equals(blockDataString)) {
+            return new byte[0];
+        }
+        try {
+            // WorldEdit hook does not track block-entity NBT in this path.
+            return serializeState(((CraftBlockData) Bukkit.createBlockData(blockDataString)).getState());
         } catch (Exception e) {
             return new byte[0];
         }

@@ -212,7 +212,6 @@ public class BlockLogRollbackCommand extends FCommand {
 
     private void executeRollbackBatches(Player player, List<BlockChange> sorted) {
         BlockPalette palette = Factions.getInstance().getBlockLogManager().getPalette();
-        Map<Integer, Integer> baselineVersionCache = new HashMap<>();
 
         final int batchSize = 50;
         final int[] state = {0, 0}; // [index, failed]
@@ -238,11 +237,6 @@ public class BlockLogRollbackCommand extends FCommand {
                         location.getBlock().setType(org.bukkit.Material.AIR, false);
                     }
 
-                    int baselineVersion = baselineVersionCache.computeIfAbsent(change.regionId(), regionId ->
-                            Factions.getInstance().getBlockLogManager().getRegionBaselineDAO()
-                                    .getCurrentVersion(regionId)
-                                    .orElse(0));
-
                     Factions.getInstance().getBlockLogManager().logBlockChange(
                             new BlockChange(
                                     change.regionId(),
@@ -256,7 +250,7 @@ public class BlockLogRollbackCommand extends FCommand {
                                     player.getUniqueId(),
                                     player.getName(),
                                     new java.sql.Timestamp(System.currentTimeMillis()),
-                                    baselineVersion
+                                    Factions.getInstance().getBlockLogManager().getBaselineVersion(change.regionId())
                             )
                     );
                 } catch (Exception e) {

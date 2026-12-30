@@ -183,6 +183,7 @@ public class BaselineManager {
                                 blockLogManager.getRegionBaselineDAO().ensureExists(region.getId());
                                 blockLogManager.getRegionBaselineDAO()
                                         .updateVersion(region.getId(), newVersion, schematicPath);
+                                blockLogManager.setBaselineVersion(region.getId(), newVersion);
                                 blockLogManager.getRegionBaselineDAO()
                                         .addToHistory(region.getId(), newVersion, schematicPath,
                                                 "Applied via map update session");
@@ -406,6 +407,7 @@ public class BaselineManager {
             blockLogManager.getRegionBaselineDAO()
                     .updateVersion(region.getId(), newVersion, schematicPath);
         }
+        blockLogManager.setBaselineVersion(region.getId(), newVersion);
         blockLogManager.getRegionBaselineDAO()
                 .addToHistory(region.getId(), newVersion, schematicPath, notes);
     }

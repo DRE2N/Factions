@@ -185,10 +185,6 @@ public class FaweBlockLogBridge {
                 }
 
                 ChangeType type = newId == BlockPalette.AIR_ID ? ChangeType.PLAYER_BREAK : ChangeType.PLAYER_PLACE;
-                int baselineVersion = blockLogManager.getRegionBaselineDAO()
-                        .getCurrentVersion(region.getId())
-                        .orElse(0);
-
                 blockLogManager.logBlockChange(new BlockChange(
                         region.getId(),
                         change.x(),
@@ -201,7 +197,7 @@ public class FaweBlockLogBridge {
                         actorUuid,
                         actorName,
                         Timestamp.from(Instant.now()),
-                        baselineVersion
+                        blockLogManager.getBaselineVersion(region.getId())
                 ));
                 written++;
             }
