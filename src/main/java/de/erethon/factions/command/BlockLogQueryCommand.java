@@ -38,6 +38,8 @@ public class BlockLogQueryCommand extends FCommand {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault());
 
+    private static final int MAXIMUM_ROWS = 50_000;
+
     public BlockLogQueryCommand() {
         setCommand("query");
         setAliases("q", "search", "lookup", "l");
@@ -59,17 +61,22 @@ public class BlockLogQueryCommand extends FCommand {
                 Factions factions = Factions.getInstance();
                 BlockPalette palette = factions.getBlockLogManager().getPalette();
 
-                // Fetch all matching rows (no DB-level pagination) so we can
-                // collapse them first, then paginate by display lines.
-                BlockLogFilter fetchFilter = filter.withNoLimit();
+                // Without the pages, as the rows are collapsed first and the pages count
+                // the lines that are left. The limit keeps a broad query from filling the memory.
+                BlockLogFilter fetchFilter = filter.withRowLimit(MAXIMUM_ROWS);
                 List<BlockChange> allChanges = palette.getJdbi()
                         .withHandle(new BlockLogQueryBuilder(fetchFilter)::execute);
 
                 // Collapse on the async thread so the main thread only does chat I/O
                 List<CollapsedEntry> allCollapsed = collapseEntries(allChanges, palette);
 
-                Bukkit.getScheduler().runTask(factions, () ->
-                        displayResults(sender, allCollapsed, filter));
+                Bukkit.getScheduler().runTask(factions, () -> {
+                    displayResults(sender, allCollapsed, filter);
+                    if (allChanges.size() >= MAXIMUM_ROWS) {
+                        sender.sendMessage(Component.text("Only the " + (filter.ascending() ? "oldest " : "newest ") + MAXIMUM_ROWS
+                                + " changes were searched. Add more filters to find others.", NamedTextColor.GRAY));
+                    }
+                });
             } catch (Exception e) {
                 Bukkit.getScheduler().runTask(Factions.getInstance(), () ->
                         sender.sendMessage(Component.text("Error querying block log: " + e.getMessage(), NamedTextColor.RED)));

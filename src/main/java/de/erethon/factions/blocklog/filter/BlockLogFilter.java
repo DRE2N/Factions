@@ -68,16 +68,16 @@ public record BlockLogFilter(
     }
 
     /**
-     * Returns a new filter with no limit or offset applied (fetches all matching rows).
+     * Returns a new filter without the offset that fetches up to this many rows.
      * Used when pagination needs to happen after collapsing display lines.
      */
-    public BlockLogFilter withNoLimit() {
+    public BlockLogFilter withRowLimit(int rows) {
         return new BlockLogFilter(
                 players, excludedPlayers, radius,
                 centerX, centerY, centerZ, centerWorld,
                 selMinX, selMinY, selMinZ, selMaxX, selMaxY, selMaxZ, selWorld,
                 world, since, before, blocks, excludedBlocks,
-                regionName, regionId, changeTypes, Integer.MAX_VALUE, 0, ascending, rawArgs
+                regionName, regionId, changeTypes, rows, 0, ascending, rawArgs
         );
     }
 
