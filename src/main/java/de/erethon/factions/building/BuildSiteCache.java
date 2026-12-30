@@ -3,15 +3,21 @@ package de.erethon.factions.building;
 import de.erethon.factions.Factions;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.block.Chest;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.HashMap;
@@ -28,6 +34,7 @@ public class BuildSiteCache implements Listener {
 
     private final HashMap<String, BuildSite> sites = new HashMap<>();
     private final HashMap<Long, Set<BuildSite>> chunkCache = new HashMap<>();
+    private final ContainerIndex<BuildSite> containers = new ContainerIndex<>();
 
     public BuildSiteCache(File cacheFolder) {
         this.cacheFolder = cacheFolder;
@@ -86,17 +93,37 @@ public class BuildSiteCache implements Listener {
         return sites.containsKey(uuid.toString());
     }
 
+    /** Remembers which chests belong to a site. Clicks and closing are handled here, sites are no listeners themselves. */
+    void setContainers(@NotNull BuildSite site, @Nullable Location input, @Nullable Location output) {
+        containers.set(site, position(input), position(output));
+    }
+
+    private static @Nullable ContainerIndex.Position position(@Nullable Location location) {
+        return location == null || location.getWorld() == null ? null
+                : new ContainerIndex.Position(location.getWorld().getUID(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    private @Nullable BuildSite getByContainer(@NotNull Block block) {
+        return containers.get(new ContainerIndex.Position(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ()));
+    }
+
     @EventHandler
     private void onPlayerInteract(PlayerInteractEvent event) {
-        if (event.getClickedBlock() == null) {
+        Block block = event.getClickedBlock();
+        BuildSite site = block == null ? null : getByContainer(block);
+        if (site != null) {
+            site.onContainerClick(block);
+        }
+    }
+
+    @EventHandler
+    private void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getInventory().getHolder(false) instanceof Chest chest)) {
             return;
         }
-        Set<BuildSite> sites = chunkCache.get(event.getClickedBlock().getChunk().getChunkKey());
-        if (sites == null) {
-            return;
-        }
-        for (BuildSite site : sites) {
-            site.handleContainerInteract(event);
+        BuildSite site = getByContainer(chest.getBlock());
+        if (site != null) {
+            site.onContainerClose(chest.getBlock());
         }
     }
 

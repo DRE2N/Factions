@@ -36,12 +36,7 @@ import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.Cancellable;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.HandlerList;
-import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -68,7 +63,7 @@ import java.util.function.Predicate;
 /**
  * @author Malfrador
  */
-public class BuildSite extends YamlConfiguration implements Listener {
+public class BuildSite extends YamlConfiguration {
 
     Factions plugin = Factions.get();
     BuildingManager buildingManager = plugin.getBuildingManager();
@@ -1327,33 +1322,19 @@ public class BuildSite extends YamlConfiguration implements Listener {
     // Event handlers
     //
 
-    @EventHandler
-    private void onInteract(PlayerInteractEvent event) {
-        handleContainerInteract(event);
-    }
-
-    public void handleContainerInteract(@NotNull PlayerInteractEvent event) {
-        if (event.getClickedBlock() == null || !isContainerBlock(event.getClickedBlock())) {
-            return;
-        }
-        if (event.getClickedBlock().getLocation().equals(inputChestLocation)) {
-            Bukkit.getPluginManager().registerEvents(this, plugin);
+    /** Called when a player clicks one of the chests, before it opens. */
+    void onContainerClick(@NotNull Block chest) {
+        if (isSameBlock(chest.getLocation(), inputChestLocation)) {
             syncInputChestToBuffer();
-            return;
-        }
-        if (event.getClickedBlock().getLocation().equals(outputChestLocation)) {
-            Bukkit.getPluginManager().registerEvents(this, plugin);
+        } else if (isSameBlock(chest.getLocation(), outputChestLocation)) {
             pushOutputBufferToChest();
         }
     }
 
-    @EventHandler
-    private void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder(false) instanceof Chest chest && isContainerBlock(chest.getBlock())) {
-            if (isSameBlock(chest.getLocation(), inputChestLocation)) {
-                syncInputChestToBuffer();
-            }
-            HandlerList.unregisterAll(this);
+    /** Called when a player closes one of the chests. */
+    void onContainerClose(@NotNull Block chest) {
+        if (isSameBlock(chest.getLocation(), inputChestLocation)) {
+            syncInputChestToBuffer();
         }
     }
 
@@ -1658,6 +1639,7 @@ public class BuildSite extends YamlConfiguration implements Listener {
                 getNamedPositions().put("output_chest", outputChestLocation);
             }
         }
+        plugin.getBuildSiteCache().setContainers(this, inputChestLocation, outputChestLocation);
         ensureLoadedContainer(inputChestLocation, Material.TRAPPED_CHEST, Component.translatable("factions.building.common.input_chest"));
         ensureLoadedContainer(outputChestLocation, Material.CHEST, Component.translatable("factions.building.common.output_chest"));
         syncLoadedContainers();
