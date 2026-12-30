@@ -84,7 +84,7 @@ public class Region extends FLegalEntity {
             owner.removeRegion(this);
         }
         regionCache.removeRegion(this);
-        return file.delete();
+        return plugin.getDatabaseManager().deleteFile(file);
     }
 
     /* Serialization */

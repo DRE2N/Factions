@@ -41,6 +41,8 @@ public class ReloadCommand extends FCommand {
                 sender.sendMessage(FMessage.CMD_RELOAD_ALL_END.message(String.valueOf(end - start)));
             }
             case "caches" -> {
+                plugin.getPendingSaves().flush();
+                plugin.getDatabaseManager().awaitFiles();
                 plugin.initializeCaches();
                 plugin.loadCaches();
                 sender.sendMessage(FMessage.CMD_RELOAD_CACHES.message());

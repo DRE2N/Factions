@@ -1886,7 +1886,7 @@ public class BuildSite extends YamlConfiguration {
             set("additionalData." + entry.getKey(), entry.getValue());
         }
         set("outputItems", null);
-        plugin.getDatabaseManager().saveBuildSite(this, saveToString());
+        plugin.getDatabaseManager().saveBuildSite(this);
     }
 }
 

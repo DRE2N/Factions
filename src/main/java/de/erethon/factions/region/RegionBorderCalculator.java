@@ -24,6 +24,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Calculates region borders (polygons) and neighbor relationships.
@@ -38,7 +39,9 @@ public class RegionBorderCalculator {
     private final Factions plugin;
     private final File cacheFolder;
 
-    private final Map<UUID, WorldBorderData> worldBorderData = new HashMap<>();
+    private final Map<UUID, WorldBorderData> worldBorderData = new ConcurrentHashMap<>();
+    /** Worlds with borders that are not in the files yet. */
+    private final Set<UUID> changed = ConcurrentHashMap.newKeySet();
 
     public RegionBorderCalculator(@NotNull Factions plugin, @NotNull File cacheFolder) {
         this.plugin = plugin;
@@ -68,6 +71,9 @@ public class RegionBorderCalculator {
 
     public void saveCache() {
         for (Map.Entry<UUID, WorldBorderData> entry : worldBorderData.entrySet()) {
+            if (!changed.remove(entry.getKey())) {
+                continue;
+            }
             try {
                 saveToFile(getCacheFile(entry.getKey()), entry.getValue());
             } catch (IOException e) {
@@ -185,6 +191,7 @@ public class RegionBorderCalculator {
             WorldBorderData worldData = worldBorderData.computeIfAbsent(
                     region.getWorldId(), WorldBorderData::new);
             worldData.regionData.put(region.getId(), borderData);
+            changed.add(region.getWorldId());
 
             // Update neighbors on main thread
             plugin.getServer().getScheduler().runTask(plugin, () -> {

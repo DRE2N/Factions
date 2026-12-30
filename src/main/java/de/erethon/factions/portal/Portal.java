@@ -120,7 +120,7 @@ public class Portal extends EConfig {
     public void saveData() {
         locations.forEach((alliance, location) -> config.set("locations." + alliance.getId(), location));
         config.set("conditions", conditions.stream().map(PortalCondition::getName).toList());
-        save();
+        Factions.get().getDatabaseManager().saveFile(file, config);
     }
 
     /* Getters and setters */

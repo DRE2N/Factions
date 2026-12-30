@@ -80,6 +80,7 @@ public class RegionCache extends FEntityCache<Region> {
             claimable.getOwner().removeRegion(region);
         }
         removeRegion(region);
+        Factions.get().getDatabaseManager().awaitFiles(); // It is read again from there
         Region reloaded = createRegionForState(region.getType(), region.getMode(), region.isClaimable(), region.getFile());
         cache.put(reloaded.getId(), reloaded);
         reloaded.load();

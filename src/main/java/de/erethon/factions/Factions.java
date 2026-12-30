@@ -83,6 +83,7 @@ import de.erethon.factions.statistic.FStatistics;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.buildpalette.BuildPaletteManager;
 import de.erethon.bedrock.misc.FileUtil;
+import de.erethon.factions.data.PendingSaves;
 import de.erethon.factions.economy.AccountBook;
 import de.erethon.factions.economy.TycheBank;
 import de.erethon.factions.util.DataBackups;
@@ -120,6 +121,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -221,6 +223,7 @@ public final class Factions extends EPlugin {
     /* Tasks */
     private BukkitTask backupTask;
     private BukkitTask saveDataTask;
+    private BukkitTask pendingSavesTask;
     private BukkitTask updateStatisticsTask;
     private BukkitTask webCacheUpdateTask;
 
@@ -302,6 +305,7 @@ public final class Factions extends EPlugin {
                 getLogger().severe("The economy did not take all bookings in time.");
             }
         });
+        shutDown("last changes", pendingSaves, PendingSaves::flush);
         shutDown("database", databaseManager, FDatabaseManager::close);
         FLogger.closeWriter();
     }
@@ -325,6 +329,13 @@ public final class Factions extends EPlugin {
     private de.erethon.factions.economy.contract.TownContracts townContracts;
     private de.erethon.factions.economy.project.TownProjects townProjects;
     private AtmosphereService atmosphereService;
+    /** For the regular saves, per tick. */
+    private static final long SAVE_NANOS = 1_000_000;
+    private final PendingSaves pendingSaves = new PendingSaves(error -> getLogger().log(Level.SEVERE, "Could not save something", error));
+
+    public @NotNull PendingSaves getPendingSaves() {
+        return pendingSaves;
+    }
 
     public DeadLandsService getDeadLandsService() {
         return deadLandsService;
@@ -1165,7 +1176,11 @@ public final class Factions extends EPlugin {
             saveDataTask.cancel();
         }
         long interval = fConfig.getAutoSaveInterval() * TickUtil.MINUTE;
-        saveDataTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::saveData, interval, interval);
+        saveDataTask = Bukkit.getScheduler().runTaskTimer(this, this::autosave, interval, interval);
+        if (pendingSavesTask != null) {
+            pendingSavesTask.cancel();
+        }
+        pendingSavesTask = Bukkit.getScheduler().runTaskTimer(this, () -> pendingSaves.tick(SAVE_NANOS), 1, 1);
     }
 
     public void runBackupTask() {
@@ -1212,8 +1227,37 @@ public final class Factions extends EPlugin {
         }
     }
 
-    public synchronized void saveData() {
+    /** Collects the state of everything on the main thread, a little per tick. Only what changed is written, in the background. */
+    private void autosave() {
         FLogger.DEBUG.log("Saving data...");
+        List<Runnable> saves = new ArrayList<>();
+        allianceCache.forEach(alliance -> saves.add(alliance::saveNow));
+        factionCache.forEach(faction -> saves.add(faction::saveNow));
+        for (RegionCache cache : regionManager) {
+            cache.forEach(region -> saves.add(() -> {
+                if (cache.getById(region.getId()) == region) { // It may have been deleted meanwhile
+                    region.saveNow();
+                }
+            }));
+        }
+        saves.add(databaseManager::saveAllRegionStates);
+        saves.addAll(fPlayerCache.saves());
+        saves.add(portalManager::saveAll);
+        saves.add(markerCache::saveAll);
+        saves.add(warHistory::saveAll);
+        saves.add(war::save);
+        pendingSaves.regular(saves);
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            regionBorderCalculator.saveCache();
+            FLogger.save();
+        });
+    }
+
+    /** Saves everything at once, for the shutdown. */
+    public void saveData() {
+        FLogger.DEBUG.log("Saving data...");
+        pendingSaves.cancelRegular();
+        pendingSaves.flush();
         // Each part on its own here too, as one broken faction must not cost the players and the war their data.
         shutDown("alliances", allianceCache, AllianceCache::saveAll);
         shutDown("factions", factionCache, FactionCache::saveAll);

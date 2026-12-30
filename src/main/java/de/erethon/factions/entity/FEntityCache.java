@@ -57,7 +57,7 @@ public abstract class FEntityCache<E extends FLegalEntity> implements Iterable<E
     public void saveAll() {
         for (E entity : List.copyOf(cache.values())) {
             try {
-                entity.saveData();
+                entity.saveNow();
             } catch (RuntimeException e) {
                 // One broken entry must not keep all others from being saved
                 Factions.get().getLogger().log(Level.SEVERE, "Could not save " + entity.getClass().getSimpleName() + " " + entity.getId(), e);

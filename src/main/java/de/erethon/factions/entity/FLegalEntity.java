@@ -83,7 +83,17 @@ public abstract class FLegalEntity extends EConfig implements FEntity {
 
     /* Serialisation */
 
+    /** Factions and alliances are saved with the next tick, as many things change several times in a row. */
     public void saveData() {
+        if (this instanceof de.erethon.factions.faction.Faction || this instanceof de.erethon.factions.alliance.Alliance) {
+            plugin.getPendingSaves().soon(this, this::saveNow);
+        } else {
+            saveNow();
+        }
+    }
+
+    /** Takes over the current state. It is written in the background. */
+    public void saveNow() {
         config.set("name", name);
         config.set("description", description);
         config.set("policies", policies.keySet().stream().map(policy -> policy.name() + ":" + policies.get(policy)).toList());
@@ -92,7 +102,7 @@ public abstract class FLegalEntity extends EConfig implements FEntity {
             plugin.getDatabaseManager().saveLegalEntity(this, config.saveToString());
             return;
         }
-        save();
+        plugin.getDatabaseManager().saveFile(file, config);
     }
 
     protected void saveEntities(@NotNull String key, @NotNull Collection<? extends FLegalEntity> entities) {

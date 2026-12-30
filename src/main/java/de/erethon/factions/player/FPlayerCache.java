@@ -18,6 +18,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -174,6 +175,17 @@ public class FPlayerCache extends UserCache<FPlayer> {
     @Override
     public void saveAll() {
         players.values().forEach(FPlayer::saveIfUsed);
+    }
+
+    /** One save per player, to be run one after the other. */
+    public @NotNull List<Runnable> saves() {
+        List<Runnable> saves = new ArrayList<>();
+        players.forEach((uuid, fPlayer) -> saves.add(() -> {
+            if (players.get(uuid) == fPlayer) { // Otherwise there may be a newer state already
+                fPlayer.saveIfUsed();
+            }
+        }));
+        return saves;
     }
 
     /* Events */

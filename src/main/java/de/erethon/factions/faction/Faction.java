@@ -479,6 +479,13 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     }
 
     @Override
+    public void saveNow() {
+        if (plugin.getFactionCache().getById(id) == this) { // Not if it was disbanded meanwhile
+            super.saveNow();
+        }
+    }
+
+    @Override
     protected void serializeData() {
         if (alliance == null) {
             FLogger.ERROR.log("Unable to save factions without alliance. Faction '" + id + "' will not be saved.");

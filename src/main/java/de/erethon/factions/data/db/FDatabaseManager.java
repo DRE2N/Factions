@@ -18,14 +18,27 @@ import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarHistory;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jdbi.v3.core.Jdbi;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -39,12 +52,14 @@ public class FDatabaseManager extends EDatabaseManager {
     private static final long SHUTDOWN_LIMIT = 60_000;
     private static final String FACTIONS = "f_factions", ALLIANCES = "f_alliance_state", PLAYERS = "f_players", BUILD_SITES = "f_build_sites",
             WAR = "f_war_state", CARAVANS = "f_active_caravan_routes", REGION_WARS = "f_region_war_state", NAMED = "f_named_state",
-            STRUCTURES = "f_war_structure_state", OWNERSHIP = "f_region_ownership", WAR_HISTORY = "f_war_history";
+            STRUCTURES = "f_war_structure_state", OWNERSHIP = "f_region_ownership", WAR_HISTORY = "f_war_history", FILES = "file";
 
     private final Factions plugin;
     private FStateDao stateDao;
     private java.util.Map<List<Object>, FStateDao.RegionState> regionStates;
     private CompletableFuture<Void> projectChanges = CompletableFuture.completedFuture(null);
+    /** What was saved last. */
+    private final Map<WriteQueue.Key, Object> saved = new ConcurrentHashMap<>();
     private final WriteQueue writes = new WriteQueue(asyncExecutor, 5000, message -> FLogger.ERROR.log(message));
 
     public FDatabaseManager(Factions plugin, BedrockDBConnection connection) {
@@ -273,7 +288,43 @@ public class FDatabaseManager extends EDatabaseManager {
 
     private void save(String table, Object id, Runnable write) {
         awaitReady();
-        writes.submit(new WriteQueue.Key(table, id), write);
+        WriteQueue.Key key = new WriteQueue.Key(table, id);
+        synchronized (saved) {
+            saved.remove(key);
+            writes.submit(key, write);
+        }
+    }
+
+    /**
+     * Saves only if the state is not the one that was saved last.
+     *
+     * @param state anything that is equal if nothing changed. It is kept in memory
+     */
+    private void saveIfChanged(String table, Object id, Object state, Runnable write) {
+        awaitReady();
+        WriteQueue.Key key = new WriteQueue.Key(table, id);
+        synchronized (saved) {
+            if (state.equals(saved.put(key, state))) {
+                return;
+            }
+            writes.submit(key, () -> {
+                try {
+                    write.run();
+                } catch (RuntimeException | LinkageError e) {
+                    saved.remove(key, state); // So that the next save tries it again, even if nothing changes until then
+                    throw e;
+                }
+            });
+        }
+    }
+
+    /** Stands for a long text without keeping it. */
+    private static String fingerprint(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // Every Java has it
+        }
     }
 
     /** Waits for what was saved before, so that nothing older is read. */
@@ -318,11 +369,12 @@ public class FDatabaseManager extends EDatabaseManager {
         int id = entity.getId();
         UUID uuid = entity.getUniqueId();
         String name = entity.getName(), description = entity.getDescription();
+        String print = fingerprint(name + "\n" + description + "\n" + state);
         if (entity instanceof Faction faction) {
             Integer alliance = faction.getAlliance() == null ? null : faction.getAlliance().getId();
-            save(FACTIONS, id, () -> stateDao.upsertFaction(id, uuid, alliance, name, description, state));
+            saveIfChanged(FACTIONS, id, print + alliance, () -> stateDao.upsertFaction(id, uuid, alliance, name, description, state));
         } else if (entity instanceof Alliance) {
-            save(ALLIANCES, id, () -> stateDao.upsertAlliance(id, uuid, name, description, state));
+            saveIfChanged(ALLIANCES, id, print, () -> stateDao.upsertAlliance(id, uuid, name, description, state));
         }
     }
 
@@ -357,9 +409,10 @@ public class FDatabaseManager extends EDatabaseManager {
         return states;
     }
 
-    public void saveBuildSite(BuildSite site, String state) {
+    public void saveBuildSite(BuildSite site) {
         UUID uuid = site.getUuid();
-        save(BUILD_SITES, uuid, () -> stateDao.upsertBuildSite(uuid, state));
+        SavedValues state = SavedValues.of(site);
+        saveIfChanged(BUILD_SITES, uuid, state, () -> stateDao.upsertBuildSite(uuid, state.toText()));
     }
 
     public Optional<String> loadWarState() {
@@ -368,7 +421,7 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public void saveWarState(String state) {
-        save(WAR, 1, () -> stateDao.upsertWarState(state));
+        saveIfChanged(WAR, 1, fingerprint(state), () -> stateDao.upsertWarState(state));
     }
 
     /** Saved states by player of everyone whose state was saved since the given time (logout, changes). */
@@ -390,7 +443,7 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public void saveActiveCaravanRoutesState(String state) {
-        save(CARAVANS, "active", () -> jdbi.useHandle(handle -> handle.createUpdate("""
+        saveIfChanged(CARAVANS, "active", fingerprint(state), () -> jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO f_active_caravan_routes (route_id, state, updated_at)
                 VALUES ('active', :state, NOW())
                 ON CONFLICT (route_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()
@@ -407,7 +460,7 @@ public class FDatabaseManager extends EDatabaseManager {
     public void saveRegionWarState(WarRegion region, String state) {
         UUID world = region.getWorldId();
         int id = region.getId();
-        save(REGION_WARS, List.of(world, id), () -> stateDao.upsertRegionWarState(world, id, state));
+        saveIfChanged(REGION_WARS, List.of(world, id), fingerprint(state), () -> stateDao.upsertRegionWarState(world, id, state));
     }
 
     /**
@@ -485,7 +538,7 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     private void saveRegionState(UUID world, int id, Integer owner, Integer alliance, double lastClaimingPrice) {
-        save(OWNERSHIP, List.of(world, id), () -> stateDao.upsertRegionState(world, id, owner, alliance, lastClaimingPrice));
+        saveIfChanged(OWNERSHIP, List.of(world, id), owner + "/" + alliance + "/" + lastClaimingPrice, () -> stateDao.upsertRegionState(world, id, owner, alliance, lastClaimingPrice));
     }
 
     /** Reads the states of all regions at once, for as long as the action takes. */
@@ -533,7 +586,7 @@ public class FDatabaseManager extends EDatabaseManager {
 
     public void saveWarHistoryEntry(WarHistory.Entry entry, String state) {
         long end = entry.getEndDate();
-        save(WAR_HISTORY, end, () -> stateDao.upsertWarHistory(end, state));
+        saveIfChanged(WAR_HISTORY, end, fingerprint(state), () -> stateDao.upsertWarHistory(end, state));
     }
 
     public List<TownContract> loadTownContracts() {
@@ -614,14 +667,43 @@ public class FDatabaseManager extends EDatabaseManager {
         return cfg;
     }
 
+    /** The trackers of the war are saved with their regions. */
     public void saveAllRegionStates() {
         for (RegionCache cache : plugin.getRegionManager()) {
             for (Region region : cache) {
                 saveRegionState(region);
-                if (region instanceof WarRegion warRegion) {
-                    saveRegionWarTracker(warRegion.getRegionalWarTracker());
-                }
             }
+        }
+    }
+
+    /* Files */
+
+    /** Replaces the content of a file in the background, if it changed since the last time. The values must not change any more. */
+    public void saveFile(File file, ConfigurationSection config) {
+        SavedValues state = SavedValues.of(config);
+        saveIfChanged(FILES, file, state, () -> replace(file.toPath(), state.toText()));
+    }
+
+    /** Waits until everything saved before is in the files. */
+    public void awaitFiles() {
+        awaitSaved(FILES);
+    }
+
+    public boolean deleteFile(File file) {
+        awaitSaved(FILES, file);
+        saved.remove(new WriteQueue.Key(FILES, file));
+        return file.delete();
+    }
+
+    /** Nobody ever sees half of a file, not even after a crash. */
+    private static void replace(Path file, String content) {
+        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(temporary, content);
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 }

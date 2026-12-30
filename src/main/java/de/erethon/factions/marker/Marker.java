@@ -2,6 +2,7 @@ package de.erethon.factions.marker;
 
 import com.google.gson.JsonObject;
 import de.erethon.bedrock.config.EConfig;
+import de.erethon.factions.Factions;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -89,21 +90,13 @@ public class Marker {
         for (Map.Entry<String, String> entry : descriptions.entrySet()) {
             descriptionsSection.set(entry.getKey(), entry.getValue());
         }
-        File parent = file.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
-        }
-        try {
-            section.save(file);
-        } catch (Exception e) {
-            FLogger.ERROR.log("Failed to save marker '" + id + "' to file: " + e.getMessage());
-        }
+        Factions.get().getDatabaseManager().saveFile(file, section);
     }
 
     public boolean delete() {
         FLogger.INFO.log("Deleting marker '" + id + "'...");
         markerCache.removeMarker(this);
-        return file.delete();
+        return Factions.get().getDatabaseManager().deleteFile(file);
     }
 
     public @NotNull JsonObject toJson() {
