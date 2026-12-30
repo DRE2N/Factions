@@ -27,6 +27,7 @@ public class RegeneratingMine extends BuildingEffect {
     private final Set<RegenEntry> regenEntries = new HashSet<>();
     private long lastRegen = 0;
     private final long regenInterval;
+    private final BukkitRunnable task;
 
     public RegeneratingMine(@NotNull BuildingEffectData effect, BuildSite site) {
         super(effect, site);
@@ -38,13 +39,18 @@ public class RegeneratingMine extends BuildingEffect {
         }
         loadEntriesFromConfig();
         regenInterval = effect.getConfig().getLong("regenInterval", 60) * 1000 * 60;
-        BukkitRunnable task = new BukkitRunnable() {
+        task = new BukkitRunnable() {
             @Override
             public void run() {
                 checkForRegen();
             }
         };
         task.runTaskTimer(Factions.get(), 0, 60 * 20);
+    }
+
+    @Override
+    public void remove() {
+        task.cancel();
     }
 
     private void checkForRegen() {
