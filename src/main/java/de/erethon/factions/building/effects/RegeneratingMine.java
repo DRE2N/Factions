@@ -27,7 +27,7 @@ public class RegeneratingMine extends BuildingEffect {
     private final Set<RegenEntry> regenEntries = new HashSet<>();
     private long lastRegen = 0;
     private final long regenInterval;
-    private final BukkitRunnable task;
+    private BukkitRunnable task;
 
     public RegeneratingMine(@NotNull BuildingEffectData effect, BuildSite site) {
         super(effect, site);
@@ -39,6 +39,12 @@ public class RegeneratingMine extends BuildingEffect {
         }
         loadEntriesFromConfig();
         regenInterval = effect.getConfig().getLong("regenInterval", 60) * 1000 * 60;
+    }
+
+    /** Also called again after {@link #remove()}, once a building that was disabled can pay its upkeep again. */
+    @Override
+    public void apply() {
+        remove();
         task = new BukkitRunnable() {
             @Override
             public void run() {
@@ -50,7 +56,10 @@ public class RegeneratingMine extends BuildingEffect {
 
     @Override
     public void remove() {
-        task.cancel();
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
     }
 
     private void checkForRegen() {
