@@ -309,7 +309,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     }
 
     private void updateMemberDisplayNames() {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        Bukkit.getScheduler().runTask(plugin, () -> {
             for (Player online : members.getOnlinePlayers()) {
                 FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(online);
                 fPlayer.updateDisplayNames();

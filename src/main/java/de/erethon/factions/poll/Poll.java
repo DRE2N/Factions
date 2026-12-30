@@ -95,7 +95,7 @@ public abstract class Poll<V> {
         if (duration > 0) {
             // duration is in ticks (the scheduler unit); closeTime is a wall-clock timestamp.
             closeTime = System.currentTimeMillis() + duration * 50;
-            closeTask = Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, this::closePoll, duration);
+            closeTask = Bukkit.getScheduler().runTaskLater(plugin, this::closePoll, duration);
         }
     }
 
@@ -214,7 +214,7 @@ public abstract class Poll<V> {
     protected abstract @Nullable V idToSubject(@NotNull Object id);
 
     /**
-     * Called when the poll closes, possibly on an async timer.
+     * Called when the poll closes, on the main thread.
      *
      * @param results the subjects with the most votes first
      */

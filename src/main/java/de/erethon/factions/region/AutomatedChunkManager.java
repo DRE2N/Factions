@@ -6,7 +6,6 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.player.FPlayer;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -128,28 +127,26 @@ public class AutomatedChunkManager {
     }
 
     private void squaredAction(Chunk chunk, BiPredicate<LazyChunk, Region> action, FMessage message) {
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            RegionCache regionCache = plugin.getRegionManager().getCache(chunk.getWorld());
-            LazyChunk center = new LazyChunk(chunk);
+        RegionCache regionCache = plugin.getRegionManager().getCache(chunk.getWorld());
+        LazyChunk center = new LazyChunk(chunk);
 
-            int modified = 0;
-            int maxX = center.getX() + radius + 1;
-            int maxZ = center.getZ() + radius + 1;
+        int modified = 0;
+        int maxX = center.getX() + radius + 1;
+        int maxZ = center.getZ() + radius + 1;
 
-            for (int x = center.getX() - radius; x < maxX; x++) {
-                for (int z = center.getZ() - radius; z < maxZ; z++) {
-                    LazyChunk lazyChunk = new LazyChunk(x, z);
-                    Region existingRegion = regionCache.getByChunk(lazyChunk);
+        for (int x = center.getX() - radius; x < maxX; x++) {
+            for (int z = center.getZ() - radius; z < maxZ; z++) {
+                LazyChunk lazyChunk = new LazyChunk(x, z);
+                Region existingRegion = regionCache.getByChunk(lazyChunk);
 
-                    if (shape.isIncluded(center, radius, lazyChunk) && action.test(lazyChunk, existingRegion)) {
-                        modified++;
-                    }
+                if (shape.isIncluded(center, radius, lazyChunk) && action.test(lazyChunk, existingRegion)) {
+                    modified++;
                 }
             }
-            if (modified > 0) {
-                sendActionBar(message.message(String.valueOf(modified)));
-            }
-        });
+        }
+        if (modified > 0) {
+            sendActionBar(message.message(String.valueOf(modified)));
+        }
     }
 
     private String toString(Chunk chunk) {

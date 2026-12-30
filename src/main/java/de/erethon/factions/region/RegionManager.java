@@ -146,24 +146,22 @@ public class RegionManager implements Iterable<RegionCache> {
     public @NotNull CompletableFuture<Region> splitRegion(@NotNull Region region, @NotNull LazyChunk start, @NotNull Vector direction) {
         FException.throwIf(!region.getChunks().contains(start), "The starting point is not inside the region", FMessage.ERROR_CHUNK_OUTSIDE_THE_REGION);
         CompletableFuture<Region> completableFuture = new CompletableFuture<>();
-        Bukkit.getScheduler().runTaskAsynchronously(Factions.get(), () -> {
-            Set<LazyChunk> rightChunks = new HashSet<>();
-            Iterator<LazyChunk> iterator = region.getChunks().iterator();
+        Set<LazyChunk> rightChunks = new HashSet<>();
+        Iterator<LazyChunk> iterator = region.getChunks().iterator();
 
-            while (iterator.hasNext()) {
-                LazyChunk chunk = iterator.next();
-                double d = direction.getX() * (chunk.getZ() - start.getZ()) - direction.getZ() * (chunk.getX() - start.getX());
-                if (d > 0) {
-                    continue;
-                }
-                rightChunks.add(chunk);
-                iterator.remove();
+        while (iterator.hasNext()) {
+            LazyChunk chunk = iterator.next();
+            double d = direction.getX() * (chunk.getZ() - start.getZ()) - direction.getZ() * (chunk.getX() - start.getX());
+            if (d > 0) {
+                continue;
             }
-            int id = generateId(true);
-            Region newRegion = region.getRegionCache().createRegion(id, start);
-            newRegion.addChunks(rightChunks);
-            completableFuture.complete(newRegion);
-        });
+            rightChunks.add(chunk);
+            iterator.remove();
+        }
+        int id = generateId(true);
+        Region newRegion = region.getRegionCache().createRegion(id, start);
+        newRegion.addChunks(rightChunks);
+        completableFuture.complete(newRegion);
         return completableFuture;
     }
 
