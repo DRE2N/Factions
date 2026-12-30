@@ -70,6 +70,10 @@ public class RenaturationService implements Listener {
     private boolean lookupScheduled;
     private static final int CHUNKS_PER_LOOKUP = 64;
 
+    /** Whether any region is being restored. Without one, neither the sweep nor a loaded chunk has to ask the database. */
+    private volatile boolean active = true;
+    private int starts;
+
     /** Speed multipliers per region (for testing/debugging). */
     private final ConcurrentHashMap<Integer, Double> speedMultipliers = new ConcurrentHashMap<>();
 
@@ -170,6 +174,10 @@ public class RenaturationService implements Listener {
         );
 
         blockLogManager.getRenaturationProgressDAO().create(progress);
+        synchronized (this) {
+            starts++;
+            active = true;
+        }
         invalidateCatchUps(region.getId());
         FLogger.REGION.log("Started renaturation for region " + region.getId()
                 + " (Y " + maxY + " → " + minY + ")");
@@ -189,14 +197,23 @@ public class RenaturationService implements Listener {
      * newly-swept Y band are scheduled on the main thread.
      */
     private void sweepTick() {
-        if (!blockLogManager.isReady()) return;
+        if (!active || !blockLogManager.isReady()) return;
 
+        int startsBefore;
+        synchronized (this) {
+            startsBefore = starts;
+        }
         List<RenaturationProgress> activeProcesses;
         try {
             activeProcesses = blockLogManager.getRenaturationProgressDAO().getAllActive();
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to fetch active renaturation processes: " + e.getMessage());
             return;
+        }
+        if (activeProcesses.isEmpty()) {
+            synchronized (this) {
+                active = starts != startsBefore; // One may have been started since the query
+            }
         }
 
         for (RenaturationProgress progress : activeProcesses) {
@@ -307,7 +324,7 @@ public class RenaturationService implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onChunkLoad(ChunkLoadEvent event) {
-        if (!blockLogManager.isReady()) return;
+        if (!active || !blockLogManager.isReady()) return;
         Chunk chunk = event.getChunk();
 
         Region region = plugin.getRegionManager().getRegionByChunk(chunk);
