@@ -1,5 +1,6 @@
 package de.erethon.factions.atmosphere;
 
+import io.papermc.paper.adventure.PaperAdventure;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -9,6 +10,8 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Color;
@@ -22,6 +25,8 @@ import org.bukkit.util.Transformation;
 import org.jetbrains.annotations.NotNull;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
+
+import java.util.List;
 
 /**
  * Carries values to the post effects of one player. The client has no channel for custom shader data, so they travel as
@@ -41,6 +46,8 @@ public final class FrameDisplay {
     private final World world;
     private final TextDisplay display;
     private int chunkX, chunkZ;
+    /** Where the client keeps the text, known after everything was sent once. */
+    private int textId = -1;
 
     public FrameDisplay(@NotNull Player player) {
         this.player = player;
@@ -67,9 +74,21 @@ public final class FrameDisplay {
         return world;
     }
 
+    /** Sends the values. Only the first time with everything else about the display, as nothing but the text ever changes. */
     public void show(@NotNull Component glyphs) {
+        if (textId >= 0) {
+            send(new ClientboundSetEntityDataPacket(handle().getId(), List.of(
+                    new SynchedEntityData.DataValue<>(textId, EntityDataSerializers.COMPONENT, PaperAdventure.asVanilla(glyphs)))));
+            return;
+        }
         display.text(glyphs);
-        send(new ClientboundSetEntityDataPacket(handle().getId(), handle().getEntityData().packAll()));
+        List<SynchedEntityData.DataValue<?>> values = handle().getEntityData().packAll();
+        send(new ClientboundSetEntityDataPacket(handle().getId(), values));
+        for (SynchedEntityData.DataValue<?> value : values) {
+            if (value.serializer() == EntityDataSerializers.COMPONENT) {
+                textId = value.id(); // The name is an optional component, the text the only plain one.
+            }
+        }
     }
 
     /** A client stops drawing entities in chunks it unloads, so the display follows the player. */
