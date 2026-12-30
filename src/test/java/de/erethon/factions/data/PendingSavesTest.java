@@ -47,6 +47,17 @@ class PendingSavesTest {
     }
 
     @Test
+    void nothingIsLeftOnceItFinished() {
+        saves.regular(List.of(() -> saved.add("a"), () -> saves.soon("late", () -> saved.add("late")), () -> saved.add("b")));
+        saves.soon("town", () -> saved.add("town"));
+        saves.tick(0);
+        saves.finish();
+        assertEquals(List.of("town", "a", "b", "late"), saved);
+        saves.tick(1_000_000);
+        assertEquals(4, saved.size());
+    }
+
+    @Test
     void aBrokenEntryDoesNotStopTheOthers() {
         saves.soon("broken", () -> {
             throw new IllegalStateException("no admin");

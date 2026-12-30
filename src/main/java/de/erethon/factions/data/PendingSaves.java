@@ -46,10 +46,7 @@ public final class PendingSaves {
         flush();
         long end = System.nanoTime() + nanos;
         do {
-            Runnable save;
-            synchronized (this) {
-                save = regular.poll();
-            }
+            Runnable save = pollRegular();
             if (save == null) {
                 return;
             }
@@ -68,6 +65,20 @@ public final class PendingSaves {
             changed.clear();
         }
         saves.forEach(this::run);
+    }
+
+    /** Saves everything that is left right away, the regular saves as well. Main thread only. */
+    public void finish() {
+        flush();
+        Runnable save;
+        while ((save = pollRegular()) != null) {
+            run(save);
+        }
+        flush();
+    }
+
+    private synchronized Runnable pollRegular() {
+        return regular.poll();
     }
 
     /** Drops the regular saves that did not run yet. */
