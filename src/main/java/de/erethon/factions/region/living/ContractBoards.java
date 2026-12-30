@@ -60,6 +60,8 @@ public final class ContractBoards implements Listener {
         /** By a {@link Contract}, a {@link TownContract} or null for an empty poster. */
         private final Map<Record, List<Entity>> notices = new HashMap<>();
         private final Map<UUID, Record> readers = new HashMap<>();
+        /** What each player was shown last, also those who walked away. */
+        private final Map<UUID, Record> seen = new HashMap<>();
 
         private Poster(Board board, List<Entity> paper) {
             this.board = board;
@@ -162,12 +164,18 @@ public final class ContractBoards implements Listener {
             entities.forEach(entity -> entity.setVisibleByDefault(false));
             poster.notices.put(notice, entities);
         }
+        poster.seen.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         for (Player player : readers.keySet()) {
-            Record own = poster.readers.get(player.getUniqueId());
-            poster.notices.forEach((notice, entities) -> entities.forEach(entity -> {
-                if (Objects.equals(own, notice)) player.showEntity(regions.plugin(), entity);
-                else player.hideEntity(regions.plugin(), entity);
-            }));
+            // Nobody sees the notices by default, so only the own one and the one before it matter.
+            UUID id = player.getUniqueId();
+            Record own = poster.readers.get(id);
+            if (poster.seen.containsKey(id) && !Objects.equals(own, poster.seen.get(id))) {
+                for (Entity entity : poster.notices.getOrDefault(poster.seen.get(id), List.of())) player.hideEntity(regions.plugin(), entity);
+            }
+            poster.seen.put(id, own);
+            for (Entity entity : poster.notices.get(own)) {
+                if (!player.canSee(entity)) player.showEntity(regions.plugin(), entity);
+            }
         }
     }
 
