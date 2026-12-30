@@ -8,7 +8,6 @@ import de.erethon.aergia.ui.UIUpdater;
 import de.erethon.aergia.util.AergiaUtil;
 import de.erethon.aergia.util.DynamicComponent;
 import de.erethon.bedrock.chat.MessageUtil;
-import de.erethon.bedrock.config.EConfig;
 import de.erethon.bedrock.player.PlayerWrapper;
 import de.erethon.bedrock.user.LoadableUser;
 import de.erethon.factions.Factions;
@@ -32,6 +31,7 @@ import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -39,6 +39,7 @@ import org.bukkit.permissions.PermissionAttachment;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,15 +53,15 @@ import java.util.UUID;
 /**
  * @author Fyreum
  */
-public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWrapper, ESender {
-
-    public static final int CONFIG_VERSION = 1;
+public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
 
     final Factions plugin = Factions.get();
 
     private final UUID uuid;
     private Player player;
     /* Data */
+    private final YamlConfiguration config = new YamlConfiguration();
+    private @Nullable String savedState;
     private Alliance alliance;
     private Faction faction;
     private String lastName = "";
@@ -88,7 +89,6 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     private PermissionAttachment permissionAttachment;
 
     public FPlayer(@NotNull UUID uuid) {
-        super(Factions.getPlayerFile(uuid), CONFIG_VERSION);
         this.uuid = uuid;
         this.player = Bukkit.getPlayer(uuid);
         if (player != null && plugin.getRegionManager().getRegionByPlayer(player) != null) {
@@ -98,7 +98,6 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
     }
 
     public FPlayer(@NotNull Player player) {
-        super(Factions.getPlayerFile(player.getUniqueId()), CONFIG_VERSION);
         this.player = player;
         this.uuid = player.getUniqueId();
         this.lastName = player.getName();
@@ -108,19 +107,21 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         load();
     }
 
-    /* EConfig methods */
-
-    @Override
-    public void load() {
-        boolean[] loadedState = {false};
-        plugin.getDatabaseManager().loadPlayerState(uuid).ifPresent(state -> {
-            loadedState[0] = true;
-            try {
-                config.loadFromString(state);
-            } catch (Exception e) {
-                FLogger.ERROR.log("Failed to load player DB state for '" + uuid + "': " + e.getMessage());
+    private void load() {
+        savedState = plugin.getFPlayerCache() == null ? null : plugin.getFPlayerCache().takePreloaded(uuid);
+        if (savedState == null) {
+            savedState = plugin.getDatabaseManager().loadPlayerState(uuid).orElse(null);
+        }
+        File oldFile = Factions.getPlayerFile(uuid);
+        try {
+            if (savedState != null) {
+                config.loadFromString(savedState);
+            } else if (oldFile.isFile()) {
+                config.load(oldFile); // From before the database
             }
-        });
+        } catch (Exception e) {
+            FLogger.ERROR.log("Failed to load the state of player '" + uuid + "': " + e.getMessage());
+        }
         alliance = plugin.getAllianceCache().getById(config.getInt("alliance", -1));
         faction = plugin.getFactionCache().getById(config.getInt("faction", -1));
         lastName = config.getString("lastName", lastName);
@@ -150,7 +151,7 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
                 trackPoints.put(track, points);
             }
         }
-        if (!loadedState[0]) {
+        if (savedState == null) {
             saveUser();
         }
     }
@@ -184,9 +185,28 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         this.player = player;
     }
 
+    /** Takes over the current state on the calling thread. It is written in the background. */
     @Override
-    public void saveUser() {
+    public synchronized void saveUser() {
         FLogger.PLAYER.log("Saving player...");
+        write(serialize());
+    }
+
+    /** Like {@link #saveUser()}, but leaves the row alone if nothing changed for a player who was only looked up while they were offline. */
+    synchronized void saveIfUsed() {
+        String state = serialize();
+        // The row also tells when a player was last here, see AlliancePopulation.
+        if (player != null || !state.equals(savedState)) {
+            write(state);
+        }
+    }
+
+    private void write(String state) {
+        savedState = state;
+        plugin.getDatabaseManager().savePlayer(this, state);
+    }
+
+    private String serialize() {
         config.set("alliance", alliance == null ? null : alliance.getId());
         config.set("faction", faction == null ? null : faction.getId());
         config.set("lastName", lastName);
@@ -210,7 +230,7 @@ public class FPlayer extends EConfig implements FEntity, LoadableUser, PlayerWra
         for (de.erethon.factions.war.campaign.WarTrack track : de.erethon.factions.war.campaign.WarTrack.values()) {
             config.set("warTracks." + track.key(), trackPoints.getOrDefault(track, 0));
         }
-        plugin.getDatabaseManager().savePlayer(this, config.saveToString());
+        return config.saveToString();
     }
 
     /* Message */

@@ -16,12 +16,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -30,7 +30,7 @@ import java.util.concurrent.CompletableFuture;
 public class RegionManager implements Iterable<RegionCache> {
 
     private final File folder;
-    private final Map<UUID, RegionCache> caches = new HashMap<>();
+    private final Map<UUID, RegionCache> caches = new ConcurrentHashMap<>();
     private final Set<Integer> unloadedRegionIds = new HashSet<>();
     private int presumableUnusedId = 0;
 

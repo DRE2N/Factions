@@ -6,11 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Spliterator;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -20,7 +20,7 @@ import java.util.logging.Level;
 public abstract class FEntityCache<E extends FLegalEntity> implements Iterable<E> {
 
     protected final File folder;
-    protected final Map<Integer, E> cache = new HashMap<>();
+    protected final Map<Integer, E> cache = new ConcurrentHashMap<>();
 
     public FEntityCache(@NotNull File folder) {
         this(folder, true);

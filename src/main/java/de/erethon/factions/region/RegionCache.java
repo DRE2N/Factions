@@ -12,9 +12,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @author Fyreum
@@ -23,7 +23,7 @@ public class RegionCache extends FEntityCache<Region> {
 
     private final RegionManager regionManager;
     private final UUID worldId;
-    private final Map<LazyChunk, Region> chunkToRegion = new HashMap<>();
+    private final Map<LazyChunk, Region> chunkToRegion = new ConcurrentHashMap<>();
 
     public RegionCache(@NotNull RegionManager regionManager, @NotNull UUID worldId, @NotNull File folder) {
         super(folder);

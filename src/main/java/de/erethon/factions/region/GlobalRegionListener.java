@@ -4,6 +4,7 @@ import de.erethon.factions.Factions;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.WorldLoadEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 
 /**
  * @author Fyreum
@@ -18,7 +19,7 @@ public class GlobalRegionListener implements Listener {
     }
 
     @EventHandler
-    public void onWorldUnload(WorldLoadEvent event) {
+    public void onWorldUnload(WorldUnloadEvent event) {
         plugin.getRegionManager().unloadWorld(event.getWorld());
     }
 

@@ -11,6 +11,7 @@ import de.erethon.factions.entity.FEntity;
 import de.erethon.factions.entity.FLegalEntity;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.policy.FPolicy;
+import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.schematic.RegionSchematicManager;
 import de.erethon.factions.util.FLogger;
 import io.papermc.paper.math.Position;
@@ -469,17 +470,23 @@ public class Region extends FLegalEntity {
     public @NotNull Iterable<? extends Audience> audiences() {
         Set<Player> players = new HashSet<>();
         plugin.getFPlayerCache().forEach(player -> {
-            if (player.getCurrentRegion() == this) {
+            if (isHere(player)) {
                 players.add(player.getPlayer());
             }
         });
         return players;
     }
 
+    /** The cache also holds players who are offline, they are nowhere. */
+    private boolean isHere(FPlayer fPlayer) {
+        Player player = fPlayer.getPlayer();
+        return player != null && player.isOnline() && fPlayer.getCurrentRegion() == this;
+    }
+
     public @NotNull Iterable<? extends Audience> friendlyAudiences() {
         Set<Player> players = new HashSet<>();
         plugin.getFPlayerCache().forEach(player -> {
-            if (player.getCurrentRegion() == this) {
+            if (isHere(player)) {
                 if (player.getFaction() == null) {
                     return;
                 }
