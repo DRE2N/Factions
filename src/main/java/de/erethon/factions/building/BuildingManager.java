@@ -31,11 +31,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -53,7 +52,7 @@ public class BuildingManager implements Listener {
     private final List<Building> buildings = new CopyOnWriteArrayList<>();
     private final List<BuildSite> buildingTickets = new ArrayList<>();
 
-    private final Queue<BuildingEffect> tickingEffects = new ArrayDeque<>();
+    private final LinkedHashSet<BuildingEffect> tickingEffects = new LinkedHashSet<>();
     private int effectsPerTick = 5;
 
     public BuildingManager(@NotNull File dir) {
@@ -202,9 +201,7 @@ public class BuildingManager implements Listener {
     private void tickBuildingEffects() {
         for (Faction faction : plugin.getFactionCache()) {
             for (BuildingEffect effect : faction.getTickingBuildingEffects()) {
-                if (!tickingEffects.contains(effect)) {
-                    tickingEffects.add(effect);
-                }
+                tickingEffects.add(effect);
             }
         }
         int effectsToProcess = Math.min(effectsPerTick, tickingEffects.size());
@@ -213,10 +210,7 @@ public class BuildingManager implements Listener {
             if (tickingEffects.isEmpty()) {
                 continue;
             }
-            BuildingEffect effect = tickingEffects.poll();
-            if (effect == null) {
-                continue;
-            }
+            BuildingEffect effect = tickingEffects.removeFirst();
             if (!effect.getFaction().getTickingBuildingEffects().contains(effect)) {
                 continue;
             }

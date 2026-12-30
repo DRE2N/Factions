@@ -137,7 +137,7 @@ public class BuildingSectionCommand extends FCommand {
             return null;
         }
         BuildSite buildSite = null;
-        for (BuildSite site : plugin.getBuildSiteCache().get(fPlayer.getPlayer().getChunk().getChunkKey())) {
+        for (BuildSite site : plugin.getBuildSiteCache().get(fPlayer.getPlayer().getWorld(), fPlayer.getPlayer().getChunk().getChunkKey())) {
             if (site.isInBuildSite(fPlayer.getPlayer())) {
                 buildSite = site;
                 break;

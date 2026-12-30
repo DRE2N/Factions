@@ -43,6 +43,7 @@ public class FDatabaseManager extends EDatabaseManager {
 
     private final Factions plugin;
     private FStateDao stateDao;
+    private java.util.Map<List<Object>, FStateDao.RegionState> regionStates;
     private CompletableFuture<Void> projectChanges = CompletableFuture.completedFuture(null);
     private final WriteQueue writes = new WriteQueue(asyncExecutor, 5000, message -> FLogger.ERROR.log(message));
 
@@ -349,6 +350,13 @@ public class FDatabaseManager extends EDatabaseManager {
         return stateDao.getBuildSite(uuid).map(FStateDao.BuildSiteState::state);
     }
 
+    public java.util.Map<UUID, String> loadBuildSiteStates() {
+        awaitSaved(BUILD_SITES);
+        java.util.Map<UUID, String> states = new java.util.HashMap<>();
+        stateDao.getBuildSites().forEach(site -> states.put(site.uuid(), site.state()));
+        return states;
+    }
+
     public void saveBuildSite(BuildSite site, String state) {
         UUID uuid = site.getUuid();
         save(BUILD_SITES, uuid, () -> stateDao.upsertBuildSite(uuid, state));
@@ -480,12 +488,31 @@ public class FDatabaseManager extends EDatabaseManager {
         save(OWNERSHIP, List.of(world, id), () -> stateDao.upsertRegionState(world, id, owner, alliance, lastClaimingPrice));
     }
 
+    /** Reads the states of all regions at once, for as long as the action takes. */
+    public void preloadRegionStates(Runnable action) {
+        awaitSaved(OWNERSHIP);
+        java.util.Map<List<Object>, FStateDao.RegionState> states = new java.util.HashMap<>();
+        stateDao.getRegionStates().forEach(state -> states.put(List.of(state.worldId(), state.regionId()), state));
+        regionStates = states;
+        try {
+            action.run();
+        } finally {
+            regionStates = null;
+        }
+    }
+
     public void migrateRegionAllianceIfAbsent(Region region, int allianceId) {
         if (allianceId < 0) {
             return;
         }
-        awaitSaved(OWNERSHIP, List.of(region.getWorldId(), region.getId()));
-        Optional<FStateDao.RegionState> existing = stateDao.getRegionState(region.getWorldId(), region.getId());
+        List<Object> key = List.of(region.getWorldId(), region.getId());
+        Optional<FStateDao.RegionState> existing;
+        if (regionStates != null) {
+            existing = Optional.ofNullable(regionStates.get(key));
+        } else {
+            awaitSaved(OWNERSHIP, key);
+            existing = stateDao.getRegionState(region.getWorldId(), region.getId());
+        }
         if (existing.isPresent() && existing.get().allianceId() != null) {
             return;
         }

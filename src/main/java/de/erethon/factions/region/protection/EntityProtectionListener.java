@@ -113,7 +113,7 @@ public class EntityProtectionListener implements Listener {
             return;
         }
         FPlayer fKiller = plugin.getFPlayerCache().getByPlayer(killer);
-        for (BuildSite site : plugin.getBuildSiteCache().get(event.getEntity().getChunk().getChunkKey())) {
+        for (BuildSite site : plugin.getBuildSiteCache().get(event.getEntity().getWorld(), event.getEntity().getChunk().getChunkKey())) {
             site.onEntityDeath(fKiller, event);
         }
     }

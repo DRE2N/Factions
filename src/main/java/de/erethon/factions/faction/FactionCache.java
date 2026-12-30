@@ -154,9 +154,7 @@ public class FactionCache extends FEntityCache<Faction> {
                 e.printStackTrace();
             }
         }
-        for (Faction faction : cache.values()) {
-            faction.load();
-        }
+        plugin.getBuildSiteCache().preload(() -> cache.values().forEach(Faction::load));
         ensureEconomyAccounts();
         FLogger.INFO.log("Loaded " + cache.size() + " factions");
     }

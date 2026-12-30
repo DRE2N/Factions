@@ -3,9 +3,13 @@ package de.erethon.factions.building;
 import de.erethon.factions.Factions;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -20,8 +24,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,10 +36,18 @@ import java.util.UUID;
  */
 public class BuildSiteCache implements Listener {
 
+    private record ChunkPosition(UUID world, long chunk) {
+
+        private ChunkPosition(Chunk chunk) {
+            this(chunk.getWorld().getUID(), chunk.getChunkKey());
+        }
+    }
+
     private final File cacheFolder;
 
     private final HashMap<String, BuildSite> sites = new HashMap<>();
-    private final HashMap<Long, Set<BuildSite>> chunkCache = new HashMap<>();
+    private @Nullable Map<UUID, String> preloaded;
+    private final Map<ChunkPosition, Set<BuildSite>> chunkCache = new HashMap<>();
     private final ContainerIndex<BuildSite> containers = new ContainerIndex<>();
 
     public BuildSiteCache(File cacheFolder) {
@@ -42,6 +56,16 @@ public class BuildSiteCache implements Listener {
             cacheFolder.mkdirs();
         }
         Bukkit.getPluginManager().registerEvents(this, Factions.get());
+    }
+
+    /** Reads the states of all sites at once, for as long as the action takes. */
+    public void preload(@NotNull Runnable action) {
+        preloaded = Factions.get().getDatabaseManager().loadBuildSiteStates();
+        try {
+            action.run();
+        } finally {
+            preloaded = null;
+        }
     }
 
     public BuildSite loadFromUUID(String uuid) {
@@ -54,7 +78,7 @@ public class BuildSiteCache implements Listener {
         } catch (IllegalArgumentException e) {
             return null;
         }
-        String state = Factions.get().getDatabaseManager().loadBuildSiteState(parsedUuid).orElse(null);
+        String state = preloaded == null ? Factions.get().getDatabaseManager().loadBuildSiteState(parsedUuid).orElse(null) : preloaded.get(parsedUuid);
         if (state == null) {
             return null;
         }
@@ -74,19 +98,16 @@ public class BuildSiteCache implements Listener {
 
     public void addBuildSite(BuildSite site) {
         sites.put(site.getUUIDString(), site);
-        long chunkKey = site.getInteractive().getChunk().getChunkKey();
-        Set<BuildSite> chunkSites = chunkCache.computeIfAbsent(chunkKey, k -> new HashSet<>());
-        chunkSites.add(site);
+        addToChunkCache(site);
     }
 
     public void addToChunkCache(BuildSite site) {
-        long chunkKey = site.getInteractive().getChunk().getChunkKey();
-        Set<BuildSite> chunkSites = chunkCache.computeIfAbsent(chunkKey, k -> new HashSet<>());
-        chunkSites.add(site);
+        Location location = site.getInteractive(); // Its chunk may not be loaded, and does not have to be
+        chunkCache.computeIfAbsent(new ChunkPosition(location.getWorld().getUID(), Chunk.getChunkKey(location)), key -> new HashSet<>()).add(site);
     }
 
-    public Set<BuildSite> get(long chunkKey) {
-        return chunkCache.getOrDefault(chunkKey, new HashSet<>());
+    public @NotNull Set<BuildSite> get(@NotNull World world, long chunkKey) {
+        return chunkCache.getOrDefault(new ChunkPosition(world.getUID(), chunkKey), Collections.emptySet());
     }
 
     public boolean isInCache(UUID uuid) {
@@ -129,7 +150,7 @@ public class BuildSiteCache implements Listener {
 
     @EventHandler
     private void onHologramInteract(PlayerInteractEntityEvent event) {
-        BuildSite site = getByHologramInteraction(event.getRightClicked().getUniqueId());
+        BuildSite site = getByHologramInteraction(event.getRightClicked());
         if (site == null) {
             return;
         }
@@ -142,7 +163,7 @@ public class BuildSiteCache implements Listener {
         if (!(event.getDamager() instanceof Player player)) {
             return;
         }
-        BuildSite site = getByHologramInteraction(event.getEntity().getUniqueId());
+        BuildSite site = getByHologramInteraction(event.getEntity());
         if (site == null) {
             return;
         }
@@ -150,7 +171,11 @@ public class BuildSiteCache implements Listener {
         site.handleHologramLeftClick(player);
     }
 
-    private BuildSite getByHologramInteraction(UUID entityId) {
+    private @Nullable BuildSite getByHologramInteraction(Entity entity) {
+        if (!(entity instanceof Interaction)) {
+            return null; // Asked for every hit and every click on an entity
+        }
+        UUID entityId = entity.getUniqueId();
         for (BuildSite site : sites.values()) {
             if (site.isHologramInteractionId(entityId)) {
                 return site;
@@ -161,8 +186,7 @@ public class BuildSiteCache implements Listener {
 
     @EventHandler
     private void onChunkLoad(ChunkLoadEvent event) {
-        long chunkKey = event.getChunk().getChunkKey();
-        Set<BuildSite> sites = chunkCache.get(chunkKey);
+        Set<BuildSite> sites = chunkCache.get(new ChunkPosition(event.getChunk()));
         if (sites != null) {
             for (BuildSite site : sites) {
                 site.onChunkLoad();
@@ -172,8 +196,7 @@ public class BuildSiteCache implements Listener {
 
     @EventHandler
     private void onEntitiesLoad(EntitiesLoadEvent event) {
-        long chunkKey = event.getChunk().getChunkKey();
-        Set<BuildSite> sites = chunkCache.get(chunkKey);
+        Set<BuildSite> sites = chunkCache.get(new ChunkPosition(event.getChunk()));
         if (sites != null) {
             for (BuildSite site : sites) {
                 site.updateHolo();
@@ -183,8 +206,7 @@ public class BuildSiteCache implements Listener {
 
     @EventHandler
     private void onChunkUnload(ChunkUnloadEvent event) {
-        long chunkKey = event.getChunk().getChunkKey();
-        Set<BuildSite> sites = chunkCache.get(chunkKey);
+        Set<BuildSite> sites = chunkCache.get(new ChunkPosition(event.getChunk()));
         if (sites != null) {
             for (BuildSite site : sites) {
                 site.onChunkUnload();

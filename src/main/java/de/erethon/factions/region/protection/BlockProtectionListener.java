@@ -180,7 +180,7 @@ public class BlockProtectionListener implements Listener {
     }
 
     private BuildSite getContainerSite(Block block) {
-        for (BuildSite site : plugin.getBuildSiteCache().get(block.getChunk().getChunkKey())) {
+        for (BuildSite site : plugin.getBuildSiteCache().get(block.getWorld(), Chunk.getChunkKey(block.getX() >> 4, block.getZ() >> 4))) {
             if (site.isContainerBlock(block)) {
                 return site;
             }
@@ -189,11 +189,7 @@ public class BlockProtectionListener implements Listener {
     }
 
     private void doBuildingChecks(Player player, Block block, Cancellable event) {
-        Chunk chunk = block.getChunk();
-        if (plugin.getBuildSiteCache().get(chunk.getChunkKey()) == null) {
-            return;
-        }
-        plugin.getBuildSiteCache().get(chunk.getChunkKey()).forEach(building -> {
+        plugin.getBuildSiteCache().get(block.getWorld(), Chunk.getChunkKey(block.getX() >> 4, block.getZ() >> 4)).forEach(building -> {
             if (building.isInBuildSite(block.getLocation())) {
                 if (event instanceof BlockPlaceEvent) {
                     building.blockPlaced(player, event);

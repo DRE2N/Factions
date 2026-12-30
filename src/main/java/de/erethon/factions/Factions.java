@@ -507,7 +507,7 @@ public final class Factions extends EPlugin {
 
     public void loadCaches() {
         allianceCache.loadAll();
-        regionManager.loadAll();
+        databaseManager.preloadRegionStates(regionManager::loadAll);
         factionCache.loadAll();
         databaseManager.applyRegionOwnership();
         restoreOccupiedRegions();

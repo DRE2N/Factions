@@ -37,11 +37,11 @@ public class BuildingAdminCommand extends FCommand {
         }
         BuildSiteCache cache = Factions.get().getBuildSiteCache();
         if (args[1].equalsIgnoreCase("list")) {
-            if (cache.get(fPlayer.getPlayer().getChunk().getChunkKey()) == null) {
+            if (cache.get(fPlayer.getPlayer().getWorld(), fPlayer.getPlayer().getChunk().getChunkKey()) == null) {
                 fPlayer.sendMessage("No buildings found in region.");
                 return;
             }
-            cache.get(fPlayer.getPlayer().getChunk().getChunkKey()).forEach(b ->
+            cache.get(fPlayer.getPlayer().getWorld(), fPlayer.getPlayer().getChunk().getChunkKey()).forEach(b ->
                     fPlayer.sendMessage(b.getBuilding().getId()));
             return;
         }
@@ -61,7 +61,7 @@ public class BuildingAdminCommand extends FCommand {
                 fPlayer.sendMessage("Building not found.");
                 return;
             }
-            cache.get(fPlayer.getPlayer().getChunk().getChunkKey()).removeIf(b -> b.getBuilding().equals(building));
+            cache.get(fPlayer.getPlayer().getWorld(), fPlayer.getPlayer().getChunk().getChunkKey()).removeIf(b -> b.getBuilding().equals(building));
             fPlayer.sendMessage("Building " + building.getId() + " removed.");
         }
     }
