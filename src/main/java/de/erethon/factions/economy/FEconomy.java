@@ -242,7 +242,7 @@ public class FEconomy {
             return 1.0;
         }
         if (faction.getFAccount().canAfford(cost, TAX_CURRENCY)
-                && faction.getFAccount().withdraw(cost, TAX_CURRENCY, "Territory upkeep for " + faction.getName(), null) != null) {
+                && faction.getFAccount().withdraw(cost, TAX_CURRENCY, "Territory upkeep for " + faction.getName(), null)) {
             FLogger.ECONOMY.log("[" + faction.getName() + "] Paid " + cost + " territory upkeep.");
             return 1.0;
         }

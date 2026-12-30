@@ -169,8 +169,8 @@ public final class Mercenaries {
         }
         LandsturmConfig.Mercenaries config = config();
         int weapons = alliance.getWarChest().remove(Resource.WEAPONS, config.weaponsCost());
-        if (config.wageHerone() > 0 && alliance.getFAccount().withdraw(config.wageHerone(), "herone",
-                "Mercenary contract " + player.getName(), player.getUniqueId()) == null) {
+        if (config.wageHerone() > 0 && !alliance.getFAccount().withdraw(config.wageHerone(), "herone",
+                "Mercenary contract " + player.getName(), player.getUniqueId())) {
             alliance.getWarChest().add(Resource.WEAPONS, weapons);
             plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.cannotPay"));
             return false;

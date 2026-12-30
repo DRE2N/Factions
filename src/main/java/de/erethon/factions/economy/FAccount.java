@@ -1,7 +1,5 @@
 package de.erethon.factions.economy;
 
-import de.erethon.tyche.models.Transaction;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -17,9 +15,11 @@ public interface FAccount {
 
     boolean canAfford(double amount, String currencyId);
 
-    @Nullable Transaction deposit(double amount, String currencyId, String logReason, UUID initiator);
+    /** @return false if there was nothing to move */
+    boolean deposit(double amount, String currencyId, String logReason, UUID initiator);
 
-    @Nullable Transaction withdraw(double amount, String currencyId, String logReason, UUID initiator);
+    /** @return false if there was nothing to move. Fails if the account does not have enough */
+    boolean withdraw(double amount, String currencyId, String logReason, UUID initiator);
 
     double getBalance(String currencyId);
 

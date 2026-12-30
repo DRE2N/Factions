@@ -18,7 +18,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
 import java.util.List;
 
 /**
@@ -28,18 +31,22 @@ public class TaxManager {
 
     private static final long CHECK_TICKS = 20L * 60;
     private static final String LAST_PAYDAY = "lastPayday";
+    private static final String UNFINISHED = "unfinished";
 
     final Factions plugin = Factions.get();
     private final File stateFile = new File(plugin.getDataFolder(), "payday-state.yml");
     private BukkitTask factionTaxTask;
     private LocalDate lastPayday;
+    private final Deque<Integer> due = new ArrayDeque<>();
+    private BukkitTask paydayTask;
 
     /** Checks every minute, so neither lag nor a restart at noon can skip a day. */
     public void runFactionTaxTask() {
         if (factionTaxTask != null) {
             factionTaxTask.cancel();
         }
-        String saved = YamlConfiguration.loadConfiguration(stateFile).getString(LAST_PAYDAY);
+        YamlConfiguration state = YamlConfiguration.loadConfiguration(stateFile);
+        String saved = state.getString(LAST_PAYDAY);
         try {
             lastPayday = saved == null ? null : LocalDate.parse(saved);
         } catch (DateTimeParseException e) {
@@ -47,6 +54,11 @@ public class TaxManager {
         }
         if (lastPayday == null) { // Nobody pays for the time before the first payday
             setLastPayday(latestPayday(FUtil.getDateTime()));
+        }
+        List<Integer> left = state.getIntegerList(UNFINISHED);
+        if (!left.isEmpty()) {
+            save(List.of()); // First here as well
+            tax(left);
         }
         // Run this on the main thread, as effects might spawn entities, access blocks, etc.
         factionTaxTask = Bukkit.getScheduler().runTaskTimer(plugin, this::checkPayday, CHECK_TICKS, CHECK_TICKS);
@@ -74,8 +86,13 @@ public class TaxManager {
 
     private void setLastPayday(LocalDate day) {
         lastPayday = day;
+        save(List.of());
+    }
+
+    private void save(Collection<Integer> unfinished) {
         YamlConfiguration state = new YamlConfiguration();
-        state.set(LAST_PAYDAY, day.toString());
+        state.set(LAST_PAYDAY, lastPayday.toString());
+        state.set(UNFINISHED, unfinished.isEmpty() ? null : List.copyOf(unfinished));
         try {
             state.save(stateFile);
         } catch (IOException e) {
@@ -83,17 +100,45 @@ public class TaxManager {
         }
     }
 
-    // This method is called each day at 12:00h.
+    /**
+     * This method is called each day at 12:00h. The factions take their turn one per tick, as each of them is a lot of work.
+     */
     public void taxFactions() {
-        List<Faction> factions = new ArrayList<>(); // A copy, because factions with too much debt are disbanded
-        plugin.getFactionCache().forEach(factions::add);
-        for (Faction faction : factions) {
-            try {
-                taxFaction(faction);
-            } catch (RuntimeException e) {
-                FLogger.ERROR.log("Payday of faction '" + faction.getId() + "' failed: " + e);
-                e.printStackTrace();
-            }
+        List<Integer> factions = new ArrayList<>();
+        plugin.getFactionCache().forEach(faction -> factions.add(faction.getId()));
+        tax(factions);
+    }
+
+    private void tax(List<Integer> factions) {
+        due.addAll(factions);
+        if (paydayTask == null) {
+            paydayTask = Bukkit.getScheduler().runTaskTimer(plugin, this::taxNext, 1, 1);
+        }
+    }
+
+    private void taxNext() {
+        Faction faction = null;
+        while (faction == null && !due.isEmpty()) {
+            faction = plugin.getFactionCache().getById(due.poll()); // Some may be gone by now
+        }
+        if (faction == null) {
+            paydayTask.cancel();
+            paydayTask = null;
+            return;
+        }
+        try {
+            taxFaction(faction);
+        } catch (RuntimeException e) {
+            FLogger.ERROR.log("Payday of faction '" + faction.getId() + "' failed: " + e);
+            e.printStackTrace();
+        }
+    }
+
+    /** Those who did not have their turn yet get it after the next start. */
+    public void shutdown() {
+        if (!due.isEmpty() && lastPayday != null) {
+            save(due);
+            due.clear();
         }
     }
 

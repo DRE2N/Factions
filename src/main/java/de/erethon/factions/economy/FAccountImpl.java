@@ -3,12 +3,7 @@ package de.erethon.factions.economy;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.faction.Faction;
-import de.erethon.factions.util.FLogger;
-import de.erethon.tyche.EconomyService;
-import de.erethon.tyche.models.OwnerType;
-import de.erethon.tyche.models.Transaction;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -17,7 +12,7 @@ import java.util.UUID;
  */
 public class FAccountImpl implements FAccount {
 
-    final EconomyService economyService = Factions.get().getEconomyService();
+    final AccountBook book = Factions.get().getAccountBook();
 
     protected final UUID accountId;
 
@@ -54,43 +49,41 @@ public class FAccountImpl implements FAccount {
 
     @Override
     public boolean canAfford(double amount, String currencyId) {
-        return economyService.getBalance(accountId, OwnerType.FACTION, currencyId).join() >= rounded(amount);
+        return book.getBalance(accountId, currencyId) >= rounded(amount);
     }
 
     @Override
-    public @Nullable Transaction deposit(double amount, String currencyId, String logReason, UUID initiator) {
+    public boolean deposit(double amount, String currencyId, String logReason, UUID initiator) {
         if (rounded(amount) == 0) {
-            return null;
+            return false;
         }
         if (amount < 0) {
             return withdraw(-amount, currencyId, logReason, initiator);
         }
-        return economyService.deposit(accountId, OwnerType.FACTION, currencyId, rounded(amount), logReason, null).join();
+        book.deposit(accountId, currencyId, rounded(amount), logReason);
+        return true;
     }
 
     @Override
-    public @Nullable Transaction withdraw(double amount, String currencyId, String logReason, UUID initiator) {
+    public boolean withdraw(double amount, String currencyId, String logReason, UUID initiator) {
         if (rounded(amount) == 0) {
-            return null;
+            return false;
         }
         if (amount < 0) {
             return deposit(-amount, currencyId, logReason, initiator);
         }
-        return economyService.withdraw(accountId, OwnerType.FACTION, currencyId, rounded(amount), logReason, null).join();
+        book.withdraw(accountId, currencyId, rounded(amount), logReason);
+        return true;
     }
 
     @Override
     public double getBalance(String currencyId) {
-        return economyService.getBalance(accountId, OwnerType.FACTION, currencyId).join();
+        return book.getBalance(accountId, currencyId);
     }
 
     @Override
     public void ensureAccount(String currencyId) {
-        economyService.getBalance(accountId, OwnerType.FACTION, currencyId)
-                .exceptionally(throwable -> {
-                    FLogger.ERROR.log("Failed to ensure economy account " + accountId + " for currency " + currencyId + ": " + throwable.getMessage());
-                    return null;
-                });
+        book.prepare(accountId, currencyId);
     }
 
     @Override

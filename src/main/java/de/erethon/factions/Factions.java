@@ -83,6 +83,8 @@ import de.erethon.factions.statistic.FStatistics;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.buildpalette.BuildPaletteManager;
 import de.erethon.bedrock.misc.FileUtil;
+import de.erethon.factions.economy.AccountBook;
+import de.erethon.factions.economy.TycheBank;
 import de.erethon.factions.util.DataBackups;
 import de.erethon.factions.war.ObjectiveConfig;
 import de.erethon.factions.war.War;
@@ -159,6 +161,7 @@ public final class Factions extends EPlugin {
 
     /* Dependencies */
     private EconomyService economyService;
+    private AccountBook accountBook;
 
     /* Configs */
     private FConfig fConfig;
@@ -268,6 +271,7 @@ public final class Factions extends EPlugin {
         HandlerList.unregisterAll(this);
         Bukkit.getScheduler().cancelTasks(this);
         // Each part on its own, as a problem in one of them must never keep the data from being saved.
+        shutDown("payday", taxManager, TaxManager::shutdown);
         shutDown("war campaign", warCampaign, de.erethon.factions.war.campaign.WarCampaign::saveState);
         shutDown("meta scheduler", metaScheduler, de.erethon.factions.meta.MetaScheduler::shutdown);
         shutDown("atmosphere", atmosphereService, AtmosphereService::shutdown);
@@ -293,6 +297,11 @@ public final class Factions extends EPlugin {
             shutDown("data", this, Factions::saveData);
         }
         shutDown("build palettes", buildPaletteManager, BuildPaletteManager::saveUsage);
+        shutDown("bookings", accountBook, book -> {
+            if (!book.awaitBookings(30_000)) {
+                getLogger().severe("The economy did not take all bookings in time.");
+            }
+        });
         shutDown("database", databaseManager, FDatabaseManager::close);
         FLogger.closeWriter();
     }
@@ -336,6 +345,10 @@ public final class Factions extends EPlugin {
         loadConfigs();
         loadFMessages();
         initializeDatabase();
+        if (hasEconomyProvider()) {
+            accountBook = new AccountBook(new TycheBank(economyService), FLogger.ERROR::log);
+            getServer().getPluginManager().registerEvents(new TycheBank.ChangeListener(accountBook), this);
+        }
         initializeCaches();
         // Edicts load before the caches: alliance polls (the emperor's edict vote) resolve edict ids.
         loadEdicts();
@@ -1401,6 +1414,11 @@ public final class Factions extends EPlugin {
 
     public boolean hasEconomyProvider() {
         return Bukkit.getPluginManager().isPluginEnabled("Tyche") && economyService != null;
+    }
+
+    /** The money of factions and alliances. Null without an economy. */
+    public AccountBook getAccountBook() {
+        return accountBook;
     }
 
     public EconomyService getEconomyService() {

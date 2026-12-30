@@ -1,6 +1,5 @@
 package de.erethon.factions.economy;
 
-import de.erethon.tyche.models.Transaction;
 
 import java.util.UUID;
 
@@ -22,13 +21,13 @@ public class FAccountDummy implements FAccount {
     }
 
     @Override
-    public Transaction deposit(double amount, String currencyId, String logReason, UUID initiator) {
-        return null;
+    public boolean deposit(double amount, String currencyId, String logReason, UUID initiator) {
+        return false;
     }
 
     @Override
-    public Transaction withdraw(double amount, String currencyId, String logReason, UUID initiator) {
-        return null;
+    public boolean withdraw(double amount, String currencyId, String logReason, UUID initiator) {
+        return false;
     }
 
     @Override

@@ -270,9 +270,8 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     public long getInactiveMillis() {
         long latest = 0;
         for (UUID uuid : members) {
-            org.bukkit.OfflinePlayer player = Bukkit.getOfflinePlayer(uuid);
-            if (player.isOnline()) return 0;
-            latest = Math.max(latest, player.getLastSeen());
+            if (Bukkit.getPlayer(uuid) != null) return 0;
+            latest = Math.max(latest, plugin.getFPlayerCache().getLastSeen(uuid));
         }
         return latest == 0 ? 0 : System.currentTimeMillis() - latest;
     }

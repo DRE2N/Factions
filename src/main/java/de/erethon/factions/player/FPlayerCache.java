@@ -45,6 +45,7 @@ public class FPlayerCache extends UserCache<FPlayer> {
     private final Map<UUID, FPlayer> players = new ConcurrentHashMap<>();
     private final Map<UUID, BukkitTask> unloads = new ConcurrentHashMap<>();
     private final Map<UUID, Preloaded> preloaded = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastSeen = new ConcurrentHashMap<>();
 
     public FPlayerCache(@NotNull JavaPlugin plugin) {
         super(plugin);
@@ -194,6 +195,7 @@ public class FPlayerCache extends UserCache<FPlayer> {
     @Override
     @EventHandler
     public void onQuit(@NotNull PlayerQuitEvent event) {
+        lastSeen.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
         FPlayer fPlayer = getByPlayerIfCached(event.getPlayer());
         if (fPlayer == null) {
             return;
@@ -203,6 +205,19 @@ public class FPlayerCache extends UserCache<FPlayer> {
     }
 
     /* Getters */
+
+    /** When a player was last online, 0 if never. Their file is only read once, this may be used from any thread. */
+    public long getLastSeen(@NotNull UUID uuid) {
+        if (Bukkit.getPlayer(uuid) != null) {
+            return System.currentTimeMillis();
+        }
+        Long known = lastSeen.get(uuid);
+        if (known == null) {
+            known = Bukkit.getOfflinePlayer(uuid).getLastSeen();
+            lastSeen.put(uuid, known);
+        }
+        return known;
+    }
 
     /** The name a player had when they were last online, or their ID if this server never saw them. */
     public @NotNull String getLastKnownName(@NotNull UUID uuid) {

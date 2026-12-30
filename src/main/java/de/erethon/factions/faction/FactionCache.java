@@ -2,10 +2,12 @@ package de.erethon.factions.faction;
 
 import de.erethon.aergia.util.BroadcastUtil;
 import de.erethon.factions.Factions;
+import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.data.FConfig;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.data.db.dao.FStateDao;
+import de.erethon.factions.economy.FEconomy;
 import de.erethon.factions.entity.FEntityCache;
 import de.erethon.factions.event.FPlayerFactionLeaveEvent;
 import de.erethon.factions.event.FactionCreateEvent;
@@ -93,6 +95,11 @@ public class FactionCache extends FEntityCache<Faction> {
      * Kick inactive players out of their faction and disband factions without other members left.
      */
     public void kickInactivePlayers() {
+        for (Faction faction : cache.values()) {
+            for (UUID uuid : List.copyOf(faction.getMembers().getUniqueIds())) {
+                plugin.getFPlayerCache().getLastSeen(uuid); // So that the main thread does not have to read it later
+            }
+        }
         Hecate hecate = Hecate.getInstance();
         if (hecate == null) {
             FLogger.INFO.log("Hecate is not present, skipping inactive player kick");
@@ -160,6 +167,9 @@ public class FactionCache extends FEntityCache<Faction> {
         }
         for (Faction faction : cache.values()) {
             faction.ensureEconomyAccount();
+        }
+        for (Alliance alliance : plugin.getAllianceCache()) {
+            alliance.getFAccount().ensureAccount(FEconomy.TAX_CURRENCY);
         }
     }
 
