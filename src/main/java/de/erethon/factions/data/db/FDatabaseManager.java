@@ -26,16 +26,28 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+/**
+ * Loads on the calling thread. Saves only take over the finished state there and write it in the background, see {@link WriteQueue}.
+ */
 public class FDatabaseManager extends EDatabaseManager {
+
+    private static final int THREADS = 2;
+    private static final long SHUTDOWN_LIMIT = 60_000;
+    private static final String FACTIONS = "f_factions", ALLIANCES = "f_alliance_state", PLAYERS = "f_players", BUILD_SITES = "f_build_sites",
+            WAR = "f_war_state", CARAVANS = "f_active_caravan_routes", REGION_WARS = "f_region_war_state", NAMED = "f_named_state",
+            STRUCTURES = "f_war_structure_state", OWNERSHIP = "f_region_ownership", WAR_HISTORY = "f_war_history";
 
     private final Factions plugin;
     private FStateDao stateDao;
     private CompletableFuture<Void> projectChanges = CompletableFuture.completedFuture(null);
+    private final WriteQueue writes = new WriteQueue(asyncExecutor, 5000, message -> FLogger.ERROR.log(message));
 
     public FDatabaseManager(Factions plugin, BedrockDBConnection connection) {
-        super(connection, new ThreadPoolExecutor(2, 4, 60L, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>()));
+        super(connection, Executors.newFixedThreadPool(THREADS, Thread.ofPlatform().name("Factions-Database-", 1).factory()));
         this.plugin = plugin;
         getInitializationFuture().whenComplete((unused, throwable) -> {
             if (throwable != null) {
@@ -258,71 +270,102 @@ public class FDatabaseManager extends EDatabaseManager {
         }
     }
 
-    public List<FStateDao.EntityState> loadFactions() {
+    private void save(String table, Object id, Runnable write) {
         awaitReady();
+        writes.submit(new WriteQueue.Key(table, id), write);
+    }
+
+    /** Waits for what was saved before, so that nothing older is read. */
+    private void awaitSaved(String table, Object id) {
+        awaitReady();
+        writes.settle(new WriteQueue.Key(table, id)::equals);
+    }
+
+    private void awaitSaved(String table) {
+        awaitReady();
+        writes.settle(key -> key.table().equals(table));
+    }
+
+    /** Writes what is left before the connections close. */
+    @Override
+    public void close() {
+        writes.close(SHUTDOWN_LIMIT);
+        if (asyncExecutor instanceof ExecutorService executor) {
+            executor.shutdown();
+            try {
+                if (!executor.awaitTermination(SHUTDOWN_LIMIT, TimeUnit.MILLISECONDS)) {
+                    FLogger.ERROR.log("The database was still busy on shutdown, lost " + executor.shutdownNow().size() + " changes");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        super.close();
+    }
+
+    public List<FStateDao.EntityState> loadFactions() {
+        awaitSaved(FACTIONS);
         return stateDao.getFactions();
     }
 
     public int nextFactionId() {
-        awaitReady();
+        awaitSaved(FACTIONS);
         return stateDao.getNextFactionId();
     }
 
     public void saveLegalEntity(FLegalEntity entity, String state) {
-        awaitReady();
+        int id = entity.getId();
+        UUID uuid = entity.getUniqueId();
+        String name = entity.getName(), description = entity.getDescription();
         if (entity instanceof Faction faction) {
-            stateDao.upsertFaction(faction.getId(), faction.getUniqueId(), faction.getAlliance() == null ? null : faction.getAlliance().getId(), faction.getName(), faction.getDescription(), state);
-            saveFactionEconomy(faction, state);
-            return;
-        }
-        if (entity instanceof Alliance alliance) {
-            stateDao.upsertAlliance(alliance.getId(), alliance.getUniqueId(), alliance.getName(), alliance.getDescription(), state);
+            Integer alliance = faction.getAlliance() == null ? null : faction.getAlliance().getId();
+            save(FACTIONS, id, () -> stateDao.upsertFaction(id, uuid, alliance, name, description, state));
+        } else if (entity instanceof Alliance) {
+            save(ALLIANCES, id, () -> stateDao.upsertAlliance(id, uuid, name, description, state));
         }
     }
 
     public Optional<String> loadAllianceState(int id) {
-        awaitReady();
+        awaitSaved(ALLIANCES, id);
         return stateDao.getAlliance(id).map(FStateDao.EntityState::state);
     }
 
     public void deleteFaction(int id) {
-        awaitReady();
-        stateDao.deleteFaction(id);
+        save(FACTIONS, id, () -> stateDao.deleteFaction(id));
     }
 
     public Optional<String> loadPlayerState(UUID uuid) {
-        awaitReady();
+        awaitSaved(PLAYERS, uuid);
         return stateDao.getPlayer(uuid).map(FStateDao.PlayerState::state);
     }
 
     public void savePlayer(FPlayer player, String state) {
-        awaitReady();
-        stateDao.upsertPlayer(player.getUniqueId(), state);
+        UUID uuid = player.getUniqueId();
+        save(PLAYERS, uuid, () -> stateDao.upsertPlayer(uuid, state));
     }
 
     public Optional<String> loadBuildSiteState(UUID uuid) {
-        awaitReady();
+        awaitSaved(BUILD_SITES, uuid);
         return stateDao.getBuildSite(uuid).map(FStateDao.BuildSiteState::state);
     }
 
     public void saveBuildSite(BuildSite site, String state) {
-        awaitReady();
-        stateDao.upsertBuildSite(site.getUuid(), state);
+        UUID uuid = site.getUuid();
+        save(BUILD_SITES, uuid, () -> stateDao.upsertBuildSite(uuid, state));
     }
 
     public Optional<String> loadWarState() {
-        awaitReady();
+        awaitSaved(WAR);
         return stateDao.getWarState();
     }
 
     public void saveWarState(String state) {
-        awaitReady();
-        stateDao.upsertWarState(state);
+        save(WAR, 1, () -> stateDao.upsertWarState(state));
     }
 
     /** Saved states by player of everyone whose state was saved since the given time (logout, changes). */
     public java.util.Map<UUID, String> loadPlayerStatesSince(java.time.Instant since) {
-        awaitReady();
+        awaitSaved(PLAYERS);
         java.util.Map<UUID, String> states = new java.util.HashMap<>();
         jdbi.useHandle(handle -> handle.createQuery("SELECT player_uuid, state FROM f_players WHERE updated_at >= :since")
                 .bind("since", java.sql.Timestamp.from(since))
@@ -332,31 +375,31 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public Optional<String> loadActiveCaravanRoutesState() {
-        awaitReady();
+        awaitSaved(CARAVANS);
         return jdbi.withHandle(handle -> handle.createQuery("SELECT state FROM f_active_caravan_routes WHERE route_id = 'active'")
                 .mapTo(String.class)
                 .findOne());
     }
 
     public void saveActiveCaravanRoutesState(String state) {
-        awaitReady();
-        jdbi.useHandle(handle -> handle.createUpdate("""
+        save(CARAVANS, "active", () -> jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO f_active_caravan_routes (route_id, state, updated_at)
                 VALUES ('active', :state, NOW())
                 ON CONFLICT (route_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()
                 """)
                 .bind("state", state)
-                .execute());
+                .execute()));
     }
 
     public Optional<String> loadRegionWarState(WarRegion region) {
-        awaitReady();
+        awaitSaved(REGION_WARS, List.of(region.getWorldId(), region.getId()));
         return stateDao.getRegionWarState(region.getWorldId(), region.getId());
     }
 
     public void saveRegionWarState(WarRegion region, String state) {
-        awaitReady();
-        stateDao.upsertRegionWarState(region.getWorldId(), region.getId(), state);
+        UUID world = region.getWorldId();
+        int id = region.getId();
+        save(REGION_WARS, List.of(world, id), () -> stateDao.upsertRegionWarState(world, id, state));
     }
 
     /**
@@ -365,13 +408,14 @@ public class FDatabaseManager extends EDatabaseManager {
      * @param oldFile where the state was kept before. It is taken over once
      */
     public YamlConfiguration loadNamedState(String name, java.io.File oldFile) {
-        awaitReady();
+        awaitSaved(NAMED, name);
         Optional<String> state = stateDao.getNamedState(name);
         if (state.isPresent() || !oldFile.isFile()) {
             return fromString(state.orElse(""));
         }
         YamlConfiguration old = YamlConfiguration.loadConfiguration(oldFile);
-        saveNamedState(name, old);
+        // At once, as the file is gone afterwards.
+        stateDao.upsertNamedState(name, old.saveToString());
         if (!oldFile.renameTo(new java.io.File(oldFile.getParentFile(), oldFile.getName() + ".old"))) {
             FLogger.ERROR.log("Could not rename " + oldFile.getName() + " after moving it to the database.");
         }
@@ -379,23 +423,25 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public void saveNamedState(String name, YamlConfiguration state) {
-        awaitReady();
-        stateDao.upsertNamedState(name, state.saveToString());
+        String text = state.saveToString();
+        save(NAMED, name, () -> stateDao.upsertNamedState(name, text));
     }
 
     public Optional<String> loadStructureState(WarRegion region, String name) {
-        awaitReady();
+        awaitSaved(STRUCTURES, List.of(region.getWorldId(), region.getId(), name));
         return stateDao.getStructureState(region.getWorldId(), region.getId(), name);
     }
 
     public void saveStructureState(WarRegion region, String name, String state) {
-        awaitReady();
-        stateDao.upsertStructureState(region.getWorldId(), region.getId(), name, state);
+        UUID world = region.getWorldId();
+        int id = region.getId();
+        save(STRUCTURES, List.of(world, id, name), () -> stateDao.upsertStructureState(world, id, name, state));
     }
 
     public void deleteStructureState(WarRegion region, String name) {
-        awaitReady();
-        stateDao.deleteStructureState(region.getWorldId(), region.getId(), name);
+        UUID world = region.getWorldId();
+        int id = region.getId();
+        save(STRUCTURES, List.of(world, id, name), () -> stateDao.deleteStructureState(world, id, name));
     }
 
     public void saveRegionWarTracker(RegionalWarTracker tracker) {
@@ -409,7 +455,7 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public void applyRegionOwnership() {
-        awaitReady();
+        awaitSaved(OWNERSHIP);
         for (FStateDao.RegionState row : stateDao.getRegionStates()) {
             Region region = plugin.getRegionManager().getCache(row.worldId()) == null ? null : plugin.getRegionManager().getCache(row.worldId()).getById(row.regionId());
             if (region == null) {
@@ -424,18 +470,21 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public void saveRegionState(Region region) {
-        awaitReady();
         Integer allianceId = region.getAlliance() == null ? null : region.getAlliance().getId();
         Integer ownerId = region.getOwner() == null ? null : region.getOwner().getId();
         double lastClaimingPrice = region instanceof ClaimableRegion claimable ? claimable.getLastClaimingPrice() : 0;
-        stateDao.upsertRegionState(region.getWorldId(), region.getId(), ownerId, allianceId, lastClaimingPrice);
+        saveRegionState(region.getWorldId(), region.getId(), ownerId, allianceId, lastClaimingPrice);
+    }
+
+    private void saveRegionState(UUID world, int id, Integer owner, Integer alliance, double lastClaimingPrice) {
+        save(OWNERSHIP, List.of(world, id), () -> stateDao.upsertRegionState(world, id, owner, alliance, lastClaimingPrice));
     }
 
     public void migrateRegionAllianceIfAbsent(Region region, int allianceId) {
         if (allianceId < 0) {
             return;
         }
-        awaitReady();
+        awaitSaved(OWNERSHIP, List.of(region.getWorldId(), region.getId()));
         Optional<FStateDao.RegionState> existing = stateDao.getRegionState(region.getWorldId(), region.getId());
         if (existing.isPresent() && existing.get().allianceId() != null) {
             return;
@@ -444,11 +493,11 @@ public class FDatabaseManager extends EDatabaseManager {
         double lastClaimingPrice = existing.map(FStateDao.RegionState::lastClaimingPrice).orElse(
                 region instanceof ClaimableRegion claimable ? claimable.getLastClaimingPrice() : 0d
         );
-        stateDao.upsertRegionState(region.getWorldId(), region.getId(), ownerId, allianceId, lastClaimingPrice);
+        saveRegionState(region.getWorldId(), region.getId(), ownerId, allianceId, lastClaimingPrice);
     }
 
     public void loadWarHistoryInto(WarHistory history) {
-        awaitReady();
+        awaitSaved(WAR_HISTORY);
         for (FStateDao.WarHistoryState row : stateDao.getWarHistory()) {
             YamlConfiguration cfg = fromString(row.state());
             history.addLoadedEntry(row.endDate(), cfg);
@@ -456,8 +505,8 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     public void saveWarHistoryEntry(WarHistory.Entry entry, String state) {
-        awaitReady();
-        stateDao.upsertWarHistory(entry.getEndDate(), state);
+        long end = entry.getEndDate();
+        save(WAR_HISTORY, end, () -> stateDao.upsertWarHistory(end, state));
     }
 
     public List<TownContract> loadTownContracts() {
@@ -524,16 +573,6 @@ public class FDatabaseManager extends EDatabaseManager {
         });
     }
 
-    private void saveFactionEconomy(Faction faction, String state) {
-        jdbi.useHandle(handle -> handle.createUpdate("""
-                INSERT INTO f_faction_economy (faction_id, state, updated_at)
-                VALUES (:id, :state, NOW())
-                ON CONFLICT (faction_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()
-                """)
-                .bind("id", faction.getId())
-                .bind("state", state)
-                .execute());
-    }
 
     public static YamlConfiguration fromString(String state) {
         YamlConfiguration cfg = new YamlConfiguration();
