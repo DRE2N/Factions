@@ -1,5 +1,6 @@
 package de.erethon.factions.blocklog;
 
+import com.zaxxer.hikari.HikariDataSource;
 import de.erethon.bedrock.database.BedrockDBConnection;
 import de.erethon.bedrock.database.EDatabaseManager;
 import de.erethon.factions.Factions;
@@ -503,7 +504,10 @@ public class BlockLogManager extends EDatabaseManager {
             }
         }
 
-        close();
+        // The inherited close() logs through the plugin instance that all plugins share. It is gone once one of them is disabled.
+        if (dataSource instanceof HikariDataSource pool) {
+            pool.close();
+        }
         FLogger.REGION.log("BlockLogManager shut down");
     }
 

@@ -1,5 +1,6 @@
 package de.erethon.factions.data.db;
 
+import com.zaxxer.hikari.HikariDataSource;
 import de.erethon.bedrock.database.BedrockDBConnection;
 import de.erethon.bedrock.database.EDatabaseManager;
 import de.erethon.factions.Factions;
@@ -353,7 +354,10 @@ public class FDatabaseManager extends EDatabaseManager {
                 Thread.currentThread().interrupt();
             }
         }
-        super.close();
+        // The inherited close() logs through the plugin instance that all plugins share. It is gone once one of them is disabled.
+        if (dataSource instanceof HikariDataSource pool) {
+            pool.close();
+        }
     }
 
     public List<FStateDao.EntityState> loadFactions() {
