@@ -15,6 +15,7 @@ import de.erethon.factions.region.ClaimableRegion;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.WarRegion;
+import de.erethon.factions.util.DataBackups;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarHistory;
@@ -681,7 +682,7 @@ public class FDatabaseManager extends EDatabaseManager {
     /** Replaces the content of a file in the background, if it changed since the last time. The values must not change any more. */
     public void saveFile(File file, ConfigurationSection config) {
         SavedValues state = SavedValues.of(config);
-        saveIfChanged(FILES, file, state, () -> replace(file.toPath(), state.toText()));
+        saveIfChanged(FILES, file, state, () -> replace(file.toPath(), state.toText(), plugin.getDataFolder().toPath().resolve(DataBackups.UNFINISHED)));
     }
 
     /** Waits until everything saved before is in the files. */
@@ -696,9 +697,11 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     /** Nobody ever sees half of a file, not even after a crash. */
-    private static void replace(Path file, String content) {
-        Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+    private static void replace(Path file, String content, Path unfinished) {
+        // Not beside the file, where it would be loaded as a region or vanish in the middle of a backup.
+        Path temporary = unfinished.resolve(UUID.nameUUIDFromBytes(file.toString().getBytes(StandardCharsets.UTF_8)) + ".tmp");
         try {
+            Files.createDirectories(unfinished);
             Files.createDirectories(file.getParent());
             Files.writeString(temporary, content);
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);

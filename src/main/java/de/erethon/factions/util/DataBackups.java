@@ -24,7 +24,10 @@ import java.util.zip.ZipOutputStream;
 /** Compressed snapshots of plugin files. PostgreSQL requires its own database backup. */
 public final class DataBackups {
 
-    private static final Set<String> EXCLUDED = Set.of("backups", "config.yml", "logger.yml", "debug.txt");
+    /** Files that are being written. */
+    public static final String UNFINISHED = "unfinished";
+    /** The files in the last two folders come and go while a backup runs. */
+    private static final Set<String> EXCLUDED = Set.of("backups", "config.yml", "logger.yml", "debug.txt", UNFINISHED, "blocklog-overflow");
 
     private DataBackups() {
     }
