@@ -62,6 +62,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Predicate;
+import java.util.logging.Level;
 
 /**
  * @author Malfrador
@@ -616,14 +617,18 @@ public class BuildSite extends YamlConfiguration {
             }
         }, background).whenCompleteAsync((done, error) -> {
             isBusy = false;
-            if (error != null) {
-                FLogger.ERROR.log("Could not count the blocks of building site " + uuid + ": " + error);
-                return;
-            }
-            takeOver(scan);
-            updateProgress();
-            if (changedWhileBusy) {
-                scheduleProgressUpdate();
+            try {
+                if (error != null) {
+                    throw new IllegalStateException("The blocks could not be counted", error);
+                }
+                takeOver(scan);
+                updateProgress();
+            } catch (RuntimeException e) { // Nobody else would hear about it
+                plugin.getLogger().log(Level.SEVERE, "Could not update building site " + uuid, e);
+            } finally {
+                if (changedWhileBusy) {
+                    scheduleProgressUpdate();
+                }
             }
         }, mainThread);
     }
@@ -684,7 +689,7 @@ public class BuildSite extends YamlConfiguration {
             state = BuildSiteState.DAMAGED;
             upgradeReady = false;
             upgradeInProgress = false;
-            getRegion().getOwner().sendTranslatable("factions.building.status.destroyed", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
+            tellOwner("factions.building.status.destroyed", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
             removeEffects();
             return;
         }
@@ -696,12 +701,20 @@ public class BuildSite extends YamlConfiguration {
             buildingManager.getBuildingTickets().add(getSite());
             hasTicket = true;
             state = BuildSiteState.READY_FOR_REVIEW;
-            getRegion().getOwner().sendTranslatable("factions.building.status.completed.info", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
-            getRegion().getOwner().sendTranslatable("factions.building.status.completed.ticketHint");
+            tellOwner("factions.building.status.completed.info", Component.text(getBuilding().getId()), Component.text(getRegion().getName()));
+            tellOwner("factions.building.status.completed.ticketHint");
             FLogger.BUILDING.log("A new BuildSite ticket for " + getBuilding().getId() + " in " + getRegion().getName() + " was created.");
             for (Player player : interactive.getNearbyPlayers(16)) {
                 Hints.show(player, Hint.BUILDING_FINISHED);
             }
+        }
+    }
+
+    /** Nobody owns the region anymore once the faction is disbanded. */
+    private void tellOwner(String key, Component... args) {
+        Faction owner = getRegion().getOwner();
+        if (owner != null) {
+            owner.sendTranslatable(key, args);
         }
     }
 
