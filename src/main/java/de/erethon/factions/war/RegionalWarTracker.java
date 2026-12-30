@@ -317,7 +317,13 @@ public class RegionalWarTracker {
         NOT_SUPPORTED,
         MAX_LEVEL,
         MISSING_DEPOT,
-        MISSING_HERONE
+        MISSING_HERONE,
+        /** Someone is buying it already, or it is not at the level before the wanted one. Nothing was paid. */
+        OUTDATED
+    }
+
+    /** What is paid for. */
+    private record Purchase(RegionalWarTracker tracker, WarObjectiveUpgrade upgrade) {
     }
 
     public int getMaxUpgradeLevel(@NotNull WarObjectiveUpgrade upgrade) {
@@ -325,12 +331,18 @@ public class RegionalWarTracker {
     }
 
     /**
+     * @param level  the level the player has seen the price of. No other one is bought, however often they click
      * @param result is told how it went once the economy has answered, usually with the next tick. Right away if there is nothing to pay or
      *               something is missing
      */
-    public void buyUpgrade(@NotNull Faction faction, @NotNull WarObjectiveUpgrade upgrade, @NotNull Player initiator, @NotNull Consumer<UpgradePurchase> result) {
-        int nextLevel = getUpgradeLevel(upgrade) + 1;
-        WarUpgradeConfig.UpgradeCost cost = getModifiedUpgradeCost(faction.getAlliance(), upgrade, nextLevel);
+    public void buyUpgrade(@NotNull Faction faction, @NotNull WarObjectiveUpgrade upgrade, int level, @NotNull Player initiator,
+                           @NotNull Consumer<UpgradePurchase> result) {
+        Purchase purchase = new Purchase(this, upgrade);
+        if (plugin.getPayments().isBuying(purchase) || getUpgradeLevel(upgrade) + 1 != level) {
+            result.accept(UpgradePurchase.OUTDATED);
+            return;
+        }
+        WarUpgradeConfig.UpgradeCost cost = getModifiedUpgradeCost(faction.getAlliance(), upgrade, level);
         UpgradePurchase problem = getProblem(faction, upgrade, cost);
         if (problem == null && cost.herone() > 0 && !faction.getFAccount().canAfford(cost.herone(), FEconomy.TAX_CURRENCY)) {
             problem = UpgradePurchase.MISSING_HERONE;
@@ -339,17 +351,17 @@ public class RegionalWarTracker {
             result.accept(problem);
             return;
         }
-        plugin.getPayments().buy(faction.getFAccount(), Math.max(0, cost.herone()), FEconomy.TAX_CURRENCY,
+        plugin.getPayments().buy(purchase, faction.getFAccount(), Math.max(0, cost.herone()), FEconomy.TAX_CURRENCY,
                 "War objective upgrade " + upgrade.name() + " for " + region.getName(), initiator.getUniqueId(),
                 () -> {
-                    if (getUpgradeLevel(upgrade) + 1 != nextLevel || getProblem(faction, upgrade, cost) != null) {
+                    if (getUpgradeLevel(upgrade) + 1 != level || getProblem(faction, upgrade, cost) != null) {
                         return false;
                     }
-                    upgrade(faction, upgrade, nextLevel, cost);
+                    upgrade(faction, upgrade, level, cost);
                     result.accept(UpgradePurchase.SUCCESS);
                     return true;
                 },
-                () -> buyUpgrade(faction, upgrade, initiator, result),
+                () -> buyUpgrade(faction, upgrade, level, initiator, result),
                 () -> result.accept(UpgradePurchase.MISSING_HERONE));
     }
 
@@ -367,11 +379,11 @@ public class RegionalWarTracker {
         return getMissingDepotCost(cost).isEmpty() ? null : UpgradePurchase.MISSING_DEPOT;
     }
 
-    private void upgrade(Faction faction, WarObjectiveUpgrade upgrade, int nextLevel, WarUpgradeConfig.UpgradeCost cost) {
+    private void upgrade(Faction faction, WarObjectiveUpgrade upgrade, int level, WarUpgradeConfig.UpgradeCost cost) {
         cost.materiel().forEach((resource, amount) -> depot.merge(resource, -amount, Integer::sum));
         depot.values().removeIf(amount -> amount <= 0);
         repairSupplies -= cost.supplies();
-        upgrades.put(upgrade, nextLevel);
+        upgrades.put(upgrade, level);
         addContribution(faction, "upgrades_bought", 1);
         int upgradeScore = plugin.getScoringConfig().getUpgradeScore();
         if (upgradeScore > 0 && faction.getAlliance() != null && plugin.getCurrentWarPhase().isInfluencingScoring() && plugin.getWar() != null) {

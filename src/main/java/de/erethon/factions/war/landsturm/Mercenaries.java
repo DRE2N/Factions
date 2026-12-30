@@ -86,6 +86,9 @@ public final class Mercenaries {
     /** Why the player cannot sign with this alliance right now, or null if they can. */
     public @Nullable Component refusal(@NotNull Player player, @NotNull FPlayer fPlayer, @NotNull Alliance alliance) {
         Component refusal = refusalApartFromWage(player, fPlayer, alliance);
+        if (refusal == null && plugin.getPayments().isBuying(new Hiring(player.getUniqueId()))) {
+            return Component.translatable("factions.mercenary.alreadyContracted");
+        }
         if (refusal == null && config().wageHerone() > 0 && !alliance.getFAccount().canAfford(config().wageHerone(), "herone")) {
             return Component.translatable("factions.mercenary.cannotPay");
         }
@@ -164,6 +167,10 @@ public final class Mercenaries {
 
     /* Contracts */
 
+    /** What is paid for. One contract per player, no matter with whom. */
+    private record Hiring(UUID player) {
+    }
+
     /** The contract begins once the economy has confirmed that the alliance paid the wage. */
     public void sign(@NotNull Player player, @NotNull Alliance alliance) {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
@@ -180,7 +187,8 @@ public final class Mercenaries {
             plugin.getWarHud().notice(player, WarIcon.SWORDS, refusal);
             return;
         }
-        plugin.getPayments().buy(alliance.getFAccount(), Math.max(0, wage), "herone", "Mercenary contract " + player.getName(), player.getUniqueId(),
+        plugin.getPayments().buy(new Hiring(player.getUniqueId()), alliance.getFAccount(), Math.max(0, wage), "herone",
+                "Mercenary contract " + player.getName(), player.getUniqueId(),
                 () -> {
                     if (refusalApartFromWage(player, fPlayer, alliance) != null) {
                         return false;

@@ -32,7 +32,11 @@ class PaymentsTest {
     }
 
     private void buy(double price) {
-        payments.buy(town, price, HERONE, "region", null, () -> {
+        buy("region", price);
+    }
+
+    private void buy(Object what, double price) {
+        payments.buy(what, town, price, HERONE, "region", null, () -> {
             if (possible) events.add("given");
             return possible;
         }, () -> events.add("again"), () -> events.add("refused"));
@@ -105,6 +109,77 @@ class PaymentsTest {
         bank.workOff();
         assertEquals(List.of("given", "again"), events);
         assertEquals(100, bank.money.get(TOWN));
+    }
+
+    @Test
+    void aSecondClickWhileThePaymentIsOpenDoesNothing() {
+        buy(30);
+        assertTrue(payments.isBuying("region"));
+        buy(30);
+        bank.workOff();
+        buy(30); // Paid, but not handed over yet
+        payments.tick();
+        bank.workOff();
+        payments.tick();
+        assertEquals(List.of("given"), events);
+        assertEquals(List.of("1:-30:region"), bank.bookings.stream().filter(booking -> !booking.endsWith("read")).toList());
+        assertEquals(70, bank.money.get(TOWN));
+    }
+
+    @Test
+    void otherThingsCanBeBoughtMeanwhile() {
+        buy("region", 30);
+        buy("other region", 30);
+        bank.workOff();
+        payments.tick();
+        assertEquals(List.of("given", "given"), events);
+        assertEquals(40, bank.money.get(TOWN));
+    }
+
+    @Test
+    void theSameThingCanBeBoughtAgainAfterEveryOutcome() {
+        buy(10);
+        bank.workOff();
+        payments.tick();
+        assertFalse(payments.isBuying("region"));
+
+        bank.broken = true;
+        buy(10);
+        bank.workOff();
+        payments.tick();
+        bank.broken = false;
+        assertFalse(payments.isBuying("region"));
+
+        possible = false;
+        buy(10);
+        bank.workOff();
+        payments.tick();
+        assertFalse(payments.isBuying("region"));
+
+        buy(1000);
+        assertFalse(payments.isBuying("region"));
+
+        possible = true;
+        buy(10);
+        bank.workOff();
+        payments.tick();
+        assertEquals(List.of("given", "refused", "again", "refused", "given"), events);
+        assertEquals(80, bank.money.get(TOWN));
+    }
+
+    @Test
+    void whoeverStartsOverCanBuyTheSameThing() {
+        possible = false;
+        payments.buy("region", town, 30, HERONE, "region", null, () -> false, () -> {
+            possible = true;
+            buy(40);
+        }, () -> events.add("refused"));
+        bank.workOff();
+        payments.tick();
+        bank.workOff();
+        payments.tick();
+        assertEquals(List.of("given"), events);
+        assertEquals(60, bank.money.get(TOWN));
     }
 
     @Test

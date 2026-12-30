@@ -14,6 +14,10 @@ import org.jetbrains.annotations.Nullable;
 /** The rules for claiming regions and giving them up, for the commands and the menu on the map. */
 public final class RegionClaims {
 
+    /** What is paid for. */
+    private record Claim(Region region, Faction faction) {
+    }
+
     private RegionClaims() {
     }
 
@@ -22,6 +26,9 @@ public final class RegionClaims {
         Component problem = getClaimProblemApartFromMoney(fPlayer, region);
         if (problem != null || !(region instanceof ClaimableRegion claimable)) {
             return problem;
+        }
+        if (Factions.get().getPayments().isBuying(new Claim(region, fPlayer.getFaction()))) {
+            return FMessage.ERROR_REGION_ALREADY_CLAIMED.message();
         }
         FAccount account = fPlayer.getFaction().getFAccount();
         double price = claimable.calculatePriceFor(fPlayer.getFaction());
@@ -82,7 +89,8 @@ public final class RegionClaims {
         ClaimableRegion claimable = (ClaimableRegion) region;
         FAccount account = faction.getFAccount();
         double price = claimable.calculatePriceFor(faction);
-        plugin.getPayments().buy(account, price, FEconomy.TAX_CURRENCY, "Claimed region " + region.getName() + " by " + fPlayer.getLastName(), fPlayer.getUniqueId(),
+        plugin.getPayments().buy(new Claim(region, faction), account, price, FEconomy.TAX_CURRENCY,
+                "Claimed region " + region.getName() + " by " + fPlayer.getLastName(), fPlayer.getUniqueId(),
                 () -> {
                     if (fPlayer.getFaction() != faction || getClaimProblemApartFromMoney(fPlayer, region) != null || claimable.calculatePriceFor(faction) != price) {
                         return false;

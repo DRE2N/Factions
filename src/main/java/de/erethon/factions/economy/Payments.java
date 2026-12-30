@@ -3,6 +3,8 @@ package de.erethon.factions.economy;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -21,6 +23,7 @@ public class Payments {
     private final BlockingQueue<Runnable> answered = new LinkedBlockingQueue<>();
     /** Bookings somebody waits for. */
     private int open;
+    private final Set<Object> buying = new HashSet<>();
 
     public Payments(@NotNull Consumer<Throwable> errors) {
         this.errors = errors;
@@ -38,16 +41,23 @@ public class Payments {
 
     /**
      * Takes the money and then hands over what it was for. The money goes back if that is not possible anymore.
+     * Does nothing while the same thing {@link #isBuying is being bought} already, so that a second click does not pay again.
      *
+     * @param what    equal for everything that must not be bought twice at the same time
      * @param give    checks again whether everything is still as it was when the price was made, as that was a moment ago. Changes nothing and
      *                returns false if not
      * @param again   called after the money went back
      * @param refused called if no money was taken
      */
-    public void buy(@NotNull FAccount account, double price, @NotNull String currency, @NotNull String reason, @Nullable UUID initiator,
+    public void buy(@NotNull Object what, @NotNull FAccount account, double price, @NotNull String currency, @NotNull String reason, @Nullable UUID initiator,
                     @NotNull BooleanSupplier give, @NotNull Runnable again, @NotNull Runnable refused) {
+        if (isBuying(what)) {
+            return;
+        }
         CompletableFuture<Boolean> payment = account.withdraw(price, currency, reason, initiator);
+        buying.add(what);
         after(payment, error -> {
+            buying.remove(what);
             if (error != null) {
                 refused.run();
             } else if (!give.getAsBoolean()) {
@@ -57,6 +67,11 @@ public class Payments {
                 again.run();
             }
         });
+    }
+
+    /** @return whether the payment for this is still on its way */
+    public boolean isBuying(@NotNull Object what) {
+        return buying.contains(what);
     }
 
     public boolean isBusy() {

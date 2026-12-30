@@ -118,14 +118,16 @@ public class ObjectiveCommand extends FCommand {
         assurePlayerHasFaction(fPlayer);
         WarObjectiveUpgrade upgrade = WarObjectiveUpgrade.getByName(args[2]);
         assure(upgrade != null, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, args[2]);
-        WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(fPlayer.getAlliance(), upgrade, tracker.getUpgradeLevel(upgrade) + 1);
-        tracker.buyUpgrade(fPlayer.getFaction(), upgrade, fPlayer.getPlayer(), result -> {
+        int level = tracker.getUpgradeLevel(upgrade) + 1;
+        WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(fPlayer.getAlliance(), upgrade, level);
+        tracker.buyUpgrade(fPlayer.getFaction(), upgrade, level, fPlayer.getPlayer(), result -> {
             switch (result) {
                 case NOT_OPERATOR -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR.message(region.getName()));
                 case NOT_SUPPORTED -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED.message(upgrade.name()));
                 case MAX_LEVEL -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED.message(upgrade.name()));
                 case MISSING_DEPOT -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING.message(String.join(", ", tracker.getMissingDepotCost(cost))));
                 case MISSING_HERONE -> sender.sendMessage(FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(String.valueOf(cost.herone())));
+                case OUTDATED -> listUpgrades(sender, fPlayer, region);
                 case SUCCESS -> {
                     region.saveData();
                     plugin.getWarHud().answer(sender, WarIcon.HAMMER, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));

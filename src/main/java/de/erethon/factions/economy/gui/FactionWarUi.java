@@ -762,11 +762,11 @@ public final class FactionWarUi {
         ui.put(page, "buy", commands && missing == null ? label : label.color(DIM));
         page.hover("front:buy", tip);
         if (commands && missing == null) page.action("front:buy", click -> {
-            buy(click, viewer(click), region, upgrade);
+            buy(click, viewer(click), region, upgrade, level + 1);
         });
     }
 
-    private void buy(Player player, Viewer viewer, WarRegion region, WarObjectiveUpgrade upgrade) {
+    private void buy(Player player, Viewer viewer, WarRegion region, WarObjectiveUpgrade upgrade, int level) {
         if (!viewer.officer()) {
             tell(player, FMessage.ERROR_NO_PERMISSION.message());
             showFront(player, region, upgrade);
@@ -774,14 +774,15 @@ public final class FactionWarUi {
         }
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         Component name = upgradeName(viewer, upgrade);
-        WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(viewer.alliance(), upgrade, tracker.getUpgradeLevel(upgrade) + 1);
-        tracker.buyUpgrade(viewer.faction(), upgrade, player, result -> {
+        WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(viewer.alliance(), upgrade, level);
+        tracker.buyUpgrade(viewer.faction(), upgrade, level, player, result -> {
             switch (result) {
                 case NOT_OPERATOR -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR.message(name(viewer, region)));
                 case NOT_SUPPORTED -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED.message(name));
                 case MAX_LEVEL -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED.message(name));
                 case MISSING_DEPOT -> tell(player, FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING.message(String.join(", ", tracker.getMissingDepotCost(cost))));
                 case MISSING_HERONE -> tell(player, FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(String.valueOf(cost.herone())));
+                case OUTDATED -> { } // The page shows how it is now
                 case SUCCESS -> {
                     region.saveData();
                     tell(player, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(name, name(viewer, region)));
