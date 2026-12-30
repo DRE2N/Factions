@@ -85,6 +85,7 @@ import de.erethon.factions.buildpalette.BuildPaletteManager;
 import de.erethon.bedrock.misc.FileUtil;
 import de.erethon.factions.data.PendingSaves;
 import de.erethon.factions.economy.AccountBook;
+import de.erethon.factions.economy.Payments;
 import de.erethon.factions.economy.TycheBank;
 import de.erethon.factions.util.DataBackups;
 import de.erethon.factions.war.ObjectiveConfig;
@@ -164,6 +165,7 @@ public final class Factions extends EPlugin {
     /* Dependencies */
     private EconomyService economyService;
     private AccountBook accountBook;
+    private final Payments payments = new Payments(error -> getLogger().log(Level.SEVERE, "Could not finish what was paid for", error));
 
     /* Configs */
     private FConfig fConfig;
@@ -275,6 +277,11 @@ public final class Factions extends EPlugin {
         HandlerList.unregisterAll(this);
         Bukkit.getScheduler().cancelTasks(this);
         // Each part on its own, as a problem in one of them must never keep the data from being saved.
+        shutDown("payments", payments, open -> {
+            if (!open.finish(30_000)) {
+                getLogger().severe("The economy did not answer in time, so somebody may have paid for something they did not get.");
+            }
+        });
         shutDown("payday", taxManager, TaxManager::shutdown);
         shutDown("war campaign", warCampaign, de.erethon.factions.war.campaign.WarCampaign::saveState);
         shutDown("meta scheduler", metaScheduler, de.erethon.factions.meta.MetaScheduler::shutdown);
@@ -1186,7 +1193,10 @@ public final class Factions extends EPlugin {
         if (pendingSavesTask != null) {
             pendingSavesTask.cancel();
         }
-        pendingSavesTask = Bukkit.getScheduler().runTaskTimer(this, () -> pendingSaves.tick(SAVE_NANOS), 1, 1);
+        pendingSavesTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            payments.tick();
+            pendingSaves.tick(SAVE_NANOS);
+        }, 1, 1);
     }
 
     public void runBackupTask() {
@@ -1469,6 +1479,11 @@ public final class Factions extends EPlugin {
     /** The money of factions and alliances. Null without an economy. */
     public AccountBook getAccountBook() {
         return accountBook;
+    }
+
+    /** For everything that depends on money being taken first. */
+    public @NotNull Payments getPayments() {
+        return payments;
     }
 
     public EconomyService getEconomyService() {

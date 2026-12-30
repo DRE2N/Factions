@@ -85,6 +85,14 @@ public final class Mercenaries {
 
     /** Why the player cannot sign with this alliance right now, or null if they can. */
     public @Nullable Component refusal(@NotNull Player player, @NotNull FPlayer fPlayer, @NotNull Alliance alliance) {
+        Component refusal = refusalApartFromWage(player, fPlayer, alliance);
+        if (refusal == null && config().wageHerone() > 0 && !alliance.getFAccount().canAfford(config().wageHerone(), "herone")) {
+            return Component.translatable("factions.mercenary.cannotPay");
+        }
+        return refusal;
+    }
+
+    private @Nullable Component refusalApartFromWage(Player player, FPlayer fPlayer, Alliance alliance) {
         LandsturmConfig.Mercenaries config = config();
         if (!config.enabled()) {
             return Component.translatable("factions.mercenary.disabled");
@@ -108,8 +116,7 @@ public final class Mercenaries {
         if (config.outnumberedOnly() && population != null && population.getSmallest() != alliance) {
             return Component.translatable("factions.mercenary.notOutnumbered");
         }
-        if (alliance.getWarChest().get(Resource.WEAPONS) < config.weaponsCost()
-                || (config.wageHerone() > 0 && !alliance.getFAccount().canAfford(config.wageHerone(), "herone"))) {
+        if (alliance.getWarChest().get(Resource.WEAPONS) < config.weaponsCost()) {
             return Component.translatable("factions.mercenary.cannotPay");
         }
         return null;
@@ -157,28 +164,35 @@ public final class Mercenaries {
 
     /* Contracts */
 
-    public boolean sign(@NotNull Player player, @NotNull Alliance alliance) {
+    /** The contract begins once the economy has confirmed that the alliance paid the wage. */
+    public void sign(@NotNull Player player, @NotNull Alliance alliance) {
         FPlayer fPlayer = plugin.getFPlayerCache().getByPlayer(player);
         if (fPlayer == null) {
-            return false;
+            return;
         }
+        int wage = config().wageHerone();
+        Component cannotPay = Component.translatable("factions.mercenary.cannotPay");
         Component refusal = refusal(player, fPlayer, alliance);
+        if (refusal == null && wage > 0 && !plugin.hasEconomyProvider()) {
+            refusal = cannotPay;
+        }
         if (refusal != null) {
             plugin.getWarHud().notice(player, WarIcon.SWORDS, refusal);
-            return false;
+            return;
         }
-        LandsturmConfig.Mercenaries config = config();
-        int weapons = alliance.getWarChest().remove(Resource.WEAPONS, config.weaponsCost());
-        if (config.wageHerone() > 0 && !alliance.getFAccount().withdraw(config.wageHerone(), "herone",
-                "Mercenary contract " + player.getName(), player.getUniqueId())) {
-            alliance.getWarChest().add(Resource.WEAPONS, weapons);
-            plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.cannotPay"));
-            return false;
-        }
-        contracts.put(player.getUniqueId(), new Contract(player.getUniqueId(), alliance.getId(), System.currentTimeMillis(), config.wageHerone(), weapons));
-        save();
-        plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.signed", alliance.getColoredName()));
-        return true;
+        plugin.getPayments().buy(alliance.getFAccount(), Math.max(0, wage), "herone", "Mercenary contract " + player.getName(), player.getUniqueId(),
+                () -> {
+                    if (refusalApartFromWage(player, fPlayer, alliance) != null) {
+                        return false;
+                    }
+                    int weapons = alliance.getWarChest().remove(Resource.WEAPONS, config().weaponsCost());
+                    contracts.put(player.getUniqueId(), new Contract(player.getUniqueId(), alliance.getId(), System.currentTimeMillis(), wage, weapons));
+                    save();
+                    plugin.getWarHud().notice(player, WarIcon.SWORDS, Component.translatable("factions.mercenary.signed", alliance.getColoredName()));
+                    return true;
+                },
+                () -> sign(player, alliance),
+                () -> plugin.getWarHud().notice(player, WarIcon.SWORDS, cannotPay));
     }
 
     /** Ends every running contract and pays the wages. Called once the war night is over. */

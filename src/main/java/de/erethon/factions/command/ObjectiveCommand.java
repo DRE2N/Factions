@@ -119,21 +119,22 @@ public class ObjectiveCommand extends FCommand {
         WarObjectiveUpgrade upgrade = WarObjectiveUpgrade.getByName(args[2]);
         assure(upgrade != null, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, args[2]);
         WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(fPlayer.getAlliance(), upgrade, tracker.getUpgradeLevel(upgrade) + 1);
-        RegionalWarTracker.UpgradePurchase result = tracker.buyUpgrade(fPlayer.getFaction(), upgrade, fPlayer.getPlayer());
-        switch (result) {
-            case NOT_OPERATOR -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR, region.getName());
-            case NOT_SUPPORTED -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED, upgrade.name());
-            case MAX_LEVEL -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED, upgrade.name());
-            case MISSING_DEPOT -> assure(false, FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING, String.join(", ", tracker.getMissingDepotCost(cost)));
-            case MISSING_HERONE -> assure(false, FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY, String.valueOf(cost.herone()));
-            case SUCCESS -> {
+        tracker.buyUpgrade(fPlayer.getFaction(), upgrade, fPlayer.getPlayer(), result -> {
+            switch (result) {
+                case NOT_OPERATOR -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_NOT_OPERATOR.message(region.getName()));
+                case NOT_SUPPORTED -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_UNSUPPORTED.message(upgrade.name()));
+                case MAX_LEVEL -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_UPGRADE_MAXED.message(upgrade.name()));
+                case MISSING_DEPOT -> sender.sendMessage(FMessage.ERROR_WAR_OBJECTIVE_DEPOT_MISSING.message(String.join(", ", tracker.getMissingDepotCost(cost))));
+                case MISSING_HERONE -> sender.sendMessage(FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(String.valueOf(cost.herone())));
+                case SUCCESS -> {
+                    region.saveData();
+                    plugin.getWarHud().answer(sender, WarIcon.HAMMER, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));
+                    if (upgrade == WarObjectiveUpgrade.WAYPOINT) {
+                        FBroadcastUtil.broadcastWar(WarIcon.FLAG, FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
+                    }
+                }
             }
-        }
-        region.saveData();
-        plugin.getWarHud().answer(sender, WarIcon.HAMMER, FMessage.WAR_OBJECTIVE_UPGRADE_BOUGHT.message(upgrade.name(), region.getName()));
-        if (upgrade == WarObjectiveUpgrade.WAYPOINT) {
-            FBroadcastUtil.broadcastWar(WarIcon.FLAG, FMessage.WAR_OBJECTIVE_WAYPOINT_ENABLED, region.getName());
-        }
+        });
     }
 
     private void listUpgrades(CommandSender sender, FPlayer fPlayer, WarRegion region) {

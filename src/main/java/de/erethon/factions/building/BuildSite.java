@@ -1569,6 +1569,20 @@ public class BuildSite extends YamlConfiguration {
         }
     }
 
+    /** @return the payments its effects wait for */
+    public @NotNull List<CompletableFuture<?>> payUpkeep() {
+        List<CompletableFuture<?>> payments = new ArrayList<>();
+        if (active) {
+            for (BuildingEffect effect : buildingEffects) {
+                CompletableFuture<?> payment = effect.payUpkeep();
+                if (payment != null) {
+                    payments.add(payment);
+                }
+            }
+        }
+        return payments;
+    }
+
     public void onPayday() {
         if (!active) {
             return;

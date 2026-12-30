@@ -1,5 +1,6 @@
 package de.erethon.factions.building;
 
+import de.erethon.factions.Factions;
 import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import net.kyori.adventure.text.Component;
@@ -9,9 +10,11 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * @author Malfrador
@@ -73,6 +76,11 @@ public class BuildingEffect {
     public void onPrePayday() {
     }
 
+    /** Asks for the money for this payday. {@link #onPayday} follows once the economy has answered. */
+    public @Nullable CompletableFuture<?> payUpkeep() {
+        return null;
+    }
+
     public void onPayday() {
     }
 
@@ -115,6 +123,9 @@ public class BuildingEffect {
     }
 
     protected void enableOtherEffects() {
+        if (!Factions.get().isEnabled()) {
+            return; // The server stops, and they start anew with the next one
+        }
         site.getEffects().forEach(effect -> {
             if (effect != this) {
                 effect.apply();

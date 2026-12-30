@@ -1,98 +1,24 @@
 package de.erethon.factions.economy;
 
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AccountBookTest {
 
-    private static final String HERONE = "herone";
+    private static final String HERONE = SlowBank.HERONE;
     private static final UUID TOWN = new UUID(1, 1), ALLIANCE = new UUID(2, 2);
-
-    /** Works off its calls only when told to, like a busy database. */
-    private static class SlowBank implements AccountBook.Bank {
-
-        private final Map<UUID, Long> money = new HashMap<>();
-        private final List<String> bookings = new ArrayList<>();
-        private final Deque<Runnable> work = new ArrayDeque<>();
-        private AccountBook book;
-        private boolean slow, broken;
-
-        private <T> CompletableFuture<T> later(Supplier<T> action) {
-            CompletableFuture<T> result = new CompletableFuture<>();
-            Runnable run = () -> {
-                try {
-                    result.complete(action.get());
-                } catch (RuntimeException e) {
-                    result.completeExceptionally(e);
-                }
-            };
-            if (slow) {
-                work.add(run);
-            } else {
-                run.run();
-            }
-            return result;
-        }
-
-        void workOff() {
-            while (!work.isEmpty()) {
-                work.poll().run();
-            }
-        }
-
-        void change(UUID owner, long amount, String reason) {
-            long balance = money.getOrDefault(owner, 0L);
-            if (broken || balance + amount < 0) {
-                throw new IllegalStateException("Only " + balance);
-            }
-            money.put(owner, balance + amount);
-            bookings.add(owner.getMostSignificantBits() + ":" + amount + ":" + reason);
-            book.onChange(owner, HERONE, amount, reason);
-        }
-
-        @Override
-        public @NotNull CompletableFuture<Long> balance(@NotNull UUID owner, @NotNull String currency) {
-            return later(() -> {
-                bookings.add(owner.getMostSignificantBits() + ":read");
-                return money.getOrDefault(owner, 0L);
-            });
-        }
-
-        @Override
-        public @NotNull CompletableFuture<?> deposit(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason) {
-            return later(() -> {
-                change(owner, amount, reason);
-                return null;
-            });
-        }
-
-        @Override
-        public @NotNull CompletableFuture<?> withdraw(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason) {
-            return later(() -> {
-                change(owner, -amount, reason);
-                return null;
-            });
-        }
-    }
 
     private final SlowBank bank = new SlowBank();
     private final List<String> errors = new ArrayList<>();
-    private final AccountBook book = bank.book = new AccountBook(bank, errors::add);
+    private final AccountBook book = bank.bookFor(errors::add);
 
     AccountBookTest() {
         bank.money.put(TOWN, 100L);
@@ -125,7 +51,7 @@ class AccountBookTest {
     @Test
     void nobodySpendsTheSameMoneyTwice() {
         book.withdraw(TOWN, HERONE, 60, "first");
-        assertThrows(IllegalStateException.class, () -> book.withdraw(TOWN, HERONE, 60, "second"));
+        assertTrue(book.withdraw(TOWN, HERONE, 60, "second").isCompletedExceptionally());
         bank.workOff();
         assertEquals(40, bank.money.get(TOWN));
     }
@@ -148,11 +74,42 @@ class AccountBookTest {
     @Test
     void refusedBookingsAreTakenBack() {
         bank.broken = true;
-        book.withdraw(TOWN, HERONE, 60, "own");
+        CompletableFuture<Boolean> booking = book.withdraw(TOWN, HERONE, 60, "own");
         assertEquals(40, book.getBalance(TOWN, HERONE));
+        assertFalse(booking.isDone());
+        long[] balance = new long[1];
+        booking.whenComplete((done, error) -> balance[0] = book.getBalance(TOWN, HERONE));
         bank.workOff();
+        assertTrue(booking.isCompletedExceptionally());
+        assertEquals(100, balance[0]); // Whoever hears about it already sees the right balance
         assertEquals(100, book.getBalance(TOWN, HERONE));
         assertEquals(1, errors.size());
+    }
+
+    @Test
+    void transfersMoveEverythingOrNothing() {
+        CompletableFuture<Boolean> first = book.transfer(TOWN, ALLIANCE, HERONE, 60, "taxes");
+        CompletableFuture<Boolean> second = book.transfer(TOWN, ALLIANCE, HERONE, 40, "more taxes");
+        assertEquals(0, book.getBalance(TOWN, HERONE));
+        bank.change(TOWN, -50, "Somebody else");
+        bank.workOff();
+        assertTrue(first.isCompletedExceptionally());
+        assertTrue(second.join());
+        assertEquals(10, bank.money.get(TOWN));
+        assertEquals(40, bank.money.get(ALLIANCE));
+        assertEquals(10, book.getBalance(TOWN, HERONE));
+        assertEquals(40, book.getBalance(ALLIANCE, HERONE));
+    }
+
+    @Test
+    void depositsArriveWithoutAKnownBalance() {
+        UUID other = new UUID(3, 3);
+        bank.money.put(other, 7L);
+        book.deposit(other, HERONE, 5, "taxes");
+        bank.workOff();
+        bank.slow = false;
+        assertEquals(12, bank.money.get(other));
+        assertEquals(12, book.getBalance(other, HERONE));
     }
 
     @Test

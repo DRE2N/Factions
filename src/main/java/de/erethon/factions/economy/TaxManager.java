@@ -101,7 +101,8 @@ public class TaxManager {
     }
 
     /**
-     * This method is called each day at 12:00h. The factions take their turn one per tick, as each of them is a lot of work.
+     * This method is called each day at 12:00h. The factions take their turn one after the other, as each of them is a
+     * lot of work. A turn takes a few ticks, because nothing goes on before the economy has confirmed what was paid.
      */
     public void taxFactions() {
         List<Integer> factions = new ArrayList<>();
@@ -117,6 +118,9 @@ public class TaxManager {
     }
 
     private void taxNext() {
+        if (plugin.getPayments().isBusy()) {
+            return; // The faction before still waits for its bookings
+        }
         Faction faction = null;
         while (faction == null && !due.isEmpty()) {
             faction = plugin.getFactionCache().getById(due.poll()); // Some may be gone by now
@@ -134,7 +138,7 @@ public class TaxManager {
         }
     }
 
-    /** Those who did not have their turn yet get it after the next start. */
+    /** Those who did not have their turn yet get it after the next start. The turn that has begun must be {@link Payments#finish finished} before. */
     public void shutdown() {
         if (!due.isEmpty() && lastPayday != null) {
             save(due);
@@ -148,45 +152,61 @@ public class TaxManager {
             return;
         }
         Alliance alliance = faction.getAlliance();
-        FAccount fAccount = faction.getFAccount();
-        faction.getEconomy().doEconomyCalculations();
-        double amount = Math.round(faction.calculateRegionTaxes());
+        faction.getEconomy().doEconomyCalculations(() -> {
+            double amount = Math.round(faction.calculateRegionTaxes());
+            if (amount > 0) {
+                new TaxCollection(plugin.getPayments(), faction.getFAccount(), faction.getName(), alliance.getFAccount(), alliance.getName(),
+                        new Town(faction, alliance)).collect(amount);
+            }
+        });
+    }
 
-        if (amount <= 0) {
-            return;
+    private class Town implements TaxCollection.Town {
+
+        private final Faction faction;
+        private final Alliance alliance;
+
+        private Town(Faction faction, Alliance alliance) {
+            this.faction = faction;
+            this.alliance = alliance;
         }
-        if (fAccount.getBalance(FEconomy.TAX_CURRENCY) > 0 && faction.getCurrentTaxDebt() > 0) {
-            if (fAccount.canAfford(faction.getCurrentTaxDebt())) {
-                double debt = faction.getCurrentTaxDebt();
-                fAccount.withdraw(debt, FEconomy.TAX_CURRENCY, "Pay off tax debt for " + alliance.getName(), alliance.getUniqueId());
-                payAlliance(alliance, faction, debt, "Tax debt");
-                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' paid off all their debt of " + faction.getCurrentTaxDebt());
-                faction.setCurrentTaxDebt(0);
-            } else {
-                double paid = fAccount.getBalance(FEconomy.TAX_CURRENCY);
-                fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
-                faction.removeCurrentTaxDebt(paid);
-                payAlliance(alliance, faction, paid, "Tax debt");
-                FLogger.ECONOMY.log("Faction '" + faction.getId() + "' partially paid off their debt of " + paid + ": Missing " + faction.getCurrentTaxDebt());
+
+        @Override
+        public double getDebt() {
+            return faction.getCurrentTaxDebt();
+        }
+
+        @Override
+        public void debtPaid(double amount) {
+            faction.removeCurrentTaxDebt(amount);
+            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' paid off " + amount + " of their debt: Missing " + faction.getCurrentTaxDebt());
+        }
+
+        @Override
+        public void share(double amount, @NotNull String what) {
+            payAlliance(alliance, faction, amount, what);
+        }
+
+        @Override
+        public void paid(double amount) {
+            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
+            faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(faction.getFAccount().getFormatted(amount)));
+        }
+
+        @Override
+        public void owes(double amount, double missing) {
+            faction.addCurrentTaxDebt(missing);
+            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was not able to pay the taxed amount of " + amount + ": Missing " + missing);
+            alliance.sendMessage(FMessage.ALLIANCE_INFO_FACTION_CANNOT_AFFORD_DAILY_TAXES.message());
+
+            if (faction.getCurrentTaxDebt() > plugin.getFConfig().getMaximumFactionDebts().get(faction.getLevel()) && isStillThere(faction)) {
+                faction.disband(FactionDisbandEvent.Reason.TOO_MUCH_TAX_DEBT);
             }
         }
-        if (fAccount.canAfford(amount)) {
-            fAccount.withdraw(amount, FEconomy.TAX_CURRENCY, "Alliance taxes for " + alliance.getName(), alliance.getUniqueId());
-            payAlliance(alliance, faction, amount, "Taxes");
-            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
-            faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(fAccount.getFormatted(amount)));
-            return;
-        }
-        double missingAmount = amount - fAccount.getBalance(FEconomy.TAX_CURRENCY);
-        alliance.getFAccount().deposit(fAccount.getBalance(FEconomy.TAX_CURRENCY), FEconomy.TAX_CURRENCY, "Partial taxes from " + faction.getName(), faction.getUniqueId());
-        fAccount.setBalance(0, FEconomy.TAX_CURRENCY);
-        faction.addCurrentTaxDebt(missingAmount);
-        FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was not able to pay the taxed amount of " + amount + ": Missing " + missingAmount);
-        alliance.sendMessage(FMessage.ALLIANCE_INFO_FACTION_CANNOT_AFFORD_DAILY_TAXES.message());
+    }
 
-        if (faction.getCurrentTaxDebt() > plugin.getFConfig().getMaximumFactionDebts().get(faction.getLevel())) {
-            faction.disband(FactionDisbandEvent.Reason.TOO_MUCH_TAX_DEBT);
-        }
+    private boolean isStillThere(Faction faction) {
+        return plugin.getFactionCache().getById(faction.getId()) == faction;
     }
 
     /** Gives taxes that the faction has already paid to the alliance, and its share to the empire. */

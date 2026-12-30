@@ -27,6 +27,7 @@ import de.erethon.factions.util.FLogger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +38,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
@@ -152,7 +156,12 @@ public class FEconomy {
         }
     }
 
-    public void doEconomyCalculations() {
+    /**
+     * The payday of the faction. Buildings work and goods are produced only once their upkeep is really paid, so this can take a few ticks.
+     *
+     * @param then what follows after everything is done
+     */
+    public void doEconomyCalculations(@NotNull Runnable then) {
         faction.setUnrestLevel(sanitizeUnrest(faction.getUnrestLevel()));
         resetCycleState();
         // Reset all modifiers for the resources. Buildings will add their own modifiers in the payday cycle.
@@ -170,11 +179,37 @@ public class FEconomy {
             }
         }
 
-        doBuildingStuff();
-        addResourceNodeProduction();
-        Factions.get().getTownCharters().sync(faction);
-        lastUpkeepFactor = payTerritoryUpkeep();
+        // Pre-payday building effects
+        for (BuildSite site : faction.getFactionBuildings()) {
+            site.onPrePayday();
+        }
+        List<CompletableFuture<?>> upkeep = new ArrayList<>();
+        for (BuildSite site : faction.getFactionBuildings()) {
+            upkeep.addAll(site.payUpkeep());
+        }
+        after(CompletableFuture.allOf(upkeep.toArray(CompletableFuture[]::new)), ignored -> {
+            doBuildingStuff();
+            addResourceNodeProduction();
+            Factions.get().getTownCharters().sync(faction);
+            payTerritoryUpkeep(factor -> {
+                lastUpkeepFactor = factor;
+                produceAndConsume();
+                then.run();
+            });
+        });
+    }
 
+    /** Goes on once the economy has answered, unless the faction is gone by then. */
+    private void after(CompletableFuture<?> booking, Consumer<@Nullable Throwable> next) {
+        Factions plugin = Factions.get();
+        plugin.getPayments().after(booking, error -> {
+            if (plugin.getFactionCache().getById(faction.getId()) == faction) {
+                next.accept(error);
+            }
+        });
+    }
+
+    private void produceAndConsume() {
         CycleGoods goods = new CycleGoods();
         // Produce resources from buildings. We do this via modifiers so that we can have production chains
         for (Map.Entry<String, FactionAttribute> entry : faction.getAttributes().entrySet()) {
@@ -224,10 +259,11 @@ public class FEconomy {
     }
 
     /**
-     * Charges herone for land beyond the free regions. Returns the production factor for this cycle:
-     * 1 when paid or free, otherwise reduced by the configured penalty.
+     * Charges herone for land beyond the free regions.
+     *
+     * @param then gets the production factor for this cycle: 1 when paid or free, otherwise reduced by the configured penalty
      */
-    private double payTerritoryUpkeep() {
+    private void payTerritoryUpkeep(DoubleConsumer then) {
         EconomyRules.Upkeep upkeep = Factions.get().getEconomyRules().upkeep();
         EconomyRules.Disbanding disbanding = Factions.get().getEconomyRules().disbanding();
         double cost = Math.round(upkeep.cost(faction.getRegions().size()) * Math.max(0, faction.getAttributeValue("upkeep_rate", 1.0)));
@@ -239,25 +275,39 @@ public class FEconomy {
         lastUpkeepCost = cost;
         lastUpkeepPaid = true;
         if (cost <= 0) {
-            return 1.0;
+            then.accept(1.0);
+            return;
         }
-        if (faction.getFAccount().canAfford(cost, TAX_CURRENCY)
-                && faction.getFAccount().withdraw(cost, TAX_CURRENCY, "Territory upkeep for " + faction.getName(), null)) {
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Paid " + cost + " territory upkeep.");
-            return 1.0;
+        double price = cost;
+        CompletableFuture<Boolean> payment = faction.getFAccount().withdraw(price, TAX_CURRENCY, "Territory upkeep for " + faction.getName(), null);
+        after(payment, error -> {
+            if (error == null && payment.join()) {
+                FLogger.ECONOMY.log("[" + faction.getName() + "] Paid " + price + " territory upkeep.");
+                then.accept(1.0);
+                return;
+            }
+            lastUpkeepPaid = false;
+            // Nobody loses their town because the economy does not work
+            if (abandoned && (error == null || !faction.getFAccount().canAfford(price, TAX_CURRENCY))) {
+                FLogger.ECONOMY.log("[" + faction.getName() + "] Inactive for " + inactive / 86_400_000L + " days and cannot pay upkeep; disbanding.");
+                disbandSoon();
+                then.accept(0);
+                return;
+            }
+            FLogger.ECONOMY.log("[" + faction.getName() + "] Could not pay " + price + " territory upkeep; production reduced.");
+            then.accept(1.0 - upkeep.unpaidProductionPenalty());
+        });
+    }
+
+    private void disbandSoon() {
+        if (!Factions.get().isEnabled()) {
+            return; // The server stops, so with the next payday
         }
-        lastUpkeepPaid = false;
-        if (abandoned) {
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Inactive for " + inactive / 86_400_000L + " days and cannot pay upkeep; disbanding.");
-            org.bukkit.Bukkit.getScheduler().runTask(Factions.get(), () -> {
-                if (Factions.get().getFactionCache().getById(faction.getId()) != null) {
-                    faction.disband(de.erethon.factions.event.FactionDisbandEvent.Reason.INACTIVE);
-                }
-            });
-            return 0;
-        }
-        FLogger.ECONOMY.log("[" + faction.getName() + "] Could not pay " + cost + " territory upkeep; production reduced.");
-        return 1.0 - upkeep.unpaidProductionPenalty();
+        org.bukkit.Bukkit.getScheduler().runTask(Factions.get(), () -> {
+            if (Factions.get().getFactionCache().getById(faction.getId()) != null) {
+                faction.disband(de.erethon.factions.event.FactionDisbandEvent.Reason.INACTIVE);
+            }
+        });
     }
 
     /** What everything the town makes of a good is multiplied by. */
@@ -306,15 +356,10 @@ public class FEconomy {
     }
 
     /**
-     * Processes building effects by invoking both pre-payday and payday methods on each building.
+     * Processes the payday effects of each building.
      * This allows buildings to affect production and other economy-related parameters.
      */
     private void doBuildingStuff() {
-        // Pre-payday building effects
-        for (BuildSite site : faction.getFactionBuildings()) {
-            site.onPrePayday();
-        }
-        // Payday building effects
         for (BuildSite site : faction.getFactionBuildings()) {
             Map<Resource, Double> before = productionSoFar();
             site.onPayday();

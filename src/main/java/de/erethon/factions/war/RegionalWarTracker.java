@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * @author Fyreum
@@ -323,27 +324,50 @@ public class RegionalWarTracker {
         return plugin.getWarUpgradeConfig().getMaxLevel(upgrade);
     }
 
-    public @NotNull UpgradePurchase buyUpgrade(@NotNull Faction faction, @NotNull WarObjectiveUpgrade upgrade, @NotNull Player initiator) {
+    /**
+     * @param result is told how it went once the economy has answered, usually with the next tick. Right away if there is nothing to pay or
+     *               something is missing
+     */
+    public void buyUpgrade(@NotNull Faction faction, @NotNull WarObjectiveUpgrade upgrade, @NotNull Player initiator, @NotNull Consumer<UpgradePurchase> result) {
+        int nextLevel = getUpgradeLevel(upgrade) + 1;
+        WarUpgradeConfig.UpgradeCost cost = getModifiedUpgradeCost(faction.getAlliance(), upgrade, nextLevel);
+        UpgradePurchase problem = getProblem(faction, upgrade, cost);
+        if (problem == null && cost.herone() > 0 && !faction.getFAccount().canAfford(cost.herone(), FEconomy.TAX_CURRENCY)) {
+            problem = UpgradePurchase.MISSING_HERONE;
+        }
+        if (problem != null) {
+            result.accept(problem);
+            return;
+        }
+        plugin.getPayments().buy(faction.getFAccount(), Math.max(0, cost.herone()), FEconomy.TAX_CURRENCY,
+                "War objective upgrade " + upgrade.name() + " for " + region.getName(), initiator.getUniqueId(),
+                () -> {
+                    if (getUpgradeLevel(upgrade) + 1 != nextLevel || getProblem(faction, upgrade, cost) != null) {
+                        return false;
+                    }
+                    upgrade(faction, upgrade, nextLevel, cost);
+                    result.accept(UpgradePurchase.SUCCESS);
+                    return true;
+                },
+                () -> buyUpgrade(faction, upgrade, initiator, result),
+                () -> result.accept(UpgradePurchase.MISSING_HERONE));
+    }
+
+    /** @return what keeps the faction from buying the upgrade apart from the money, null if nothing does */
+    private @Nullable UpgradePurchase getProblem(Faction faction, WarObjectiveUpgrade upgrade, @Nullable WarUpgradeConfig.UpgradeCost cost) {
         if (operatingFaction != faction || !canOperate(faction)) {
             return UpgradePurchase.NOT_OPERATOR;
         }
         if (upgrade == WarObjectiveUpgrade.WAYPOINT && !getTier().supportsWaypoint()) {
             return UpgradePurchase.NOT_SUPPORTED;
         }
-        int nextLevel = getUpgradeLevel(upgrade) + 1;
-        WarUpgradeConfig.UpgradeCost cost = getModifiedUpgradeCost(faction.getAlliance(), upgrade, nextLevel);
         if (cost == null) {
             return UpgradePurchase.MAX_LEVEL;
         }
-        if (!getMissingDepotCost(cost).isEmpty()) {
-            return UpgradePurchase.MISSING_DEPOT;
-        }
-        if (cost.herone() > 0 && !faction.getFAccount().canAfford(cost.herone(), FEconomy.TAX_CURRENCY)) {
-            return UpgradePurchase.MISSING_HERONE;
-        }
-        if (cost.herone() > 0) {
-            faction.getFAccount().withdraw(cost.herone(), FEconomy.TAX_CURRENCY, "War objective upgrade " + upgrade.name() + " for " + region.getName(), initiator.getUniqueId());
-        }
+        return getMissingDepotCost(cost).isEmpty() ? null : UpgradePurchase.MISSING_DEPOT;
+    }
+
+    private void upgrade(Faction faction, WarObjectiveUpgrade upgrade, int nextLevel, WarUpgradeConfig.UpgradeCost cost) {
         cost.materiel().forEach((resource, amount) -> depot.merge(resource, -amount, Integer::sum));
         depot.values().removeIf(amount -> amount <= 0);
         repairSupplies -= cost.supplies();
@@ -354,7 +378,6 @@ public class RegionalWarTracker {
             plugin.getWar().getScore().add(faction.getAlliance(), upgradeScore, WarScoreType.UPGRADE);
         }
         plugin.getDatabaseManager().saveRegionWarTracker(this);
-        return UpgradePurchase.SUCCESS;
     }
 
     /**

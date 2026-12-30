@@ -19,6 +19,16 @@ public final class RegionClaims {
 
     /** @return why the player can not claim the region for their faction, null if they can */
     public static @Nullable Component getClaimProblem(@NotNull FPlayer fPlayer, @NotNull Region region) {
+        Component problem = getClaimProblemApartFromMoney(fPlayer, region);
+        if (problem != null || !(region instanceof ClaimableRegion claimable)) {
+            return problem;
+        }
+        FAccount account = fPlayer.getFaction().getFAccount();
+        double price = claimable.calculatePriceFor(fPlayer.getFaction());
+        return account.canAfford(price) ? null : FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(account.getFormatted(price));
+    }
+
+    private static @Nullable Component getClaimProblemApartFromMoney(FPlayer fPlayer, Region region) {
         Factions plugin = Factions.get();
         Faction faction = fPlayer.getFaction();
         if (faction == null) {
@@ -39,7 +49,7 @@ public final class RegionClaims {
             }
             return war.getRegionalWarTracker().getOperatingFaction() == null ? null : FMessage.ERROR_REGION_ALREADY_CLAIMED.message();
         }
-        if (!(region instanceof ClaimableRegion claimable)) {
+        if (!(region instanceof ClaimableRegion)) {
             return FMessage.ERROR_REGION_IS_NOT_CLAIMABLE.message();
         }
         if (region.getOwner() != null) {
@@ -54,12 +64,13 @@ public final class RegionClaims {
                     "These are the ruins of a town that was abandoned. Its former members can reclaim it for another %s day(s).",
                     Component.text(days));
         }
-        FAccount account = faction.getFAccount();
-        double price = claimable.calculatePriceFor(faction);
-        return account.canAfford(price) ? null : FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(account.getFormatted(price));
+        return null;
     }
 
-    /** Pays for the region and hands it to the faction of the player. Nobody is told about war regions. Only after {@link #getClaimProblem} found nothing. */
+    /**
+     * Pays for the region and hands it to the faction of the player once the economy has confirmed that, usually with the next tick. The player
+     * is told if it does not work after all. Nobody is told about war regions. Only after {@link #getClaimProblem} found nothing.
+     */
     public static void claim(@NotNull FPlayer fPlayer, @NotNull Region region) {
         Factions plugin = Factions.get();
         Faction faction = fPlayer.getFaction();
@@ -71,14 +82,31 @@ public final class RegionClaims {
         ClaimableRegion claimable = (ClaimableRegion) region;
         FAccount account = faction.getFAccount();
         double price = claimable.calculatePriceFor(faction);
-        account.withdraw(price, FEconomy.TAX_CURRENCY, "Claimed region " + region.getName() + " by " + fPlayer.getLastName(), fPlayer.getUniqueId());
-        claimable.setOwner(faction);
-        faction.addRegion(claimable);
-        claimable.setLastClaimingPrice(price);
-        if (plugin.getTownRuins() != null) {
-            plugin.getTownRuins().claimed(claimable);
+        plugin.getPayments().buy(account, price, FEconomy.TAX_CURRENCY, "Claimed region " + region.getName() + " by " + fPlayer.getLastName(), fPlayer.getUniqueId(),
+                () -> {
+                    if (fPlayer.getFaction() != faction || getClaimProblemApartFromMoney(fPlayer, region) != null || claimable.calculatePriceFor(faction) != price) {
+                        return false;
+                    }
+                    handOver(claimable, faction, price);
+                    return true;
+                }, () -> {
+                    Component problem = getClaimProblem(fPlayer, region);
+                    if (problem == null) {
+                        claim(fPlayer, region);
+                    } else {
+                        fPlayer.sendMessage(problem);
+                    }
+                }, () -> fPlayer.sendMessage(FMessage.ERROR_FACTION_HAS_NOT_ENOUGH_MONEY.message(account.getFormatted(price))));
+    }
+
+    private static void handOver(ClaimableRegion region, Faction faction, double price) {
+        region.setOwner(faction);
+        faction.addRegion(region);
+        region.setLastClaimingPrice(price);
+        if (Factions.get().getTownRuins() != null) {
+            Factions.get().getTownRuins().claimed(region);
         }
-        faction.sendMessage(FMessage.FACTION_INFO_REGION_CLAIMED.message(region.getName(), account.getFormatted(price)));
+        faction.sendMessage(FMessage.FACTION_INFO_REGION_CLAIMED.message(region.getName(), faction.getFAccount().getFormatted(price)));
     }
 
     /** @return why the player can not give the region up for their faction, null if they can */

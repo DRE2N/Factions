@@ -18,6 +18,7 @@ import java.util.function.Supplier;
  * The money of factions and alliances, so that nobody has to wait for the economy to answer.
  * A booking counts here at once and reaches the economy in the background. Those of one account go there one after the other, in the order they
  * were made. Money that others move, such as deposits of players, makes the account read its balance again.
+ * The futures tell when the economy really has a booking. Nothing may be given for money before that, see {@link Payments}.
  * Can be used from any thread. Only the first look at an account that was not {@link #prepare prepared} waits.
  */
 public class AccountBook {
@@ -30,6 +31,9 @@ public class AccountBook {
         @NotNull CompletableFuture<?> deposit(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason);
 
         @NotNull CompletableFuture<?> withdraw(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason);
+
+        /** Moves all of it or nothing. */
+        @NotNull CompletableFuture<?> transfer(@NotNull UUID from, @NotNull UUID to, @NotNull String currency, long amount, @NotNull String reason);
     }
 
     private record Key(UUID owner, String currency) {
@@ -44,7 +48,8 @@ public class AccountBook {
         /** The sum of the bookings on their way there. */
         private long pending;
         private CompletableFuture<Void> last = CompletableFuture.completedFuture(null);
-        private boolean readQueued;
+        /** Not null while a look at the balance is waiting for the bookings before it. */
+        private @Nullable CompletableFuture<Void> nextRead;
         private @Nullable Throwable readError;
         /** The booking the economy is working on. */
         private long currentAmount;
@@ -81,59 +86,72 @@ public class AccountBook {
         }
     }
 
-    public void deposit(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason) {
-        book(known(owner, currency), amount, reason);
+    public @NotNull CompletableFuture<Boolean> deposit(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason) {
+        return book(account(owner, currency), amount, reason, () -> bank.deposit(owner, currency, amount, reason));
     }
 
-    /** @throws IllegalStateException if there is not enough */
-    public void withdraw(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason) {
-        book(known(owner, currency), -amount, reason);
+    /** @return fails if there is not enough or the economy refuses, with the balance already corrected then */
+    public @NotNull CompletableFuture<Boolean> withdraw(@NotNull UUID owner, @NotNull String currency, long amount, @NotNull String reason) {
+        return book(known(owner, currency), -amount, reason, () -> bank.withdraw(owner, currency, amount, reason));
     }
 
-    private void book(Account account, long amount, String reason) {
+    /** Takes and gives in one step. The receiver sees it once the economy tells about it. Fails like {@link #withdraw}. */
+    public @NotNull CompletableFuture<Boolean> transfer(@NotNull UUID from, @NotNull UUID to, @NotNull String currency, long amount, @NotNull String reason) {
+        return book(known(from, currency), -amount, reason, () -> bank.transfer(from, to, currency, amount, reason));
+    }
+
+    private CompletableFuture<Boolean> book(Account account, long amount, String reason, Supplier<CompletableFuture<?>> booking) {
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
         synchronized (account) {
             long balance = account.booked + account.pending;
             if (amount < 0 && balance + amount < 0) {
-                throw new IllegalStateException("Not enough money for '" + reason + "': " + balance + " of " + -amount);
+                return CompletableFuture.failedFuture(new IllegalStateException("Not enough money for '" + reason + "': " + balance + " of " + -amount));
             }
             account.pending += amount;
-            account.last = account.last.thenCompose(done -> send(account, amount, reason));
+            account.last = account.last.thenCompose(done -> send(account, amount, reason, booking, result));
         }
+        return result;
     }
 
-    private CompletableFuture<Void> send(Account account, long amount, String reason) {
+    private CompletableFuture<Void> send(Account account, long amount, String reason, Supplier<CompletableFuture<?>> booking, CompletableFuture<Boolean> result) {
         synchronized (account) {
             account.currentAmount = amount;
             account.currentReason = reason;
         }
-        UUID owner = account.key.owner;
-        String currency = account.key.currency;
-        return call(() -> amount > 0 ? bank.deposit(owner, currency, amount, reason) : bank.withdraw(owner, currency, -amount, reason)).handle((done, error) -> {
+        return call(booking).handle((done, error) -> {
+            CompletableFuture<Void> corrected;
             synchronized (account) {
                 account.currentReason = null;
                 account.pending -= amount;
                 if (error == null) {
                     account.booked += amount;
-                } else {
-                    read(account);
                 }
+                corrected = error == null ? null : read(account);
             }
-            if (error != null) {
-                errors.accept("The economy refused to book " + amount + " " + currency + " for " + owner + " (" + reason + "): " + error);
+            if (error == null) {
+                result.complete(true);
+            } else {
+                errors.accept("The economy refused to book " + amount + " " + account.key.currency + " for " + account.key.owner + " (" + reason + "): " + error);
+                corrected.thenRun(() -> result.completeExceptionally(error));
             }
             return null;
         });
     }
 
-    /** Queued behind the bookings made so far, so the answer includes exactly those. The caller holds the lock of the account. */
-    private void read(Account account) {
-        if (account.readQueued) {
-            return;
+    /**
+     * Queued behind the bookings made so far, so the answer includes exactly those. The caller holds the lock of the account.
+     *
+     * @return done once there is an answer or an error
+     */
+    private CompletableFuture<Void> read(Account account) {
+        if (account.nextRead != null) {
+            return account.nextRead;
         }
-        account.readQueued = true;
+        CompletableFuture<Void> read = new CompletableFuture<>();
+        account.nextRead = read;
         account.last = account.last.thenCompose(done -> {
             synchronized (account) {
-                account.readQueued = false; // What happens from now on may not be in the answer
+                account.nextRead = null; // What happens from now on may not be in the answer
             }
             return call(() -> bank.balance(account.key.owner, account.key.currency)).<Void>handle((balance, error) -> {
                 synchronized (account) {
@@ -146,9 +164,11 @@ public class AccountBook {
                 if (error != null) {
                     errors.accept("Could not read the balance of " + account.key.owner + " in " + account.key.currency + ": " + error);
                 }
+                read.complete(null);
                 return null;
             });
         });
+        return read;
     }
 
     @SuppressWarnings("unchecked")
@@ -186,8 +206,7 @@ public class AccountBook {
             if (account.known) {
                 return account;
             }
-            read(account);
-            reading = account.last;
+            reading = read(account);
         }
         reading.join();
         synchronized (account) {

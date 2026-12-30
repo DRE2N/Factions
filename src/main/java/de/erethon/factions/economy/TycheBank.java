@@ -35,6 +35,11 @@ public class TycheBank implements AccountBook.Bank {
         return economy.withdraw(owner, OwnerType.FACTION, currency, amount, reason, null);
     }
 
+    @Override
+    public @NotNull CompletableFuture<?> transfer(@NotNull UUID from, @NotNull UUID to, @NotNull String currency, long amount, @NotNull String reason) {
+        return economy.transfer(from, OwnerType.FACTION, to, OwnerType.FACTION, currency, amount, reason, null);
+    }
+
     /** Tyche calls the event after the money was moved, usually on one of its own threads. */
     public record ChangeListener(@NotNull AccountBook book) implements Listener {
 

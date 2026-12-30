@@ -1,7 +1,10 @@
 package de.erethon.factions.economy;
 
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * @author Fyreum
@@ -21,13 +24,18 @@ public class FAccountDummy implements FAccount {
     }
 
     @Override
-    public boolean deposit(double amount, String currencyId, String logReason, UUID initiator) {
-        return false;
+    public @NotNull CompletableFuture<Boolean> deposit(double amount, String currencyId, String logReason, UUID initiator) {
+        return CompletableFuture.completedFuture(false);
     }
 
     @Override
-    public boolean withdraw(double amount, String currencyId, String logReason, UUID initiator) {
-        return false;
+    public @NotNull CompletableFuture<Boolean> withdraw(double amount, String currencyId, String logReason, UUID initiator) {
+        return CompletableFuture.completedFuture(false);
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Boolean> transfer(@NotNull FAccount to, double amount, String currencyId, String logReason, UUID initiator) {
+        return CompletableFuture.completedFuture(false);
     }
 
     @Override

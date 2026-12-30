@@ -5,6 +5,9 @@ import de.erethon.factions.building.BuildingEffect;
 import de.erethon.factions.building.BuildingEffectData;
 import de.erethon.factions.economy.FEconomy;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.concurrent.CompletableFuture;
 
 public class MoneyConsumption extends BuildingEffect {
 
@@ -12,6 +15,8 @@ public class MoneyConsumption extends BuildingEffect {
     private final boolean shouldDisableBuilding;
 
     private boolean buildingIsDisabled = false;
+    /** For the payday that is going on. */
+    private @Nullable CompletableFuture<Boolean> payment;
 
     public MoneyConsumption(@NotNull BuildingEffectData data, BuildSite site) {
         super(data, site);
@@ -20,14 +25,23 @@ public class MoneyConsumption extends BuildingEffect {
     }
 
     @Override
+    public @NotNull CompletableFuture<?> payUpkeep() {
+        payment = faction.getFAccount().withdraw(amount, FEconomy.TAX_CURRENCY, "Payday for " + site.getName(), site.getUuid());
+        return payment;
+    }
+
+    @Override
     public void onPayday() {
+        if (payment == null) {
+            return; // Finished while the others were paying
+        }
+        boolean paid = !payment.isCompletedExceptionally();
+        payment = null;
         if (buildingIsDisabled) {
             buildingIsDisabled = false;
             enableOtherEffects();
         }
-        if (faction.getFAccount().canAfford(amount)) {
-            faction.getFAccount().withdraw(amount, FEconomy.TAX_CURRENCY, "Payday for " + site.getName(), site.getUuid());
-        } else if (shouldDisableBuilding && !buildingIsDisabled) {
+        if (!paid && shouldDisableBuilding) {
             disableOtherEffects();
             buildingIsDisabled = true;
         }

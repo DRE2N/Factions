@@ -6,13 +6,14 @@ import de.erethon.factions.faction.Faction;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * @author Fyreum
  */
 public class FAccountImpl implements FAccount {
 
-    final AccountBook book = Factions.get().getAccountBook();
+    private final AccountBook book;
 
     protected final UUID accountId;
 
@@ -34,7 +35,12 @@ public class FAccountImpl implements FAccount {
      * @param name the name to create an account fo
      */
     public FAccountImpl(UUID accountId) {
+        this(accountId, Factions.get().getAccountBook());
+    }
+
+    FAccountImpl(UUID accountId, AccountBook book) {
         this.accountId = accountId;
+        this.book = book;
     }
 
     /** What actually moves: accounts only hold whole units, and the economy refuses to move nothing. */
@@ -53,27 +59,33 @@ public class FAccountImpl implements FAccount {
     }
 
     @Override
-    public boolean deposit(double amount, String currencyId, String logReason, UUID initiator) {
+    public @NotNull CompletableFuture<Boolean> deposit(double amount, String currencyId, String logReason, UUID initiator) {
         if (rounded(amount) == 0) {
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
         if (amount < 0) {
             return withdraw(-amount, currencyId, logReason, initiator);
         }
-        book.deposit(accountId, currencyId, rounded(amount), logReason);
-        return true;
+        return book.deposit(accountId, currencyId, rounded(amount), logReason);
     }
 
     @Override
-    public boolean withdraw(double amount, String currencyId, String logReason, UUID initiator) {
+    public @NotNull CompletableFuture<Boolean> withdraw(double amount, String currencyId, String logReason, UUID initiator) {
         if (rounded(amount) == 0) {
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
         if (amount < 0) {
             return deposit(-amount, currencyId, logReason, initiator);
         }
-        book.withdraw(accountId, currencyId, rounded(amount), logReason);
-        return true;
+        return book.withdraw(accountId, currencyId, rounded(amount), logReason);
+    }
+
+    @Override
+    public @NotNull CompletableFuture<Boolean> transfer(@NotNull FAccount to, double amount, String currencyId, String logReason, UUID initiator) {
+        if (rounded(amount) <= 0 || !(to instanceof FAccountImpl receiver)) {
+            return CompletableFuture.completedFuture(false);
+        }
+        return book.transfer(accountId, receiver.accountId, currencyId, rounded(amount), logReason);
     }
 
     @Override
@@ -89,11 +101,10 @@ public class FAccountImpl implements FAccount {
     @Override
     public void setBalance(double amount, String currencyId) {
         double current = getBalance(currencyId);
-        if (current > 0) {
-            withdraw(current, currencyId, "Set balance for " + accountId, null);
-        }
+        CompletableFuture<Boolean> emptied = current > 0 ? withdraw(current, currencyId, "Set balance for " + accountId, null)
+                : CompletableFuture.completedFuture(false);
         if (amount > 0) {
-            deposit(amount, currencyId, "Set balance for " + accountId, null);
+            emptied.thenRun(() -> deposit(amount, currencyId, "Set balance for " + accountId, null));
         }
     }
 
