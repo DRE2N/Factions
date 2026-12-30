@@ -1,5 +1,6 @@
 package de.erethon.factions.region.living;
 
+import de.erethon.factions.Factions;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.data.HCharacter;
 import de.erethon.hecate.progression.LevelUtil;
@@ -34,7 +35,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -429,10 +429,6 @@ public final class Contracts {
         written.forEach((key, contracts) -> contracts.forEach(contract -> contract.save(saved.createSection("written." + key + "." + contract.id()))));
         done.forEach((id, contracts) -> saved.set("done." + id, List.copyOf(contracts)));
         carrying.forEach((id, contract) -> saved.set("carrying." + id, contract));
-        try {
-            saved.save(file);
-        } catch (IOException e) {
-            FLogger.ERROR.log("Could not save " + file + ": " + e.getMessage());
-        }
+        Factions.get().getDatabaseManager().saveFile(file, saved);
     }
 }

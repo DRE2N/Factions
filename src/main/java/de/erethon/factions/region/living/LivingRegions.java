@@ -44,7 +44,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
-import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -868,11 +867,7 @@ public final class LivingRegions implements Listener {
             saved.set("regions." + id + ".active", state.active);
         });
         leaders.forEach((id, leader) -> leader.save(saved.createSection("leaders." + id)));
-        try {
-            saved.save(stateFile);
-        } catch (IOException e) {
-            FLogger.ERROR.log("Could not save " + stateFile + ": " + e.getMessage());
-        }
+        plugin.getDatabaseManager().saveFile(stateFile, saved);
         contracts.save();
     }
 }

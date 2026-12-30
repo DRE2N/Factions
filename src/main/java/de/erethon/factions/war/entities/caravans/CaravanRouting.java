@@ -508,7 +508,12 @@ public class CaravanRouting implements Listener {
         }
     }
 
+    /** With the next tick, as several caravans often move at once. */
     private void saveActiveRoutesToDatabase() {
+        plugin.getPendingSaves().soon("caravans", this::saveActiveRoutes);
+    }
+
+    private void saveActiveRoutes() {
         YamlConfiguration cfg = new YamlConfiguration();
         int i = 0;
         for (ActiveCaravanRoute route : activeRoutes) {
