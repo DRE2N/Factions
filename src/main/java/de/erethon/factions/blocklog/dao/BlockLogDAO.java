@@ -245,14 +245,4 @@ public interface BlockLogDAO {
         WHERE region_id = :regionId
         """)
     long countRegionChanges(@Bind("regionId") int regionId);
-
-    /**
-     * Deletes old block log entries before a timestamp.
-     */
-    @SqlQuery("""
-        DELETE FROM block_log
-        WHERE timestamp < :cutoffTime
-        """)
-    int deleteOldEntries(@Bind("cutoffTime") Timestamp cutoffTime);
 }
-

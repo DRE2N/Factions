@@ -37,6 +37,7 @@ public enum FLogger {
     private static File configFile;
     private static PrintWriter debugWriter;
     private static YamlConfiguration config;
+    private static volatile boolean copiedToAdmins = true;
 
     private final boolean defaultEnabled;
     private boolean enabled;
@@ -88,6 +89,9 @@ public enum FLogger {
     }
 
     private void sendToAdminsInGame(Component msg) {
+        if (!copiedToAdmins) {
+            return;
+        }
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.hasPermission("factions.admin") || player.isOp()) {
                 MessageUtil.sendMessage(player, msg);
@@ -118,6 +122,11 @@ public enum FLogger {
     }
 
     /* Statics */
+
+    /** Whether admins who are online read everything that is logged in their chat. */
+    public static void setCopiedToAdmins(boolean copied) {
+        copiedToAdmins = copied;
+    }
 
     public static void load(@NotNull File configFile, @NotNull File debugFile) {
         FLogger.configFile = configFile;

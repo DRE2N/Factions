@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -570,6 +571,36 @@ public class BlockLogManager extends EDatabaseManager {
                 ON %s (region_id, world_name, x, z, change_type, y DESC)
                 WHERE change_type = 'PLAYER_PLACE'
             """, partitionName, partitionName));
+    }
+
+    /**
+     * Deletes the months that are older than the given number of days as a whole. Not on the main thread.
+     *
+     * @param days 0 to keep everything
+     */
+    public void dropOldMonths(int days) {
+        if (days <= 0 || !ready || shuttingDown.get()) {
+            return;
+        }
+        try {
+            jdbi.useHandle(handle -> {
+                List<String> partitions = handle.createQuery("SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid WHERE i.inhparent = 'block_log'::regclass")
+                        .mapTo(String.class).list();
+                for (Map.Entry<YearMonth, String> month : BlockLogMonths.expired(partitions, LocalDate.now(), days).entrySet()) {
+                    synchronized (ensuredPartitions) {
+                        ensuredPartitions.remove(month.getKey());
+                        handle.useTransaction(transaction -> {
+                            // The next try is tomorrow. Until then nobody should have to wait behind this.
+                            transaction.execute("SET LOCAL lock_timeout = '5s'");
+                            transaction.execute("DROP TABLE " + month.getValue());
+                        });
+                    }
+                    FLogger.INFO.log("Deleted the block log of " + month.getKey() + ", as it is older than " + days + " days");
+                }
+            });
+        } catch (RuntimeException e) {
+            FLogger.ERROR.log("Could not delete old months of the block log: " + e.getMessage());
+        }
     }
 
     private String getMonthPartitionName(YearMonth month) {

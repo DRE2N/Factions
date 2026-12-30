@@ -223,6 +223,7 @@ public final class Factions extends EPlugin {
     /* Tasks */
     private BukkitTask backupTask;
     private BukkitTask saveDataTask;
+    private BukkitTask blockLogRetentionTask;
     private BukkitTask pendingSavesTask;
     private BukkitTask updateStatisticsTask;
     private BukkitTask webCacheUpdateTask;
@@ -482,7 +483,7 @@ public final class Factions extends EPlugin {
             BedrockDBConnection connection = new BedrockDBConnection(config.getString("dbUrl"),
                     config.getString("dbUser"),
                     config.getString("dbPassword"),
-                    "org.postgresql.ds.PGSimpleDataSource");
+                    "org.postgresql.ds.PGSimpleDataSource", fConfig.getDatabaseMaximumConnections(), fConfig.getDatabaseMinimumIdleConnections());
             databaseManager = new FDatabaseManager(this, connection);
             databaseManager.awaitReady();
         } catch (Exception e) {
@@ -898,7 +899,7 @@ public final class Factions extends EPlugin {
                 BedrockDBConnection connection = new BedrockDBConnection(config.getString("dbUrl"),
                         config.getString("dbUser"),
                         config.getString("dbPassword"),
-                        "org.postgresql.ds.PGSimpleDataSource");
+                        "org.postgresql.ds.PGSimpleDataSource", fConfig.getDatabaseMaximumConnections(), fConfig.getDatabaseMinimumIdleConnections());
                 blockLogManager = new BlockLogManager(this, connection);
                 blockLogManager.initialize();
             }
@@ -911,6 +912,11 @@ public final class Factions extends EPlugin {
             baselineManager = new BaselineManager(this, regionSchematicManager, blockLogManager);
             renaturationService = new RenaturationService(this, blockLogManager, baselineManager);
             renaturationService.startSweepTask();
+            if (blockLogRetentionTask != null) {
+                blockLogRetentionTask.cancel();
+            }
+            blockLogRetentionTask = Bukkit.getScheduler().runTaskTimerAsynchronously(this,
+                    () -> blockLogManager.dropOldMonths(fConfig.getBlockLogRetentionDays()), TickUtil.MINUTE, TickUtil.HOUR * 24);
             mapUpdateSessionManager = new MapUpdateSessionManager();
 
             if (Bukkit.getPluginManager().isPluginEnabled("FastAsyncWorldEdit")

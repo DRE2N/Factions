@@ -9,6 +9,7 @@ import de.erethon.factions.building.Building;
 import de.erethon.factions.economy.FactionLevel;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.resource.Resource;
+import de.erethon.factions.util.FLogger;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,6 +39,10 @@ public class FConfig extends EConfig {
     private long backupInterval = 60; // minutes
     private int backupsBeforeDeletion = 12;
     private DataBackups.Retention backupRetention = new DataBackups.Retention(24, 7, 4, 3);
+    private int blockLogRetentionDays = 0; // 0 keeps everything
+    private boolean copyLogToAdmins = true;
+    private int databaseMaximumConnections = 4;
+    private int databaseMinimumIdleConnections = 1;
     private List<String> excludedWorlds = new ArrayList<>();
     private String language = "german";
     private int maximumAutomatedChunkManagerRadius = 5;
@@ -111,6 +116,10 @@ public class FConfig extends EConfig {
         initValue("backupRetention.daily", backupRetention.daily());
         initValue("backupRetention.weekly", backupRetention.weekly());
         initValue("backupRetention.monthly", backupRetention.monthly());
+        initValue("blockLogRetentionDays", blockLogRetentionDays);
+        initValue("copyLogToAdmins", copyLogToAdmins);
+        initValue("database.maximumConnections", databaseMaximumConnections);
+        initValue("database.minimumIdleConnections", databaseMinimumIdleConnections);
         initValue("excludedWorlds", excludedWorlds);
         initValue("language", language);
         initValue("maximumAutomatedChunkManagerRadius", maximumAutomatedChunkManagerRadius);
@@ -182,6 +191,11 @@ public class FConfig extends EConfig {
                 Math.max(0, config.getInt("backupRetention.daily", 7)),
                 Math.max(0, config.getInt("backupRetention.weekly", 4)),
                 Math.max(0, config.getInt("backupRetention.monthly", 3)));
+        blockLogRetentionDays = Math.max(0, config.getInt("blockLogRetentionDays", blockLogRetentionDays));
+        copyLogToAdmins = config.getBoolean("copyLogToAdmins", copyLogToAdmins);
+        FLogger.setCopiedToAdmins(copyLogToAdmins);
+        databaseMaximumConnections = Math.max(2, config.getInt("database.maximumConnections", databaseMaximumConnections));
+        databaseMinimumIdleConnections = Math.clamp(config.getInt("database.minimumIdleConnections", databaseMinimumIdleConnections), 0, databaseMaximumConnections);
         excludedWorlds = getStringList("excludedWorlds", excludedWorlds);
         language = config.getString("language", language);
         maximumAutomatedChunkManagerRadius = Math.max(config.getInt("maximumAutomatedChunkManagerRadius", maximumAutomatedChunkManagerRadius), 1);
@@ -272,6 +286,20 @@ public class FConfig extends EConfig {
 
     public DataBackups.Retention getBackupRetention() {
         return backupRetention;
+    }
+
+    /** After how many days logged block changes are deleted, a whole month at a time. 0 keeps them forever. */
+    public int getBlockLogRetentionDays() {
+        return blockLogRetentionDays;
+    }
+
+    /** The most connections of each of the two pools, for the state and for the block log. */
+    public int getDatabaseMaximumConnections() {
+        return databaseMaximumConnections;
+    }
+
+    public int getDatabaseMinimumIdleConnections() {
+        return databaseMinimumIdleConnections;
     }
 
     public @NotNull List<String> getExcludedWorlds() {
