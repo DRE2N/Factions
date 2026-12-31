@@ -51,6 +51,7 @@ public class ReloadCommand extends FCommand {
                 sender.sendMessage(FMessage.CMD_RELOAD_CACHES.message());
             }
             case "configs" -> {
+                plugin.loadFLogger();
                 plugin.loadConfigs();
                 sender.sendMessage(FMessage.CMD_RELOAD_CONFIGS.message());
             }

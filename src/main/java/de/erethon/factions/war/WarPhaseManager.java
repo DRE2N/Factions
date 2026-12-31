@@ -141,7 +141,7 @@ public class WarPhaseManager extends EConfig {
         }
 
         try {
-            Factions.log("Scheduling phase switch to " + nextStage.getWarPhase().name() + " in " + delay + " ticks.");
+            FLogger.WAR.detail("Scheduling phase switch to " + nextStage.getWarPhase().name() + " in " + delay + " ticks.");
             runningTask = Bukkit.getScheduler().runTaskLater(plugin, this::updateCurrentStage, delay); // Spawns and removes entities
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to schedule phase switch task: " + e.getMessage());
@@ -187,7 +187,7 @@ public class WarPhaseManager extends EConfig {
         // Validate and find the correct stage based on the current progress.
         while (currentStage != null && currentStage.getFullDuration() <= currentProgress) {
             WarPhaseStage nextStage = currentStage.getNextStage();
-            Factions.log("Skipping stage " + currentStage.getWarPhase().name() + " with duration " + currentStage.getFullDuration());
+            FLogger.WAR.detail("Skipping stage " + currentStage.getWarPhase().name() + " with duration " + currentStage.getFullDuration());
             if (nextStage == null) {
                 Factions.log("End of day reached. Moving to next day...");
                 rollOverDay();
@@ -196,7 +196,7 @@ public class WarPhaseManager extends EConfig {
                 currentProgress = getCurrentProgress();
             } else {
                 currentStage = nextStage;
-                Factions.log("Moving to next stage " + currentStage.getWarPhase().name() + " with duration " + currentStage.getFullDuration());
+                FLogger.WAR.detail("Moving to next stage " + currentStage.getWarPhase().name() + " with duration " + currentStage.getFullDuration());
             }
         }
 
@@ -254,7 +254,7 @@ public class WarPhaseManager extends EConfig {
         try {
             ConfigurationSection scheduleSection = config.getConfigurationSection("schedule");
             if (scheduleSection == null) {
-                FLogger.WAR.log("No war schedule found. Disabling war cycle...");
+                FLogger.WARN.log("No war schedule found. Disabling war cycle...");
                 setupInactiveSchedule();
                 return;
             }
@@ -269,7 +269,7 @@ public class WarPhaseManager extends EConfig {
         } catch (Exception e) {
             FLogger.ERROR.log("Couldn't load WarPhaseManager: ");
             e.printStackTrace();
-            FLogger.WAR.log("Disabling war cycle...");
+            FLogger.WARN.log("Disabling war cycle...");
             setupInactiveSchedule();
         }
         validateSchedule();

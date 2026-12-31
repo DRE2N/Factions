@@ -382,7 +382,7 @@ public class BlockLogManager extends EDatabaseManager {
         }
         try {
             insert(batch);
-            FLogger.REGION.log("Processed batch of " + batch.size() + " block changes");
+            FLogger.REGION.detail("Processed batch of " + batch.size() + " block changes");
             return true;
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to insert batch of " + batch.size() + " block changes: " + e.getMessage());

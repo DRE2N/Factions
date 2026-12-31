@@ -1,6 +1,5 @@
 package de.erethon.factions.building.effects;
 
-import de.erethon.factions.Factions;
 import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.building.BuildingEffect;
 import de.erethon.factions.building.BuildingEffectData;
@@ -8,6 +7,7 @@ import de.erethon.factions.building.attributes.FactionAttribute;
 import de.erethon.factions.building.attributes.FactionAttributeModifier;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.population.entities.Citizen;
+import de.erethon.factions.util.FLogger;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.attribute.AttributeModifier;
@@ -58,7 +58,7 @@ public class AddHousing extends BuildingEffect {
             }
             Location highestBlock = baseLocation.toHighestLocation(HeightMap.MOTION_BLOCKING_NO_LEAVES);
             highestBlock.setY(highestBlock.getY() + 1);
-            Factions.log("Spawning citizen for faction " + faction.getName() + " at " + highestBlock + "(x + " + x + ", z + " + z + ")");
+            FLogger.BUILDING.detail("Spawning citizen for faction " + faction.getName() + " at " + highestBlock.getBlockX() + ", " + highestBlock.getBlockY() + ", " + highestBlock.getBlockZ());
             new Citizen(faction, highestBlock, level);
         }
     }

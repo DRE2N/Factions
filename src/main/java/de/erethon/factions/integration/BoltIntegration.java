@@ -30,7 +30,7 @@ public class BoltIntegration {
             return;
         }
 
-        FLogger.INFO.log("Bolt found, register integration...");
+        FLogger.INFO.detail("Bolt found, register integration...");
 
         bolt.registerPlayerSourceResolver((source, uuid) -> {
             if (!SourceTypes.FACTION.equals(source.getType())) {

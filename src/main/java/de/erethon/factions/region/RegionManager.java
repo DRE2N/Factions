@@ -63,7 +63,7 @@ public class RegionManager implements Iterable<RegionCache> {
     protected void addUnloadedRegionId(@NotNull File regionFile) {
         JavaUtil.runSilent(() -> {
             int id = Integer.parseInt(regionFile.getName().replace(".yml", ""));
-            FLogger.REGION.log("Adding unloaded region ID '" + id + "', to prevent ID duplication...");
+            FLogger.REGION.detail("Adding unloaded region ID '" + id + "', to prevent ID duplication...");
             unloadedRegionIds.add(id);
         });
     }

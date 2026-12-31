@@ -132,7 +132,7 @@ public class BuildSite extends YamlConfiguration {
         this.building = building;
         this.region = region;
         if (region.getOwner() == null) {
-            FLogger.BUILDING.log("Region owner is null for " + region.getName());
+            FLogger.WARN.log("Region owner is null for " + region.getName());
             return;
         }
         finished = false;
@@ -153,7 +153,7 @@ public class BuildSite extends YamlConfiguration {
         try {
             save();
         } catch (IOException e) {
-            FLogger.BUILDING.log("Failed to save new build site " + uuid + ": " + e.getMessage());
+            FLogger.WARN.log("Failed to save new build site " + uuid + ": " + e.getMessage());
         }
     }
 
@@ -478,10 +478,10 @@ public class BuildSite extends YamlConfiguration {
 
     public void finishBuilding() {
         this.buildingEffects.clear();
-        FLogger.BUILDING.log("Finishing building " + building.getId() + " for faction " + (getFaction() != null ? getFaction().getName() : "N/A") + " in region " + region.getName() + ". Instantiating effects.");
+        FLogger.BUILDING.detail("Finishing building " + building.getId() + " for faction " + (getFaction() != null ? getFaction().getName() : "N/A") + " in region " + region.getName() + ". Instantiating effects.");
 
         if (getFaction() == null) {
-            FLogger.BUILDING.log("Cannot finish building " + building.getId() + ": Faction owner is null for region " + region.getName());
+            FLogger.WARN.log("Cannot finish building " + building.getId() + ": Faction owner is null for region " + region.getName());
             this.problemMessage = "Cannot activate: No owning faction. Disbanded?";
             this.hasTicket = true;
             this.state = BuildSiteState.DENIED;
@@ -497,13 +497,13 @@ public class BuildSite extends YamlConfiguration {
                     for (BuildingContainerType type : newEffectInstance.getRequiredContainers()) {
                         requireContainer(type);
                     }
-                    FLogger.BUILDING.log("Instantiated and added effect " + newEffectInstance.getClass().getSimpleName() + " for finished building " + building.getId());
+                    FLogger.BUILDING.detail("Instantiated and added effect " + newEffectInstance.getClass().getSimpleName() + " for finished building " + building.getId());
                 } else {
-                    FLogger.BUILDING.log("Failed to instantiate effect from data: " + effectData.getId() + " for finished building " + building.getId());
+                    FLogger.WARN.log("Failed to instantiate effect from data: " + effectData.getId() + " for finished building " + building.getId());
                 }
             }
         }  else {
-            FLogger.BUILDING.log("Building or building effects list is null while finishing build site " + uuid + ". No effects instantiated.");
+            FLogger.WARN.log("Building or building effects list is null while finishing build site " + uuid + ". No effects instantiated.");
         }
 
         finished = true;
@@ -1679,7 +1679,7 @@ public class BuildSite extends YamlConfiguration {
             super.load(file);
         }
         if (databaseState == null && !file.exists()) {
-            FLogger.BUILDING.log("File " + file.getName() + " does not exist. Cannot load build site.");
+            FLogger.WARN.log("File " + file.getName() + " does not exist. Cannot load build site.");
             return;
         }
         if (uuid == null) {
@@ -1790,42 +1790,38 @@ public class BuildSite extends YamlConfiguration {
         if ((state == BuildSiteState.READY_FOR_REVIEW || state == BuildSiteState.DENIED) && !buildingManager.getBuildingTickets().contains(this)) {
             buildingManager.getBuildingTickets().add(this);
         }
-        FLogger.BUILDING.log("Loading effects for build site " + uuid + " (" + building.getId() + ")");
         undoLoadedEffects();
         if (building != null && building.getEffects() != null) {
             for (BuildingEffectData data : getConfiguredEffects()) {
                 try {
-                    FLogger.BUILDING.log("Loading effect " + data + " for " + uuid);
                     BuildingEffect effect = data.newEffect(this);
                     if (effect != null) {
                         this.buildingEffects.add(effect);
                         for (BuildingContainerType type : effect.getRequiredContainers()) {
                             requireContainer(type);
                         }
-                        FLogger.BUILDING.log("Successfully loaded and added effect " + effect.getClass().getSimpleName() + " for " + uuid);
                     } else {
-                        FLogger.BUILDING.log("Failed to create effect instance from data: " + data.getId() + " for " + uuid);
+                        FLogger.WARN.log("Failed to create effect instance from data: " + data.getId() + " for " + uuid);
                     }
                 } catch (Exception e) {
-                    FLogger.BUILDING.log("Failed to load building effect " + data.getId() + " for " + building.getId() + " in " + region.getName() + " (BuildSite UUID: " + uuid + ")");
+                    FLogger.WARN.log("Failed to load building effect " + data.getId() + " for " + building.getId() + " in " + region.getName() + " (BuildSite UUID: " + uuid + "): " + e);
                 }
             }
         } else {
-            FLogger.BUILDING.log("Building or building effects list is null for build site " + uuid + ". No effects loaded.");
+            FLogger.WARN.log("Building or building effects list is null for build site " + uuid + ". No effects loaded.");
         }
 
         if (finished && !isDestroyed()) {
-            FLogger.BUILDING.log("Build site " + uuid + " is finished and not destroyed, activating effects.");
             setActive(true);
             updateHolo();
             if (hasBlockDependentEffects()) {
                 scheduleProgressUpdate();
             }
         } else {
-            FLogger.BUILDING.log("Build site " + uuid + " is not active (finished=" + finished + ", destroyed=" + isDestroyed() + "). Effects not activated by load().");
             scheduleProgressUpdate();
         }
-        FLogger.BUILDING.log("Loaded build site " + uuid + " for " + building.getId() + " in " + region.getName());
+        FLogger.BUILDING.detail("Loaded build site " + uuid + " for " + building.getId() + " in " + region.getName() + " (finished=" + finished
+                + ", destroyed=" + isDestroyed() + ") with " + buildingEffects.size() + " effects");
     }
 
     /** Sites are loaded twice at startup, so whatever the first load applied has to go before it is applied again. */

@@ -128,7 +128,7 @@ public class Citizen extends Villager {
             output.putInt("faction-id", faction.getId());
             output.putString("population-level", populationLevel.name());
         } catch (Exception e) {
-            FLogger.ECONOMY.log("Failed to save citizen NPC data at " + position().x + ", " + position().y + ", " + position().z);
+            FLogger.WARN.log("Failed to save citizen NPC data at " + position().x + ", " + position().y + ", " + position().z);
             e.printStackTrace();
         }
     }
@@ -141,7 +141,7 @@ public class Citizen extends Villager {
         Optional<String> level = input.getString("population-level");
         level.ifPresent(s -> populationLevel = PopulationLevel.valueOf(s.toUpperCase()));
         if (faction == null) {
-            FLogger.ECONOMY.log("Failed to load citizen NPC data at " + position().x + ", " + position().y + ", " + position().z + ". Faction not found for ID: " + input.getInt("faction-id"));
+            FLogger.WARN.log("Failed to load citizen NPC data at " + position().x + ", " + position().y + ", " + position().z + ". Faction not found for ID: " + input.getInt("faction-id"));
             remove(RemovalReason.DISCARDED);
             return;
         }

@@ -590,7 +590,7 @@ public class Building {
                     }
                 }
             } else {
-                FLogger.BUILDING.log("Building " + this.id + " has an 'effects' key, but it's not a valid section or is empty.");
+                FLogger.WARN.log("Building " + this.id + " has an 'effects' key, but it's not a valid section or is empty.");
             }
         }
         FLogger.DEBUG.log("Loaded building with size " + size);

@@ -534,19 +534,18 @@ public final class Factions extends EPlugin {
         portalManager.loadAll();
         fPlayerCache.loadAll();
         markerCache.loadAll();
-        FLogger.INFO.log("Loading building sites...");
+        int buildSites = 0;
         for (Faction faction : factionCache.getCache().values()) {
-            int i = 0;
             for (BuildSite site : faction.getFactionBuildings()) {
                 try {
                     site.load();
-                    i++;
+                    buildSites++;
                 } catch (IOException | InvalidConfigurationException e) {
                     FLogger.ERROR.log("Failed to load building site " + site.getUUIDString() + " for faction " + faction.getName() + ": " + e.getMessage());
                 }
             }
-            FLogger.INFO.log("Loaded " + i + " building sites for faction " + faction.getName());
         }
+        FLogger.INFO.log("Loaded " + buildSites + " building sites");
 
         Region region = regionManager.getRegionById(0);
         if (region != null) {
@@ -577,7 +576,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "upgrades.yml"), "defaults/upgrades.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.WarUpgradeConfig.validate(config)) {
-            FLogger.WAR.log("war/upgrades.yml: " + problem);
+            FLogger.WARN.log("war/upgrades.yml: " + problem);
         }
         warUpgradeConfig = de.erethon.factions.war.WarUpgradeConfig.load(config);
     }
@@ -590,7 +589,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "logistics.yml"), "defaults/logistics.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.LogisticsConfig.validate(config)) {
-            FLogger.WAR.log("war/logistics.yml: " + problem);
+            FLogger.WARN.log("war/logistics.yml: " + problem);
         }
         logisticsConfig = de.erethon.factions.war.LogisticsConfig.load(config);
     }
@@ -600,7 +599,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "scoring.yml"), "defaults/scoring.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.ScoringConfig.validate(config)) {
-            FLogger.WAR.log("war/scoring.yml: " + problem);
+            FLogger.WARN.log("war/scoring.yml: " + problem);
         }
         scoringConfig = de.erethon.factions.war.ScoringConfig.load(config);
     }
@@ -610,7 +609,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "objectives.yml"), "defaults/objectives.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : ObjectiveConfig.validate(config)) {
-            FLogger.WAR.log("war/objectives.yml: " + problem);
+            FLogger.WARN.log("war/objectives.yml: " + problem);
         }
         objectiveConfig = ObjectiveConfig.load(config);
     }
@@ -636,7 +635,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "gear.yml"), "defaults/gear.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.gear.GearNormalizationConfig.validate(config)) {
-            FLogger.WAR.log("war/gear.yml: " + problem);
+            FLogger.WARN.log("war/gear.yml: " + problem);
         }
         gearNormalizationConfig = de.erethon.factions.war.gear.GearNormalizationConfig.load(config);
         if (gearNormalizer != null) {
@@ -657,7 +656,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "metas.yml"), "defaults/metas.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.meta.MetaTimetableConfig.validate(config)) {
-            FLogger.WAR.log("war/metas.yml: " + problem);
+            FLogger.WARN.log("war/metas.yml: " + problem);
         }
         if (metaScheduler != null) {
             metaScheduler.apply(de.erethon.factions.meta.MetaTimetableConfig.load(config));
@@ -672,7 +671,7 @@ public final class Factions extends EPlugin {
     public void applyDepotPrices() {
         var cheapest = depotPrices();
         for (String problem : writtenEconomyRules.depotProblems(cheapest)) {
-            FLogger.ECONOMY.log("war/economy.yml: " + problem + " This is used until the file is changed.");
+            FLogger.WARN.log("war/economy.yml: " + problem + " This is used until the file is changed.");
         }
         economyRules = writtenEconomyRules.withDepotPrices(cheapest);
     }
@@ -686,10 +685,13 @@ public final class Factions extends EPlugin {
     public void loadEconomyRules() {
         File file = FileUtil.initFile(this, new File(WAR, "economy.yml"), "defaults/economy.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
-        for (String problem : de.erethon.factions.economy.EconomyRules.validate(config)) {
-            FLogger.ECONOMY.log("war/economy.yml: " + problem);
-        }
         writtenEconomyRules = de.erethon.factions.economy.EconomyRules.load(config);
+        List<String> depotProblems = writtenEconomyRules.depotProblems(depotPrices()); // applyDepotPrices names them
+        for (String problem : de.erethon.factions.economy.EconomyRules.validate(config)) {
+            if (!depotProblems.contains(problem)) {
+                FLogger.WARN.log("war/economy.yml: " + problem);
+            }
+        }
         applyDepotPrices();
     }
 
@@ -701,7 +703,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "quarter.yml"), "defaults/quarter.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.WinnersQuarter.Settings.validate(config)) {
-            FLogger.WAR.log("war/quarter.yml: " + problem);
+            FLogger.WARN.log("war/quarter.yml: " + problem);
         }
         winnersQuarter.setSettings(de.erethon.factions.war.WinnersQuarter.Settings.load(config));
     }
@@ -767,7 +769,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "charters.yml"), "defaults/charters.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.economy.charter.TownCharters.validate(config)) {
-            FLogger.ECONOMY.log("war/charters.yml: " + problem);
+            FLogger.WARN.log("war/charters.yml: " + problem);
         }
         townCharters = de.erethon.factions.economy.charter.TownCharters.load(config);
     }
@@ -796,7 +798,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(folder, "living.yml"), "defaults/living.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : LivingConfig.validate(config)) {
-            FLogger.WAR.log("living/living.yml: " + problem);
+            FLogger.WARN.log("living/living.yml: " + problem);
         }
         return LivingConfig.load(config);
     }
@@ -810,7 +812,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "landsturm.yml"), "defaults/landsturm.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.landsturm.LandsturmConfig.validate(config)) {
-            FLogger.WAR.log("war/landsturm.yml: " + problem);
+            FLogger.WARN.log("war/landsturm.yml: " + problem);
         }
         if (landsturm != null) {
             landsturm.apply(de.erethon.factions.war.landsturm.LandsturmConfig.load(config));
@@ -830,7 +832,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "edicts.yml"), "defaults/edicts.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.edict.EdictConfig.validate(config)) {
-            FLogger.WAR.log("war/edicts.yml: " + problem);
+            FLogger.WARN.log("war/edicts.yml: " + problem);
         }
         edictConfig = de.erethon.factions.war.edict.EdictConfig.load(config);
     }
@@ -852,7 +854,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "population.yml"), "defaults/population.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.alliance.PopulationConfig.validate(config)) {
-            FLogger.WAR.log("war/population.yml: " + problem);
+            FLogger.WARN.log("war/population.yml: " + problem);
         }
         populationConfig = de.erethon.factions.alliance.PopulationConfig.load(config);
     }
@@ -874,7 +876,7 @@ public final class Factions extends EPlugin {
         File file = FileUtil.initFile(this, new File(WAR, "campaign.yml"), "defaults/campaign.yml");
         org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
         for (String problem : de.erethon.factions.war.campaign.CampaignConfig.validate(config)) {
-            FLogger.WAR.log("war/campaign.yml: " + problem);
+            FLogger.WARN.log("war/campaign.yml: " + problem);
         }
         if (warCampaign != null) {
             warCampaign.setConfig(de.erethon.factions.war.campaign.CampaignConfig.load(config));
@@ -900,7 +902,7 @@ public final class Factions extends EPlugin {
 
     public void initializeBlockLogSystem() {
         try {
-            FLogger.INFO.log("Initializing block logging system...");
+            FLogger.INFO.detail("Initializing block logging system...");
             YamlConfiguration config = YamlConfiguration.loadConfiguration(new File(Bukkit.getWorldContainer(), "environment.yml"));
             try {
                 BedrockDBConnection connection = new BedrockDBConnection(config.getString("dbUrl"),
@@ -932,7 +934,7 @@ public final class Factions extends EPlugin {
                 faweBlockLogBridge.register();
             }
 
-            FLogger.INFO.log("Block logging system initialized successfully");
+            FLogger.INFO.detail("Block logging system initialized successfully");
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to initialize block logging system: " + e.getMessage());
             e.printStackTrace();
@@ -1265,7 +1267,6 @@ public final class Factions extends EPlugin {
         pendingSaves.regular(saves);
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             regionBorderCalculator.saveCache();
-            FLogger.save();
         });
     }
 
@@ -1285,7 +1286,6 @@ public final class Factions extends EPlugin {
         shutDown("markers", markerCache, MarkerCache::saveAll);
         shutDown("war history", warHistory, WarHistory::saveAll);
         shutDown("war", war, War::save);
-        FLogger.save();
     }
 
     public void updateWebCache() {
@@ -1308,7 +1308,7 @@ public final class Factions extends EPlugin {
             return;
         }
         teamManager.setTeam(player, team);
-        FLogger.WAR.log("Added player " + player.getName() + " to team " + team.name() + " (" + team.id() + ") for alliance " + alliance.getName() + " (" + alliance.getId() + ")");
+        FLogger.WAR.detail("Added player " + player.getName() + " to team " + team.name() + " (" + team.id() + ") for alliance " + alliance.getName() + " (" + alliance.getId() + ")");
     }
 
     private static SpellbookTeam getTeam(TeamManager teamManager, Alliance alliance) {

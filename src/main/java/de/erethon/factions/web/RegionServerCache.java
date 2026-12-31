@@ -144,7 +144,7 @@ public class RegionServerCache {
             regionsWithBordersArray.add(regionData);
         }
         this.mapdataJsonString = toJsonString(regionsWithBordersArray);
-        FLogger.INFO.log("Updated region server cache for world " + worldId);
+        FLogger.INFO.detail("Updated region server cache for world " + worldId);
     }
 
     public String toJsonString(JsonElement json) {

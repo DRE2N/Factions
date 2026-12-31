@@ -429,12 +429,12 @@ public class WarCampaign {
             }
             TextChannel channel = Aergia.inst().getDiscordBot().getGuild().getTextChannelById(channelId);
             if (channel == null) {
-                FLogger.WAR.log("War chronicle: Discord channel " + channelId + " not found.");
+                FLogger.WARN.log("War chronicle: Discord channel " + channelId + " not found.");
                 return;
             }
             channel.sendMessage(text.length() > 1900 ? text.substring(0, 1900) : text).queue();
         } catch (Throwable e) {
-            FLogger.WAR.log("War chronicle: posting to Discord failed: " + e.getMessage());
+            FLogger.WARN.log("War chronicle: posting to Discord failed: " + e.getMessage());
         }
     }
 

@@ -160,7 +160,7 @@ public class Revolutionary extends Vindicator {
             output.putString("papyrus-entity-id", "factions_revolutionary");
             output.putInt("factions-faction-id", faction.getId());
         } catch (Exception e) {
-            FLogger.WAR.log("Failed to save revolt NPC data at " + position().x + ", " + position().y + ", " + position().z);
+            FLogger.WARN.log("Failed to save revolt NPC data at " + position().x + ", " + position().y + ", " + position().z);
             remove(RemovalReason.DISCARDED);
             e.printStackTrace();
         }

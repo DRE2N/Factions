@@ -96,7 +96,7 @@ public class RenaturationService implements Listener {
      */
     public void startSweepTask() {
         restartSweepTask(SWEEP_INTERVAL_TICKS);
-        FLogger.INFO.log("Renaturation sweep task started (interval: " + SWEEP_INTERVAL_TICKS + " ticks)");
+        FLogger.INFO.detail("Renaturation sweep task started (interval: " + SWEEP_INTERVAL_TICKS + " ticks)");
     }
 
     /**
@@ -141,7 +141,7 @@ public class RenaturationService implements Listener {
         int newInterval = Math.max(1, (int) (SWEEP_INTERVAL_TICKS / maxMultiplier));
         if (newInterval != currentSweepInterval) {
             restartSweepTask(newInterval);
-            FLogger.INFO.log("Renaturation sweep interval adjusted to " + newInterval + " ticks (max multiplier: " + maxMultiplier + "x)");
+            FLogger.INFO.detail("Renaturation sweep interval adjusted to " + newInterval + " ticks (max multiplier: " + maxMultiplier + "x)");
         }
     }
 
@@ -259,7 +259,7 @@ public class RenaturationService implements Listener {
             return;
         }
 
-        FLogger.REGION.log("Sweeping region " + regionId + ": Y " + oldY + " → " + newY
+        FLogger.REGION.detail("Sweeping region " + regionId + ": Y " + oldY + " → " + newY
                 + " (" + changes.size() + " block changes, speed " + multiplier + "x)");
 
         // Deduplicate by position: keep only the FIRST (oldest) change per coordinate
@@ -289,7 +289,7 @@ public class RenaturationService implements Listener {
                     .toList();
 
             if (!loadedChanges.isEmpty()) {
-                FLogger.REGION.log("Restoring " + loadedChanges.size() + " blocks in loaded chunks for region " + regionId);
+                FLogger.REGION.detail("Restoring " + loadedChanges.size() + " blocks in loaded chunks for region " + regionId);
                 scheduleBatchedRestoration(loadedChanges, world);
             }
         });
@@ -486,11 +486,11 @@ public class RenaturationService implements Listener {
         // Restore to original block state
         if (oldData != null && oldData.length > 0) {
             BlockDataSerializer.applyBlockData(loc, oldData);
-            FLogger.REGION.log("Restored block at " + change.x() + "," + change.y() + "," + change.z()
+            FLogger.REGION.detail("Restored block at " + change.x() + "," + change.y() + "," + change.z()
                     + " from " + materialBefore + " to " + paletteMaterial + " (palette ID " + change.oldBlockId() + ")");
         } else {
             block.setType(Material.AIR, false);
-            FLogger.REGION.log("Restored block at " + change.x() + "," + change.y() + "," + change.z()
+            FLogger.REGION.detail("Restored block at " + change.x() + "," + change.y() + "," + change.z()
                     + " from " + materialBefore + " to AIR (palette ID " + change.oldBlockId() + ")");
         }
 

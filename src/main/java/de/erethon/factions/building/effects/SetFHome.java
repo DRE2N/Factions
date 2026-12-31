@@ -1,11 +1,11 @@
 package de.erethon.factions.building.effects;
 
-import de.erethon.factions.Factions;
 import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.building.BuildingEffect;
 import de.erethon.factions.building.BuildingEffectData;
 import de.erethon.factions.region.RegionPOIContainer;
 import de.erethon.factions.region.RegionPOIType;
+import de.erethon.factions.util.FLogger;
 import io.papermc.paper.math.Position;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
@@ -23,7 +23,7 @@ public class SetFHome extends BuildingEffect {
         if (site.getNamedPositions().containsKey("fhome")) {
             Position pos = site.getNamedPositions().get("fhome");
             if (pos == null) {
-                Factions.log("SetFHome effect requires a named position 'fhome' in the build site " + site.getBuilding().getId() + ".");
+                FLogger.WARN.log("SetFHome effect requires a named position 'fhome' in the build site " + site.getBuilding().getId() + ".");
                 return;
             }
             faction.setFHome(new Location(site.getInteractive().getWorld(), pos.x(), pos.y(), pos.z()));

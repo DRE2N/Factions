@@ -188,7 +188,7 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
     /** Takes over the current state on the calling thread. It is written in the background. */
     @Override
     public synchronized void saveUser() {
-        FLogger.PLAYER.log("Saving player...");
+        FLogger.PLAYER.detail("Saving player '" + uuid + "' (" + lastName + ")");
         write(serialize());
     }
 

@@ -78,7 +78,7 @@ public class RegeneratingMine extends BuildingEffect {
             }
             session.close();
             int changed = session.getBlockChangeCount();
-            FLogger.BUILDING.log("Regenerated " + changed + " blocks in " + site.getBuilding().getId() + "'s mine at " + site.getRegion().getName());
+            FLogger.BUILDING.detail("Regenerated " + changed + " blocks in " + site.getBuilding().getId() + "'s mine at " + site.getRegion().getName());
         }
 
     }
