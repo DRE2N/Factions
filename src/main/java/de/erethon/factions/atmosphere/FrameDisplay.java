@@ -1,10 +1,9 @@
 package de.erethon.factions.atmosphere;
 
-import io.papermc.paper.adventure.PaperAdventure;
-import net.kyori.adventure.key.Key;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextComponent;
-import net.kyori.adventure.text.format.TextColor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
@@ -12,6 +11,7 @@ import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Color;
@@ -38,7 +38,7 @@ public final class FrameDisplay {
     /** Asks the text shader for the view matrix instead of a value. */
     public static final int MATRIX_SLOT = 511;
 
-    private static final Key FONT = Key.key("factions", "dead_lands");
+    private static final Style FONT = Style.EMPTY.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("factions", "dead_lands")));
     /** Above the build height, where a display is drawn no matter which chunk sections the client can see. */
     private static final double DISPLAY_Y = 2000;
 
@@ -78,10 +78,10 @@ public final class FrameDisplay {
     public void show(@NotNull Component glyphs) {
         if (textId >= 0) {
             send(new ClientboundSetEntityDataPacket(handle().getId(), List.of(
-                    new SynchedEntityData.DataValue<>(textId, EntityDataSerializers.COMPONENT, PaperAdventure.asVanilla(glyphs)))));
+                    new SynchedEntityData.DataValue<>(textId, EntityDataSerializers.COMPONENT, glyphs))));
             return;
         }
-        display.text(glyphs);
+        ((net.minecraft.world.entity.Display.TextDisplay) handle()).setText(glyphs);
         List<SynchedEntityData.DataValue<?>> values = handle().getEntityData().packAll();
         send(new ClientboundSetEntityDataPacket(handle().getId(), values));
         for (SynchedEntityData.DataValue<?> value : values) {
@@ -122,17 +122,20 @@ public final class FrameDisplay {
         payload[index * 2 + 1] = value;
     }
 
-    /** Neighbours with the same value share one component, which shrinks empty areas a lot. */
+    /**
+     * Neighbours with the same value share one component, which shrinks empty areas a lot.
+     * Made of the server's own text, as Adventure's is converted twice on its way to the client.
+     */
     public static @NotNull Component glyphs(int[] payload) {
-        TextComponent.Builder text = Component.text().font(FONT);
+        MutableComponent text = Component.empty().withStyle(FONT);
         StringBuilder run = new StringBuilder();
         for (int i = 0; i < payload.length; i += 2) {
             run.append((char) (0xE000 + payload[i]));
             if (i + 2 >= payload.length || payload[i + 3] != payload[i + 1]) {
-                text.append(Component.text(run.toString(), TextColor.color(payload[i + 1])));
+                text.append(Component.literal(run.toString()).withColor(payload[i + 1]));
                 run.setLength(0);
             }
         }
-        return text.build();
+        return text;
     }
 }

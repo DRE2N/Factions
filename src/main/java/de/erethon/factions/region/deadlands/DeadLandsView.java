@@ -3,7 +3,7 @@ package de.erethon.factions.region.deadlands;
 import de.erethon.factions.atmosphere.FrameDisplay;
 import de.erethon.factions.region.LazyChunk;
 import net.kyori.adventure.key.Key;
-import net.kyori.adventure.text.Component;
+import net.minecraft.network.chat.Component;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
