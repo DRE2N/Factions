@@ -388,6 +388,12 @@ public class FDatabaseManager extends EDatabaseManager {
         return stateDao.getAlliance(id).map(FStateDao.EntityState::state);
     }
 
+    /** @return the unique ID of the alliance, empty if it was never saved */
+    public Optional<UUID> loadAllianceId(int id) {
+        awaitSaved(ALLIANCES, id);
+        return stateDao.getAlliance(id).map(FStateDao.EntityState::uuid);
+    }
+
     public void deleteFaction(int id) {
         save(FACTIONS, id, () -> stateDao.deleteFaction(id));
     }

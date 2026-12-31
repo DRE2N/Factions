@@ -44,6 +44,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Base of every faction and region.
@@ -77,8 +78,9 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         super(file, id, name, description);
     }
 
-    protected Alliance(@NotNull File file) throws NumberFormatException {
-        super(file);
+    /** @param uuid the ID it had before, which its account belongs to. Null for a new one */
+    protected Alliance(@NotNull File file, @Nullable UUID uuid) throws NumberFormatException {
+        super(file, uuid);
     }
 
     @Override

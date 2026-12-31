@@ -1,5 +1,6 @@
 package de.erethon.factions.alliance;
 
+import de.erethon.factions.Factions;
 import de.erethon.factions.entity.FEntityCache;
 import de.erethon.factions.util.FLogger;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +23,8 @@ public class AllianceCache extends FEntityCache<Alliance> {
     @Override
     protected @Nullable Alliance create(@NotNull File file) {
         try {
-            return new Alliance(file);
+            int id = Integer.parseInt(file.getName().replace(".yml", ""));
+            return new Alliance(file, Factions.get().getDatabaseManager().loadAllianceId(id).orElse(null));
         } catch (NumberFormatException e) {
             FLogger.ERROR.log("Couldn't load alliance file '" + file.getName() + "': Invalid ID");
             return null;

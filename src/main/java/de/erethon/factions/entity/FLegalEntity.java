@@ -56,9 +56,17 @@ public abstract class FLegalEntity extends EConfig implements FEntity {
      * @throws NumberFormatException if the file name doesn't contain the entity ID
      */
     public FLegalEntity(@NotNull File file) throws NumberFormatException {
+        this(file, null);
+    }
+
+    /**
+     * @param uuid the ID from the database, null if there is none
+     * @throws NumberFormatException if the file name doesn't contain the entity ID
+     */
+    protected FLegalEntity(@NotNull File file, @Nullable UUID uuid) throws NumberFormatException {
         super(file, CONFIG_VERSION);
         this.id = Integer.parseInt(file.getName().replace(".yml", ""));
-        this.uuid = UUID.fromString(config.getString("uuid", UUID.randomUUID().toString()));
+        this.uuid = uuid != null ? uuid : UUID.fromString(config.getString("uuid", UUID.randomUUID().toString()));
         this.name = config.getString("name");
         this.description = config.getString("description");
 
