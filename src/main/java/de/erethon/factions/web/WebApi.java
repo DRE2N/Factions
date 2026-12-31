@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -26,6 +27,7 @@ import java.util.regex.Pattern;
  * /v1/factions[/{id}]
  * /v1/alliances[/{id}]
  * /v1/codex/{wiki|classes|items|jobs|buildings|masteries}
+ * /v1/codex/{mobs|dungeons|models/{id}}   only for the team, as they tell what players find out on their own
  * /v1/icons/{namespace}/{item model}   PNG
  * </pre>
  * Whoever has the token gets everything. The website only shows the equipment and job of a character
@@ -37,6 +39,7 @@ final class WebApi {
 
     private static final Pattern PLAYER = Pattern.compile("[A-Za-z0-9_.*-]{1,36}");
     private static final Pattern MODEL = Pattern.compile("[a-z0-9_.-]+/[a-z0-9_./-]+");
+    private static final String MODELS = "models/";
     private static final int MAX_QUERY = 32;
     private static final int MAX_PAGE = 1000;
 
@@ -94,8 +97,15 @@ final class WebApi {
             case "jobs" -> WebProfiles.sync(codex::jobs);
             case "buildings" -> WebProfiles.sync(codex::buildings);
             case "masteries" -> WebProfiles.sync(codex::masteries);
-            default -> null;
+            case "mobs" -> bestiary("Aether", locale, WebBestiary::mobs);
+            case "dungeons" -> bestiary("Ariadne", locale, WebBestiary::dungeons);
+            default -> path.startsWith(MODELS) && Bukkit.getPluginManager().isPluginEnabled("Daedalus") ? WebBestiary.model(path.substring(MODELS.length())) : null;
         };
+    }
+
+    /** The server also runs without these plugins, which need Factions themselves. */
+    private @Nullable JsonElement bestiary(String plugin, Locale locale, Function<WebBestiary, JsonElement> answer) throws Exception {
+        return Bukkit.getPluginManager().isPluginEnabled(plugin) ? WebProfiles.sync(() -> answer.apply(new WebBestiary(locale, icons))) : null;
     }
 
     private static int number(@Nullable String text) {

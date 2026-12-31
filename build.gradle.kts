@@ -32,6 +32,9 @@ dependencies {
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
     compileOnly("de.erethon:Daedalus:1.4-SNAPSHOT") { isTransitive = false }
     compileOnly("de.erethon.tyche:Tyche:1.0-SNAPSHOT")
+    // Only asked by the web API while they run. They depend on Factions, so they bring none of their own dependencies.
+    compileOnly("de.erethon.aether:Aether:1.0.2-SNAPSHOT") { isTransitive = false }
+    compileOnly("de.erethon.ariadne:Ariadne:1.0-SNAPSHOT") { isTransitive = false }
     implementation("de.erethon.rhea:Rhea:0.1.0-SNAPSHOT")
     compileOnly("de.erethon.questsxl:QuestsXL:1.0.6-SNAPSHOT")
 

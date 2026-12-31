@@ -290,7 +290,7 @@ final class WebFactions {
         return ePlayer != null && ePlayer.isVanish();
     }
 
-    private static String spaced(String name) {
+    static @NotNull String spaced(@NotNull String name) {
         return name.replace('_', ' ');
     }
 }

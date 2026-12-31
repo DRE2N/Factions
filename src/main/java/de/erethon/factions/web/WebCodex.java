@@ -266,7 +266,7 @@ final class WebCodex {
                         (a, b) -> new double[]{Math.min(a[0], b[0]), Math.max(a[1], b[1])}));
     }
 
-    private JsonObject stat(String attribute) {
+    @NotNull JsonObject stat(@NotNull String attribute) {
         String id = attribute.replaceFirst("^minecraft:", "").replace('.', '_').toLowerCase(Locale.ROOT);
         JsonObject json = new JsonObject();
         json.addProperty("id", id);
@@ -442,13 +442,13 @@ final class WebCodex {
 
     /* Tools */
 
-    private static JsonArray texts(Collection<String> texts) {
+    static @NotNull JsonArray texts(@NotNull Collection<String> texts) {
         JsonArray json = new JsonArray();
         texts.stream().sorted().forEach(json::add);
         return json;
     }
 
-    private static double round(double value) {
+    static double round(double value) {
         return Math.round(value * 100) / 100.0;
     }
 }
