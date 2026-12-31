@@ -22,6 +22,14 @@ repositories {
     maven("https://maven.enginehub.org/repo/")
 }
 
+// Plugins that depend on Factions themselves. They build it from its checkout, so building them for it would go in circles.
+// These always come from the repository.
+val dependents: Configuration by configurations.creating {
+    isTransitive = false
+    resolutionStrategy.useGlobalDependencySubstitutionRules.set(false)
+    attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API)) }
+}
+
 dependencies {
     // First, because the Hecate jar brings an older copy of the same classes
     compileOnly("de.erethon.rhea:Rhea:0.1.0-SNAPSHOT")
@@ -32,9 +40,10 @@ dependencies {
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
     compileOnly("de.erethon:Daedalus:1.4-SNAPSHOT") { isTransitive = false }
     compileOnly("de.erethon.tyche:Tyche:1.0-SNAPSHOT")
-    // Only asked by the web API while they run. They depend on Factions, so they bring none of their own dependencies.
-    compileOnly("de.erethon.aether:Aether:1.0.2-SNAPSHOT") { isTransitive = false }
-    compileOnly("de.erethon.ariadne:Ariadne:1.0-SNAPSHOT") { isTransitive = false }
+    // Only asked by the web API while they run
+    dependents("de.erethon.aether:Aether:1.0.2-SNAPSHOT")
+    dependents("de.erethon.ariadne:Ariadne:1.0-SNAPSHOT")
+    compileOnly(files(dependents))
     implementation("de.erethon.rhea:Rhea:0.1.0-SNAPSHOT")
     compileOnly("de.erethon.questsxl:QuestsXL:1.0.6-SNAPSHOT")
 
