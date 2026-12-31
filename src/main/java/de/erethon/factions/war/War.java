@@ -134,6 +134,10 @@ public class War {
     }
 
     public void save() {
+        // Worlds without a Theanor region never load the war state. Leave stored data untouched.
+        if (score == null) {
+            return;
+        }
         ConfigurationSection phase = storage.getConfigurationSection("phase");
         phaseManager.saveRuntimeState(phase == null ? storage.createSection("phase") : phase);
         storage.set("score", score.save());
