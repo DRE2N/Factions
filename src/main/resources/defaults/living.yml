@@ -142,9 +142,9 @@ themes:
     name: { en: Orcs, de: Orks }
     minLevel: 11
     maxLevel: 16
-    enemies: [Orc_Sword, Orc_Spear, Orc_Hammer]
-    archers: [Orc_Crossbow]
-    leaders: [Orc_Leader, Orc_Bruiser]
+    enemies: [Orc_Sword, Orc_Bruiser, Orc_Hammer]
+    archers: [Orc_Shaman]
+    leaders: [Orc_Leader]
     names: [Gorak, Ushna, Mazgur, Drakka, Borzug, Narga, Thokk, Yazgra]
     epithets:
       - { en: Skullsplitter, de: Schädelspalter }
