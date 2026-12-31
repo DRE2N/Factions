@@ -528,7 +528,7 @@ public class FDatabaseManager extends EDatabaseManager {
 
     public void applyRegionOwnership() {
         awaitSaved(OWNERSHIP);
-        for (FStateDao.RegionState row : stateDao.getRegionStates()) {
+        for (FStateDao.RegionState row : readRegionStates()) {
             Region region = plugin.getRegionManager().getCache(row.worldId()) == null ? null : plugin.getRegionManager().getCache(row.worldId()).getById(row.regionId());
             if (region == null) {
                 continue;
@@ -549,14 +549,29 @@ public class FDatabaseManager extends EDatabaseManager {
     }
 
     private void saveRegionState(UUID world, int id, Integer owner, Integer alliance, double lastClaimingPrice) {
-        saveIfChanged(OWNERSHIP, List.of(world, id), owner + "/" + alliance + "/" + lastClaimingPrice, () -> stateDao.upsertRegionState(world, id, owner, alliance, lastClaimingPrice));
+        saveIfChanged(OWNERSHIP, List.of(world, id), ownership(owner, alliance, lastClaimingPrice), () -> stateDao.upsertRegionState(world, id, owner, alliance, lastClaimingPrice));
+    }
+
+    /** What the database has already does not have to be saved again. */
+    private List<FStateDao.RegionState> readRegionStates() {
+        List<FStateDao.RegionState> states = stateDao.getRegionStates();
+        synchronized (saved) {
+            states.forEach(state -> saved.putIfAbsent(new WriteQueue.Key(OWNERSHIP, List.of(state.worldId(), state.regionId())),
+                    ownership(state.ownerFactionId(), state.allianceId(), state.lastClaimingPrice())));
+        }
+        return states;
+    }
+
+    /** Equal if nothing has to be saved. */
+    private static String ownership(Integer owner, Integer alliance, double lastClaimingPrice) {
+        return owner + "/" + alliance + "/" + lastClaimingPrice;
     }
 
     /** Reads the states of all regions at once, for as long as the action takes. */
     public void preloadRegionStates(Runnable action) {
         awaitSaved(OWNERSHIP);
         java.util.Map<List<Object>, FStateDao.RegionState> states = new java.util.HashMap<>();
-        stateDao.getRegionStates().forEach(state -> states.put(List.of(state.worldId(), state.regionId()), state));
+        readRegionStates().forEach(state -> states.put(List.of(state.worldId(), state.regionId()), state));
         regionStates = states;
         try {
             action.run();
