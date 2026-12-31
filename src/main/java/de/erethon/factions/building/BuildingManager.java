@@ -259,7 +259,7 @@ public class BuildingManager implements Listener {
         if (owner.getUnrestLevel() > FEconomy.REVOLT_THRESHOLD && !owner.hasOngoingRevolt()) {
             int revoltAttempts = (int) Math.ceil(owner.getUnrestLevel()  * FEconomy.UNREST_SPAWN_MULTIPLIER);
             if (revoltAttempts > 0) {
-                FLogger.ECONOMY.log(String.format("[%s] High unrest (%.2f) on chunk load, attempting to spawn revolt with %d attempts.",
+                FLogger.ECONOMY.detail(String.format("[%s] High unrest (%.2f) on chunk load, attempting to spawn revolt with %d attempts.",
                         owner.getName(),
                         owner.getUnrestLevel(),
                         revoltAttempts));

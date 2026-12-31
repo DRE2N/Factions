@@ -20,7 +20,7 @@ public class MarkerCache implements Iterable<Marker> {
     }
 
     public void loadAll() {
-        FLogger.INFO.log("Loading markers...");
+        FLogger.INFO.detail("Loading markers...");
         File[] files = folder.listFiles();
         if (files == null) {
             return;

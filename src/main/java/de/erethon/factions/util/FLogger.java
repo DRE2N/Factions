@@ -14,150 +14,234 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
+ * Everything Factions logs, by category. How far a line gets depends on what it is:
+ * <ul>
+ *     <li>{@link #detail(String)}: calculations, loading and saving. Only in debug.txt.</li>
+ *     <li>{@link #log(String)}: something happened that an admin may look for later. On the console, too.</li>
+ *     <li>{@link #WARN} and {@link #ERROR}: somebody has to do something about it. Admins who are online also read it in their chat.</li>
+ * </ul>
+ * logger.yml sets the {@link Output} of each category.
+ *
  * @author Fyreum
  */
 public enum FLogger {
 
-    DEBUG(false),
-    ALLIANCE(false),
-    BUILDING(false),
-    ECONOMY(true),
-    FACTION(true),
-    REGION(false),
-    PLAYER(true),
-    INFO(true),
-    WAR(true),
-    WARN(true, NamedTextColor.GOLD),
-    WEB(true), // todo: -> false
-    ERROR(true, NamedTextColor.RED);
+    DEBUG(Output.OFF),
+    ALLIANCE(Output.CONSOLE),
+    BUILDING(Output.CONSOLE),
+    ECONOMY(Output.CONSOLE),
+    FACTION(Output.CONSOLE),
+    REGION(Output.OFF),
+    PLAYER(Output.CONSOLE),
+    INFO(Output.CONSOLE),
+    WAR(Output.CONSOLE),
+    WARN(Output.CONSOLE, NamedTextColor.GOLD),
+    WEB(Output.CONSOLE),
+    ERROR(Output.CONSOLE, NamedTextColor.RED);
 
-    private static File configFile;
-    private static PrintWriter debugWriter;
-    private static YamlConfiguration config;
-    private static volatile boolean copiedToAdmins = true;
+    /** Where the lines of a category go. */
+    public enum Output {
+        /** Nowhere. */
+        OFF,
+        /** Everything only to debug.txt. */
+        FILE,
+        /** Everything to debug.txt, and all but the details to the console. */
+        CONSOLE,
+        /** Everything to debug.txt and the console. */
+        VERBOSE;
 
-    private final boolean defaultEnabled;
-    private boolean enabled;
-    private TextColor color;
+        boolean reachesFile() {
+            return this != OFF;
+        }
 
-    FLogger(boolean defaultEnabled) {
-        this(defaultEnabled, null);
+        boolean reachesConsole(boolean detail) {
+            return this == VERBOSE || this == CONSOLE && !detail;
+        }
+
+        /**
+         * @param value what logger.yml says. It was true or false before there were outputs, and YAML reads OFF as false.
+         * @return null if there is no such output
+         */
+        static @Nullable Output parse(@Nullable Object value, @NotNull Output byDefault) {
+            if (value == null) {
+                return byDefault;
+            }
+            if (value instanceof Boolean enabled) {
+                return !enabled ? OFF : byDefault == OFF ? FILE : byDefault;
+            }
+            try {
+                return valueOf(value.toString().trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
     }
 
-    FLogger(boolean defaultEnabled, TextColor color) {
-        this.defaultEnabled = defaultEnabled;
-        this.enabled = defaultEnabled;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final long REPEATED_IN_CHAT_AFTER = 10 * 60 * 1000;
+
+    private static final RepeatFilter adminRepeats = new RepeatFilter(REPEATED_IN_CHAT_AFTER);
+    private static volatile @Nullable PrintWriter debugWriter;
+    private static volatile boolean copiedToAdmins = true;
+
+    private final Output defaultOutput;
+    private final @Nullable TextColor color;
+    private volatile Output output;
+
+    FLogger(Output defaultOutput) {
+        this(defaultOutput, null);
+    }
+
+    FLogger(Output defaultOutput, @Nullable TextColor color) {
+        this.defaultOutput = defaultOutput;
+        this.output = defaultOutput;
         this.color = color;
     }
 
     /* Logging */
 
     public void log(String msg) {
-        if (!isEnabled()) {
-            return;
-        }
-        debugWriter.println(msg);
-        if (color != null) {
-            Factions.log(Component.text().color(color).content("[" + name() + "] " + msg).build());
-            sendToAdminsInGame(Component.text().color(color).content("[" + name() + "] " + msg).build());
-        } else {
-            Factions.log("[" + name() + "] " + msg);
-            sendToAdminsInGame(Component.text("[" + name() + "] ").append(Component.text(msg)));
-        }
+        write(() -> Component.text(msg), false);
     }
 
     public void log(Component msg) {
-        log(() -> msg);
+        write(() -> msg, false);
     }
 
     public void log(Supplier<Component> msg) {
-        if (!isEnabled()) {
+        write(msg, false);
+    }
+
+    /** Something only whoever looks for a bug wants to know. */
+    public void detail(String msg) {
+        write(() -> Component.text(msg), true);
+    }
+
+    private void write(Supplier<Component> msg, boolean detail) {
+        Output output = this.output;
+        if (!output.reachesFile()) {
             return;
         }
-        Component comp = msg.get();
-        debugWriter.println("[" + name() + "] " + MessageUtil.serializePlain(comp));
-        if (color != null) {
-            Factions.log(Component.text().color(color).content("[" + name() + "] ").append(comp).build());
-            sendToAdminsInGame(Component.text().color(color).content("[" + name() + "] ").append(comp).build());
-        } else {
-            Factions.log(Component.text("[" + name() + "] ").append(comp));
-            sendToAdminsInGame(Component.text("[" + name() + "] ").append(comp));
+        Component line = Component.text().content("[" + name() + "] ").color(color).append(msg.get()).build();
+        PrintWriter writer = debugWriter;
+        if (writer != null) {
+            writer.println(TIME.format(LocalDateTime.now()) + " " + MessageUtil.serializePlain(line));
+        }
+        if (!output.reachesConsole(detail)) {
+            return;
+        }
+        Factions plugin = Factions.get();
+        if (plugin == null) {
+            return;
+        }
+        switch (this) {
+            case ERROR -> plugin.getComponentLogger().error(line);
+            case WARN -> plugin.getComponentLogger().warn(line);
+            default -> plugin.getComponentLogger().info(line);
+        }
+        if (this == ERROR || this == WARN) {
+            sendToAdminsInGame(line);
         }
     }
 
-    private void sendToAdminsInGame(Component msg) {
+    private static void sendToAdminsInGame(Component line) {
         if (!copiedToAdmins) {
             return;
         }
+        List<Player> admins = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.hasPermission("factions.admin") || player.isOp()) {
-                MessageUtil.sendMessage(player, msg);
+                admins.add(player);
             }
         }
-    }
-
-    /* Getters and setters */
-
-    public boolean isDefaultEnabled() {
-        return defaultEnabled;
-    }
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public @Nullable TextColor getColor() {
-        return color;
-    }
-
-    public void setColor(@Nullable TextColor color) {
-        this.color = color;
+        if (admins.isEmpty()) {
+            return;
+        }
+        int leftOut = adminRepeats.pass(MessageUtil.serializePlain(line), System.currentTimeMillis());
+        if (leftOut < 0) {
+            return;
+        }
+        Component message = leftOut == 0 ? line : line.append(Component.text(" (+" + leftOut + ")", NamedTextColor.GRAY));
+        admins.forEach(admin -> MessageUtil.sendMessage(admin, message));
     }
 
     /* Statics */
 
-    /** Whether admins who are online read everything that is logged in their chat. */
+    /** Whether admins who are online read warnings and errors in their chat. */
     public static void setCopiedToAdmins(boolean copied) {
         copiedToAdmins = copied;
     }
 
+    /** Reads logger.yml and opens debug.txt. The one of the last start is kept next to it. */
     public static void load(@NotNull File configFile, @NotNull File debugFile) {
-        FLogger.configFile = configFile;
-        FLogger.config = YamlConfiguration.loadConfiguration(configFile);
-        for (FLogger logger : FLogger.values()) {
-            logger.setEnabled(config.getBoolean(logger.name(), logger.isEnabled()));
+        if (debugWriter == null) {
+            try {
+                if (debugFile.exists()) {
+                    Files.move(debugFile.toPath(), new File(debugFile.getParentFile(), "debug-previous.txt").toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+                debugWriter = new PrintWriter(Files.newBufferedWriter(debugFile.toPath(), StandardCharsets.UTF_8), true);
+            } catch (IOException e) {
+                ERROR.log("Couldn't create debug file: " + e.getMessage());
+            }
         }
-        try {
-            FLogger.debugWriter = new PrintWriter(debugFile);
-        } catch (IOException e) {
-            FLogger.ERROR.log("Couldn't create debug file: " + e.getMessage());
-        }
+        loadOutputs(configFile);
     }
 
-    public static void save() {
-        DEBUG.log("Saving logger settings...");
-        for (FLogger logger : FLogger.values()) {
-            config.set(logger.name(), logger.isEnabled());
+    static void loadOutputs(@NotNull File configFile) {
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
+        boolean outdated = false;
+        for (FLogger logger : values()) {
+            Object value = config.get(logger.name());
+            Output output = Output.parse(value, logger.defaultOutput);
+            if (output == null) {
+                logger.output = logger.defaultOutput;
+                WARN.log("logger.yml: '" + value + "' is not an output for " + logger.name() + ". Use OFF, FILE, CONSOLE or VERBOSE.");
+                continue;
+            }
+            logger.output = output;
+            if (!output.name().equals(value) && !(output == Output.OFF && Boolean.FALSE.equals(value))) {
+                outdated = true;
+            }
         }
+        if (!outdated) {
+            return;
+        }
+        for (FLogger logger : values()) {
+            config.set(logger.name(), logger.output.name());
+        }
+        config.options().setHeader(List.of(
+                "Where the log lines of each category go. \"/f reload configs\" applies changes.",
+                "OFF: nowhere",
+                "FILE: only to debug.txt",
+                "CONSOLE: to debug.txt, and all but the details to the console",
+                "VERBOSE: everything to debug.txt and the console"));
         try {
             config.save(configFile);
         } catch (IOException e) {
-            ERROR.log("Couldn't save logger settings: ");
-            e.printStackTrace();
+            ERROR.log("Couldn't save logger settings: " + e.getMessage());
         }
-        DEBUG.log("Saved logger settings.");
+    }
+
+    public @NotNull Output getOutput() {
+        return output;
     }
 
     public static void closeWriter() {
-        if (debugWriter != null) {
-            debugWriter.close();
+        PrintWriter writer = debugWriter;
+        debugWriter = null;
+        if (writer != null) {
+            writer.close();
         }
     }
 }

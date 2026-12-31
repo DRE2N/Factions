@@ -378,7 +378,7 @@ public class CaravanCarrier extends Ravager {
             output.putString("papyrus-entity-id", "factions_caravan_carrier");
             output.putInt("factions-alliance-id", alliance.getId());
         } catch (Exception e) {
-            FLogger.WAR.log("Failed to save crystal charge carrier data at " + position().x + ", " + position().y + ", " + position().z);
+            FLogger.WARN.log("Failed to save crystal charge carrier data at " + position().x + ", " + position().y + ", " + position().z);
             e.printStackTrace();
         }
     }

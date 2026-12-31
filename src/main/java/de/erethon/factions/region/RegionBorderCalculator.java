@@ -102,7 +102,7 @@ public class RegionBorderCalculator {
     public CompletableFuture<WorldBorderData> recalculateWorld(@NotNull UUID worldId,
             @Nullable ProgressCallback progressCallback) {
         return CompletableFuture.supplyAsync(() -> {
-            FLogger.INFO.log("Starting border calculation for world " + worldId + "...");
+            FLogger.INFO.detail("Starting border calculation for world " + worldId + "...");
             long startTime = System.currentTimeMillis();
 
             RegionCache regionCache = plugin.getRegionManager().getCache(worldId);
@@ -112,11 +112,11 @@ public class RegionBorderCalculator {
             }
 
             // Step 1: Create snapshot of chunk data
-            FLogger.INFO.log("Creating chunk grid snapshot...");
+            FLogger.INFO.detail("Creating chunk grid snapshot...");
             ChunkGrid grid = createChunkGrid(regionCache);
 
             int totalRegions = regionCache.getSize();
-            FLogger.INFO.log("Processing " + totalRegions + " regions...");
+            FLogger.INFO.detail("Processing " + totalRegions + " regions...");
 
             // Step 2: Process each region
             WorldBorderData worldData = new WorldBorderData(worldId);
@@ -139,7 +139,7 @@ public class RegionBorderCalculator {
                     // Log progress every 10% or every 50 regions
                     if (processed % Math.max(1, totalRegions / 10) == 0 || processed % 50 == 0) {
                         int percent = (int) ((processed / (double) totalRegions) * 100);
-                        FLogger.INFO.log("Border calculation progress: " + processed + "/" + totalRegions + " (" + percent + "%)");
+                        FLogger.INFO.detail("Border calculation progress: " + processed + "/" + totalRegions + " (" + percent + "%)");
                     }
                 } catch (Exception e) {
                     FLogger.ERROR.log("Failed to process region " + region.getId() + ": " + e.getMessage());
@@ -736,7 +736,7 @@ public class RegionBorderCalculator {
                 }
             }
         }
-        FLogger.INFO.log("Applied neighbor data for " + worldData.regionData.size() + " regions");
+        FLogger.INFO.detail("Applied neighbor data for " + worldData.regionData.size() + " regions");
     }
 
     /**

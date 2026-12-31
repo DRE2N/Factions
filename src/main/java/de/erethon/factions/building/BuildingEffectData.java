@@ -31,7 +31,7 @@ public class BuildingEffectData {
 
     public BuildingEffect newEffect(BuildSite owner) {
         if (owner.getFaction() == null) {
-            FLogger.BUILDING.log("Cannot create effect " + id + " for owner " + owner.getBuilding().getId() + " with no faction.");
+            FLogger.WARN.log("Cannot create effect " + id + " for owner " + owner.getBuilding().getId() + " with no faction.");
             return null;
         }
         if (clazz == null) {
@@ -119,9 +119,9 @@ public class BuildingEffectData {
         try {
             clazz = (Class<? extends BuildingEffect>) Class.forName(className);
         } catch (ClassNotFoundException e) {
-            FLogger.BUILDING.log("Could not find class for building effect: " + className + " (derived from ID: " + id + "). Check effect key and class naming conventions. Effect will not work.");
+            FLogger.WARN.log("Could not find class for building effect: " + className + " (derived from ID: " + id + "). Check effect key and class naming conventions. Effect will not work.");
         } catch (ClassCastException e) {
-            FLogger.BUILDING.log("Class " + className + " (derived from ID: " + id + ") does not extend BuildingEffect. Effect will not work.");
+            FLogger.WARN.log("Class " + className + " (derived from ID: " + id + ") does not extend BuildingEffect. Effect will not work.");
         }
     }
 

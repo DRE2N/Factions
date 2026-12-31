@@ -91,7 +91,7 @@ public class Region extends FLegalEntity {
 
     @Override
     public void load() {
-        FLogger.REGION.log("Loading region '" + id + "'...");
+        FLogger.REGION.detail("Loading region '" + id + "'...");
         for (int regionId : config.getIntegerList("adjacentRegions")) {
             Region region = plugin.getRegionManager().getRegionById(regionId);
             if (region == null) {
@@ -116,7 +116,7 @@ public class Region extends FLegalEntity {
 
     @Override
     protected void serializeData() {
-        FLogger.REGION.log("Saving region '" + id + "'...");
+        FLogger.REGION.detail("Saving region '" + id + "'...");
         config.set("adjacentRegions", adjacentRegions.stream().map(Region::getId).toList());
         config.set("chunks", chunks.stream().map(LazyChunk::toString).toList());
         config.set("damageReduction", damageReduction);

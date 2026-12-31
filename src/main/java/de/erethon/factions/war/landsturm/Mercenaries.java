@@ -213,7 +213,7 @@ public final class Mercenaries {
             if (contract.wageHerone() > 0 && economy != null) {
                 economy.deposit(contract.player(), OwnerType.PLAYER, "herone", contract.wageHerone(), "Mercenary wage", contract.player())
                         .exceptionally(throwable -> {
-                            FLogger.WAR.log("Failed to pay mercenary wage to " + contract.player() + ": " + throwable.getMessage());
+                            FLogger.WARN.log("Failed to pay mercenary wage to " + contract.player() + ": " + throwable.getMessage());
                             return null;
                         });
             }
@@ -241,7 +241,7 @@ public final class Mercenaries {
                 contracts.put(player, new Contract(player, entry.getInt("alliance"), entry.getLong("signedAt"),
                         entry.getInt("wageHerone"), entry.getInt("weapons")));
             } catch (IllegalArgumentException | NullPointerException e) {
-                FLogger.WAR.log("Skipping broken mercenary contract '" + key + "'.");
+                FLogger.WARN.log("Skipping broken mercenary contract '" + key + "'.");
             }
         }
     }

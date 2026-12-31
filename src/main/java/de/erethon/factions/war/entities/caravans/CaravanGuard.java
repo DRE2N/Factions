@@ -64,7 +64,7 @@ public class CaravanGuard extends Vindicator {
         createPlayerStuff((ServerLevel) carrier.level());
         setSilent(true); // Vindicators are loud and annoying
         if (dataPlayer == null) {
-            FLogger.WAR.log("Failed to create a fake player for a caravan guard");
+            FLogger.WARN.log("Failed to create a fake player for a caravan guard");
             return;
         }
         registerCaravanGoals();

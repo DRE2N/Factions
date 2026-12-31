@@ -23,6 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * @author Fyreum
@@ -37,6 +38,7 @@ public enum WarPhase {
 
     private final Factions plugin = Factions.get();
     private final FMessage displayName, announcementMessage;
+    private static final AtomicBoolean LEGACY_NAME_REPORTED = new AtomicBoolean();
     private static final TextColor BATTLE = TextColor.color(0xE0705E), TRUCE_COLOR = TextColor.color(0xE8A15A), CALM = TextColor.color(0x9CC79A);
 
     private final boolean allowPvP;
@@ -145,7 +147,9 @@ public enum WarPhase {
             throw new IllegalArgumentException("War phase name is missing");
         }
         if (name.equalsIgnoreCase("regular")) {
-            FLogger.WAR.log("War schedule uses legacy phase 'regular', treating it as 'truce'. Please update schedule.yml.");
+            if (LEGACY_NAME_REPORTED.compareAndSet(false, true)) { // It is in the schedule once for each day
+                FLogger.WARN.log("War schedule uses legacy phase 'regular', treating it as 'truce'. Please update schedule.yml.");
+            }
             return TRUCE;
         }
         return valueOf(name.toUpperCase());

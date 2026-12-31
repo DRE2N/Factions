@@ -203,7 +203,7 @@ public class FaweBlockLogBridge {
             }
 
             if (written > 0) {
-                FLogger.REGION.log("Logged " + written + " coalesced FAWE edits by " + actorName);
+                FLogger.REGION.detail("Logged " + written + " coalesced FAWE edits by " + actorName);
             }
             pending.clear();
         }

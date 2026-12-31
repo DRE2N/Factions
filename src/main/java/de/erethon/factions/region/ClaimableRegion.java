@@ -48,7 +48,7 @@ public class ClaimableRegion extends Region {
             try {
                 buildSite.save();
             } catch (IOException e) {
-                FLogger.REGION.log("Failed to save build site " + buildSite.getUuid() + " for region " + getId() + ": " + e.getMessage());
+                FLogger.WARN.log("Failed to save build site " + buildSite.getUuid() + " for region " + getId() + ": " + e.getMessage());
             }
         }
     }

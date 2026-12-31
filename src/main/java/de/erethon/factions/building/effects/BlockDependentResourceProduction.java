@@ -40,7 +40,7 @@ public class BlockDependentResourceProduction extends ResourceProduction {
             return;
         }
         Map<Resource, Double> toBeAdded = amounts(production, productionPerBlock, maximumCountedBlocks, site::getBlockCount);
-        FLogger.ECONOMY.log("Producing resources for " + site.getBuilding().getId() + " with " + productionPerBlock.size() + " block modifiers");
+        FLogger.ECONOMY.detail("Producing resources for " + site.getBuilding().getId() + " with " + productionPerBlock.size() + " block modifiers");
         for (Map.Entry<Resource, Double> entry : toBeAdded.entrySet()) {
             FactionResourceAttribute attribute = faction.getOrCreateAttribute(
                     entry.getKey().name(),
@@ -48,7 +48,7 @@ public class BlockDependentResourceProduction extends ResourceProduction {
                     () -> new FactionResourceAttribute(entry.getKey(), 0)
             );
             double amount = entry.getValue() * site.getInputShare();
-            FLogger.ECONOMY.log("Adding " + entry.getKey().name() + " to " + attribute + " with amount " + amount + " from " + site.getBuilding().getId());
+            FLogger.ECONOMY.detail("Adding " + entry.getKey().name() + " to " + attribute + " with amount " + amount + " from " + site.getBuilding().getId());
             attribute.setBaseValue(attribute.getBaseValue() + amount);
         }
     }

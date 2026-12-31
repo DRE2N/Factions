@@ -5,6 +5,7 @@ import de.erethon.hecate.hint.Hint;
 import de.erethon.hecate.hint.Hints;
 import de.erethon.aergia.util.BroadcastUtil;
 import de.erethon.bedrock.player.PlayerCollection;
+import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.building.BuildSite;
@@ -45,7 +46,6 @@ import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -150,7 +150,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
     @Override
     protected void addDefaultAttributes() {
         super.addDefaultAttributes();
-        FLogger.FACTION.log("Adding default attributes to faction '" + name + "'...");
+        FLogger.FACTION.detail("Adding default attributes to faction '" + name + "'...");
         attributes.put("max_players", new FactionStatAttribute(5));
         attributes.put("housing_peasant", new FactionStatAttribute(10));
         attributes.put("housing_citizen", new FactionStatAttribute(0));
@@ -334,8 +334,8 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
 
     public void sendMessage(@NotNull Component msg, boolean prefix) {
         Component message = prefix ? FMessage.FACTION_INFO_PREFIX.message(name).append(msg) : msg;
+        FLogger.FACTION.detail("Message to '" + name + "': " + MessageUtil.serializePlain(message));
         for (Player online : members.getOnlinePlayers()) {
-            Factions.log(GsonComponentSerializer.gson().serialize(message));
             online.sendMessage(message);
         }
     }
@@ -387,7 +387,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
 
     @Override
     public void load() {
-        FLogger.FACTION.log("Loading faction '" + id + "'...");
+        FLogger.FACTION.detail("Loading faction '" + id + "'...");
         this.alliance = plugin.getAllianceCache().getById(config.getInt("alliance", -1));
         String adminId = config.getString("admin", "null");
         try {
@@ -526,7 +526,7 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             buildSiteUUIDs.add(site.getUUIDString());
             i++;
         }
-        FLogger.FACTION.log("Saved " + i + " build sites for faction '" + name);
+        FLogger.FACTION.detail("Saved " + i + " build sites for faction '" + name + "'");
         config.set("buildSites", buildSiteUUIDs);
         config.set("discordChannelId", discordTextChannelId);
         config.set("discordRoleId", discordRoleId);

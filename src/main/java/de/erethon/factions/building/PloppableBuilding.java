@@ -35,7 +35,7 @@ public class PloppableBuilding extends Building {
         try {
             clipboard = ClipboardFormats.findByFile(schematic).load(schematic);
         } catch (Exception e) {
-            FLogger.BUILDING.log("Error loading schematic " + schematic.getName());
+            FLogger.WARN.log("Error loading schematic " + schematic.getName());
             e.printStackTrace();
         }
         Block targetBlock = player.getTargetBlockExact(10);

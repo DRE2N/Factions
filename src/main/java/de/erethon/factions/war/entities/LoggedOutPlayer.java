@@ -56,7 +56,7 @@ public class LoggedOutPlayer extends Vindicator {
         loggedOutPlayer = player;
         setSilent(true); // Vindicators are loud and annoying
         if (dataPlayer == null) {
-            FLogger.WAR.log("Failed to create a fake player for a logged out player");
+            FLogger.WARN.log("Failed to create a fake player for a logged out player");
             return;
         }
         storeItems(player);

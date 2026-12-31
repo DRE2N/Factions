@@ -65,7 +65,7 @@ public class RegionHttpServer extends Thread {
         if (exchange == null) {
             throw new NullPointerException("HttpExchange is null");
         }
-        FLogger.WEB.log("Handling web request from: " + exchange.getRemoteAddress() + " for: " + exchange.getRequestURI().getPath());
+        FLogger.WEB.detail("Handling web request from: " + exchange.getRemoteAddress() + " for: " + exchange.getRequestURI().getPath());
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
@@ -147,7 +147,7 @@ public class RegionHttpServer extends Thread {
     }
 
     void handleMarkers(HttpExchange exchange) throws IOException {
-        FLogger.WEB.log("Handling markers request from: " + exchange.getRemoteAddress());
+        FLogger.WEB.detail("Handling markers request from: " + exchange.getRemoteAddress());
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
@@ -164,7 +164,7 @@ public class RegionHttpServer extends Thread {
     }
 
     void handlePlayerPosition(HttpExchange exchange) throws IOException {
-        FLogger.WEB.log("Handling player position request from: " + exchange.getRemoteAddress());
+        FLogger.WEB.detail("Handling player position request from: " + exchange.getRemoteAddress());
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 
@@ -209,7 +209,7 @@ public class RegionHttpServer extends Thread {
     }
 
     void handleMapData(HttpExchange exchange) throws IOException {
-        FLogger.WEB.log("Handling mapdata request from: " + exchange.getRemoteAddress());
+        FLogger.WEB.detail("Handling mapdata request from: " + exchange.getRemoteAddress());
 
         Map<String, String> queryParams = decodeQueryParams(exchange);
 

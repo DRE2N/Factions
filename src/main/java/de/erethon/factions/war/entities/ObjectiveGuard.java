@@ -72,7 +72,7 @@ public class ObjectiveGuard extends Vindicator {
     public ObjectiveGuard(World world, double x, double y, double z, Region region, Alliance alliance, RegionStructure structure) {
         this(net.minecraft.world.entity.EntityTypes.VINDICATOR, ((CraftWorld) world).getHandle());
         if (structure == null) {
-            FLogger.WAR.log("Tried to spawn an objective guard without a structure at " + x + ", " + y + ", " + z);
+            FLogger.WARN.log("Tried to spawn an objective guard without a structure at " + x + ", " + y + ", " + z);
             return;
         }
         this.region = region;
@@ -96,7 +96,7 @@ public class ObjectiveGuard extends Vindicator {
         createPlayerStuff(level);
         setSilent(true); // Vindicators are loud and annoying
         if (dataPlayer == null) {
-            FLogger.WAR.log("Failed to create a fake player for an objective guard");
+            FLogger.WARN.log("Failed to create a fake player for an objective guard");
             return;
         }
         level.addFreshEntity(this);
@@ -188,14 +188,14 @@ public class ObjectiveGuard extends Vindicator {
         regionId.ifPresent(id -> {
             region = plugin.getRegionManager().getRegionById(id);
             if (region == null) {
-                FLogger.WAR.log("Failed to load crystal charge carrier data at " + position().x + ", " + position().y + ", " + position().z);
+                FLogger.WARN.log("Failed to load crystal charge carrier data at " + position().x + ", " + position().y + ", " + position().z);
             }
         });
         Optional<Integer> allianceId = input.getInt("factions-alliance-id");
         allianceId.ifPresent(id -> {
             alliance = plugin.getAllianceCache().getById(id);
             if (alliance == null) {
-                FLogger.WAR.log("Failed to load crystal charge carrier data at " + position().x + ", " + position().y + ", " + position().z);
+                FLogger.WARN.log("Failed to load crystal charge carrier data at " + position().x + ", " + position().y + ", " + position().z);
             }
         });
     }
@@ -209,7 +209,7 @@ public class ObjectiveGuard extends Vindicator {
             output.putInt("factions-region-id", region.getId());
             output.putInt("factions-alliance-id", alliance.getId());
         } catch (Exception e) {
-            FLogger.WAR.log("Failed to save objective guard at " + position().x + ", " + position().y + ", " + position().z);
+            FLogger.WARN.log("Failed to save objective guard at " + position().x + ", " + position().y + ", " + position().z);
             e.printStackTrace();
         }
     }

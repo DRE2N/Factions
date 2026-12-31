@@ -107,13 +107,13 @@ public class RegionCache extends FEntityCache<Region> {
     }
 
     protected void cacheChunkForRegion(@NotNull LazyChunk lazyChunk, @NotNull Region region) {
-        FLogger.REGION.log("Caching chunk '" + lazyChunk + "' for region " + region.getId());
+        FLogger.REGION.detail("Caching chunk '" + lazyChunk + "' for region " + region.getId());
         chunkToRegion.put(lazyChunk, region);
         Factions.get().invalidateTerrainSimulation();
     }
 
     protected void removeChunkForRegion(@NotNull LazyChunk lazyChunk) {
-        FLogger.REGION.log("Removing chunk '" + lazyChunk + "' from the cache");
+        FLogger.REGION.detail("Removing chunk '" + lazyChunk + "' from the cache");
         chunkToRegion.remove(lazyChunk);
         Factions.get().invalidateTerrainSimulation();
     }

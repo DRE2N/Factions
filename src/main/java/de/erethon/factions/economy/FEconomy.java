@@ -152,7 +152,7 @@ public class FEconomy {
                     () -> new FactionResourceAttribute(entry.getKey(), 0.0));
             attribute.setBaseValue(attribute.getBaseValue() + entry.getValue());
             currentNodes.merge(entry.getKey(), entry.getValue().doubleValue(), Double::sum);
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Resource nodes add " + entry.getValue() + " " + entry.getKey().getId());
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Resource nodes add " + entry.getValue() + " " + entry.getKey().getId());
         }
     }
 
@@ -254,7 +254,7 @@ public class FEconomy {
             lastProduction.put(resource, accepted);
             currentAcceptedProduction.put(resource, accepted);
             currentLostProduction.put(resource, lost);
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Produced " + amount + " of " + resource.name() + " (accepted " + accepted + ", lost " + lost + ")");
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Produced " + amount + " of " + resource.name() + " (accepted " + accepted + ", lost " + lost + ")");
         }
     }
 
@@ -282,7 +282,7 @@ public class FEconomy {
         CompletableFuture<Boolean> payment = faction.getFAccount().withdraw(price, TAX_CURRENCY, "Territory upkeep for " + faction.getName(), null);
         after(payment, error -> {
             if (error == null && payment.join()) {
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Paid " + price + " territory upkeep.");
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] Paid " + price + " territory upkeep.");
                 then.accept(1.0);
                 return;
             }
@@ -409,7 +409,7 @@ public class FEconomy {
                     lastConsumption.computeIfAbsent(level, k -> new HashMap<>()).merge(entry.getKey(),
                             entry.getValue().doubleValue(), Double::sum);
                 }
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Consumed " + Math.min(available, required)
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] Consumed " + Math.min(available, required)
                         + " of " + resource.name() + " for " + currentPop + " " + level.name()
                         + " population. Satisfaction: " + satisfaction + " Available: " + available + " / Required: " + required);
             }
@@ -454,7 +454,7 @@ public class FEconomy {
             // Will be between 0.0 and 1.0
             double baseSatisfaction = (totalWeight > 0) ? weightedSum / totalWeight : 1.0;
             if (Double.isNaN(baseSatisfaction)) {
-                FLogger.ECONOMY.log(String.format("[%s] WARNING: Base satisfaction for %s is NaN. Defaulting to 0.", faction.getName(), level.name()));
+                FLogger.WARN.log(String.format("[%s] Base satisfaction for %s is NaN. Defaulting to 0.", faction.getName(), level.name()));
                 baseSatisfaction = 0.0;
             }
 
@@ -464,7 +464,7 @@ public class FEconomy {
             }
             double totalVarietyBonus = calculateVarietyBonus(level, satisfactionMap);
             if (Double.isNaN(totalVarietyBonus)) {
-                FLogger.ECONOMY.log(String.format("[%s] WARNING: Variety bonus for %s is NaN. Defaulting to 0.", faction.getName(), level.name()));
+                FLogger.WARN.log(String.format("[%s] Variety bonus for %s is NaN. Defaulting to 0.", faction.getName(), level.name()));
                 totalVarietyBonus = 0.0;
             }
             double rawHappiness = baseSatisfaction + additionalModifiers + totalVarietyBonus;
@@ -488,7 +488,7 @@ public class FEconomy {
                 }
 
                 if (unrestHappinessPenalty > 0) {
-                    FLogger.ECONOMY.log(String.format("[%s] Applied unrest happiness penalty of %.3f to %s (Faction Unrest: %.2f)",
+                    FLogger.ECONOMY.detail(String.format("[%s] Applied unrest happiness penalty of %.3f to %s (Faction Unrest: %.2f)",
                             faction.getName(), unrestHappinessPenalty, level.name(), currentFactionUnrest));
                 }
             }
@@ -502,7 +502,7 @@ public class FEconomy {
             double currentHappiness = faction.getHappiness(level);
             double newHappiness = currentHappiness + (finalHappiness - currentHappiness) * 0.25; // Slow change so it doesn't spike too much
             faction.setHappiness(level, newHappiness);
-            FLogger.ECONOMY.log(String.format("[%s] Happiness for %s: Base=%.2f, Modifiers=%.2f, VarietyBonus=%.2f -> Raw=%.2f -> Final=%.2f",
+            FLogger.ECONOMY.detail(String.format("[%s] Happiness for %s: Base=%.2f, Modifiers=%.2f, VarietyBonus=%.2f -> Raw=%.2f -> Final=%.2f",
                     faction.getName(),
                     level.name(),
                     baseSatisfaction,
@@ -530,7 +530,7 @@ public class FEconomy {
             int population = faction.getPopulation(level);
             double happinessForTax = faction.getHappiness(level);
             if (Double.isNaN(happinessForTax)) {
-                FLogger.ECONOMY.log(String.format("[%s] Happiness for tax calculation for %s is NaN. Tax revenue for this level will be 0.", faction.getName(), level.name()));
+                FLogger.WARN.log(String.format("[%s] Happiness for tax calculation for %s is NaN. Tax revenue for this level will be 0.", faction.getName(), level.name()));
                 happinessForTax = 0.0;
             }
 
@@ -538,12 +538,12 @@ public class FEconomy {
             totalTaxRevenue += revenue;
             currentTaxRevenue.put(level, revenue);
             if (Double.isNaN(totalTaxRevenue)) {
-                FLogger.ECONOMY.log(String.format("[%s] Total tax revenue became NaN. Setting to 0.", faction.getName()));
+                FLogger.WARN.log(String.format("[%s] Total tax revenue became NaN. Setting to 0.", faction.getName()));
                 totalTaxRevenue = 0.0;
             }
 
 
-            FLogger.ECONOMY.log(String.format("[%s] Taxation: Population level %s: Pop=%d, Happiness=%.3f -> Tax Revenue=%.2f",
+            FLogger.ECONOMY.detail(String.format("[%s] Taxation: Population level %s: Pop=%d, Happiness=%.3f -> Tax Revenue=%.2f",
                     faction.getName(),
                     level.name(),
                     population,
@@ -552,7 +552,7 @@ public class FEconomy {
         }
         faction.getFAccount().deposit(Math.round(totalTaxRevenue), TAX_CURRENCY, "Tax revenue for " + faction.getName(), null);
         currentReport.totalTaxRevenue(totalTaxRevenue);
-        FLogger.ECONOMY.log(String.format("[%s] Collected %.2f money in taxes.",
+        FLogger.ECONOMY.detail(String.format("[%s] Collected %.2f money in taxes.",
                 faction.getName(),
                 totalTaxRevenue));
     }
@@ -621,14 +621,14 @@ public class FEconomy {
                     if (housingCapacityInNextLevel == 0) {
                         canPotentiallyLevelUp = false;
                         addLevelUpBlocker(level, "housing");
-                        FLogger.ECONOMY.log("[" + faction.getName() + "] No housing capacity in " + nextLevel.name() + " for " + level.name() + " to level up. Needed for pop > " + popInNextLevel + ", available stock: " + housingStockNextLevel);
+                        FLogger.ECONOMY.detail("[" + faction.getName() + "] No housing capacity in " + nextLevel.name() + " for " + level.name() + " to level up. Needed for pop > " + popInNextLevel + ", available stock: " + housingStockNextLevel);
                     }
 
                     // 2. Check General Faction/Level Prerequisites
                     if (canPotentiallyLevelUp && !nextLevel.canLevelUp(storage)) {
                         canPotentiallyLevelUp = false;
                         addLevelUpBlocker(level, "prerequisites");
-                        FLogger.ECONOMY.log("[" + faction.getName() + "] Level " + level.name() + " does not meet target-level criteria to level up into " + nextLevel.name() + ".");
+                        FLogger.ECONOMY.detail("[" + faction.getName() + "] Level " + level.name() + " does not meet target-level criteria to level up into " + nextLevel.name() + ".");
                     }
 
                     // 3. Determine Resource-Based Support Capacity for the Next Level
@@ -636,12 +636,12 @@ public class FEconomy {
                     if (canPotentiallyLevelUp) {
                         if (nextLevel.getResources().isEmpty()) {
                             // If next level has no specific resource requirements for population, it's not a limiter.
-                            FLogger.ECONOMY.log("[" + faction.getName() + "] Next level " + nextLevel.name() + " has no resource requirements to sustain population.");
+                            FLogger.ECONOMY.detail("[" + faction.getName() + "] Next level " + nextLevel.name() + " has no resource requirements to sustain population.");
                         } else {
                             for (Resource resource : nextLevel.getResources()) {
                                 var consumptionInfo = nextLevel.getResourceConsumption(resource);
                                 if (consumptionInfo == null) {
-                                    FLogger.ECONOMY.log("[" + faction.getName() + "] Missing resource consumption info for " + resource.name() + " at level " + nextLevel.name());
+                                    FLogger.WARN.log("[" + faction.getName() + "] Missing resource consumption info for " + resource.name() + " at level " + nextLevel.name());
                                     canPotentiallyLevelUp = false;
                                     break;
                                 }
@@ -651,7 +651,7 @@ public class FEconomy {
                                 if (PopulationNeeds.available(resource, storage::getResource) < minimumInStorageToLevelUp) {
                                     canPotentiallyLevelUp = false;
                                     addLevelUpBlocker(level, "resource:" + resource.getId());
-                                    FLogger.ECONOMY.log("[" + faction.getName() + "] Cannot level up to " + nextLevel.name() + ": Insufficient " + resource.name() + " (need " + minimumInStorageToLevelUp + ", have " + storage.getResource(resource) + ").");
+                                    FLogger.ECONOMY.detail("[" + faction.getName() + "] Cannot level up to " + nextLevel.name() + ": Insufficient " + resource.name() + " (need " + minimumInStorageToLevelUp + ", have " + storage.getResource(resource) + ").");
                                     break; // Stop checking other resources if one critical minimum is not met
                                 }
 
@@ -669,7 +669,7 @@ public class FEconomy {
                     if (canPotentiallyLevelUp && popSupportedByNextLevelResources == 0 && !nextLevel.getResources().isEmpty()) {
                         // This means minimums were met, but current stock vs consumption supports 0 new pops.
                         addLevelUpBlocker(level, "sustain_resources");
-                        FLogger.ECONOMY.log("[" + faction.getName() + "] Resources for " + nextLevel.name() + " meet minimums, but cannot sustain any new population based on current stock and consumption rates.");
+                        FLogger.ECONOMY.detail("[" + faction.getName() + "] Resources for " + nextLevel.name() + " meet minimums, but cannot sustain any new population based on current stock and consumption rates.");
                         canPotentiallyLevelUp = false; // Cannot sustain anyone new
                     }
 
@@ -693,13 +693,13 @@ public class FEconomy {
                             double unrestImpactFromTierChange = numToLevelUp * (nextLevel.getUnrestMultiplier() - level.getUnrestMultiplier());
                             unrestDelta += unrestImpactFromTierChange;
 
-                            FLogger.ECONOMY.log(String.format("[%s] Leveled up %d from %s (remaining: %d) to %s (total: %d). Unrest change: %.2f",
+                            FLogger.ECONOMY.detail(String.format("[%s] Leveled up %d from %s (remaining: %d) to %s (total: %d). Unrest change: %.2f",
                                     faction.getName(), numToLevelUp,
                                     level.name(), faction.getPopulation(level),
                                     nextLevel.name(), faction.getPopulation(nextLevel),
                                     unrestImpactFromTierChange));
                         } else {
-                            FLogger.ECONOMY.log("[" + faction.getName() + "] Conditions evaluated for " + level.name() + " to level up to " + nextLevel.name() + ", but calculated numToLevelUp is 0. (PopToTry: " + currentPopTryingToLevelUp + ", HousingCap: " + housingCapacityInNextLevel + ", ResSupported: " + (popSupportedByNextLevelResources == Integer.MAX_VALUE ? "N/A" : popSupportedByNextLevelResources) + ")");
+                            FLogger.ECONOMY.detail("[" + faction.getName() + "] Conditions evaluated for " + level.name() + " to level up to " + nextLevel.name() + ", but calculated numToLevelUp is 0. (PopToTry: " + currentPopTryingToLevelUp + ", HousingCap: " + housingCapacityInNextLevel + ", ResSupported: " + (popSupportedByNextLevelResources == Integer.MAX_VALUE ? "N/A" : popSupportedByNextLevelResources) + ")");
                         }
                     }
                 }
@@ -738,7 +738,7 @@ public class FEconomy {
                     double totalUnrestChangeFromDemotion = unrestImpactFromTierChange + demotionEventPenalty;
                     unrestDelta += totalUnrestChangeFromDemotion;
 
-                    FLogger.ECONOMY.log(String.format("[%s] Leveled down %d from %s (remaining: %d) to %s (total: %d) due to low happiness (%.2f). Unrest change: +%.2f (TierShift: %.2f, EventPenalty: %.2f)",
+                    FLogger.ECONOMY.detail(String.format("[%s] Leveled down %d from %s (remaining: %d) to %s (total: %d) due to low happiness (%.2f). Unrest change: +%.2f (TierShift: %.2f, EventPenalty: %.2f)",
                             faction.getName(), popToLevelDown,
                             level.name(), faction.getPopulation(level),
                             previousLevel.name(), faction.getPopulation(previousLevel),
@@ -759,18 +759,18 @@ public class FEconomy {
         // Spawn Revolt if unrest is significant
         boolean anyoneHome = faction.audiences().iterator().hasNext();
         if (totalUnrest > REVOLT_THRESHOLD && Factions.get().getEconomyRules().offlineSafe() && !anyoneHome) {
-            FLogger.ECONOMY.log(String.format("[%s] Unrest %.2f is above the revolt threshold, but no member is online.", faction.getName(), totalUnrest));
+            FLogger.ECONOMY.detail(String.format("[%s] Unrest %.2f is above the revolt threshold, but no member is online.", faction.getName(), totalUnrest));
         } else if (totalUnrest > REVOLT_THRESHOLD) {
             int revoltAttempts = Math.min(100, (int) Math.ceil(Math.min(totalUnrest, MAX_UNREST_LEVEL) * UNREST_SPAWN_MULTIPLIER));
             if (revoltAttempts > 0) {
-                FLogger.ECONOMY.log(String.format("[%s] High unrest (%.2f), attempting to spawn revolt with %d attempts.",
+                FLogger.ECONOMY.detail(String.format("[%s] High unrest (%.2f), attempting to spawn revolt with %d attempts.",
                         faction.getName(),
                         totalUnrest,
                         revoltAttempts));
                 spawnRevolt(faction, revoltAttempts);
             }
         } else if (totalUnrest > 0) {
-            FLogger.ECONOMY.log(String.format("[%s] Current unrest level is %.2f (below revolt threshold of %.2f).",
+            FLogger.ECONOMY.detail(String.format("[%s] Current unrest level is %.2f (below revolt threshold of %.2f).",
                     faction.getName(),
                     totalUnrest,
                     REVOLT_THRESHOLD));
@@ -815,7 +815,7 @@ public class FEconomy {
 
             if (newUnrest < currentUnrest) {
                 faction.setUnrestLevel(newUnrest);
-                FLogger.ECONOMY.log(String.format("[%s] Unrest decayed by %.2f due to happiness (Avg: %.2f). New unrest: %.2f",
+                FLogger.ECONOMY.detail(String.format("[%s] Unrest decayed by %.2f due to happiness (Avg: %.2f). New unrest: %.2f",
                         faction.getName(),
                         (currentUnrest - newUnrest),
                         averageHappiness,
@@ -823,7 +823,7 @@ public class FEconomy {
             }
         } else {
             faction.setUnrestLevel(currentUnrest);
-            FLogger.ECONOMY.log(String.format("[%s] Unrest did not decay. Average happiness (%.2f) is below threshold (%.2f).",
+            FLogger.ECONOMY.detail(String.format("[%s] Unrest did not decay. Average happiness (%.2f) is below threshold (%.2f).",
                     faction.getName(), averageHappiness, HAPPINESS_THRESHOLD_FOR_UNREST_DECAY));
         }
     }
@@ -892,7 +892,7 @@ public class FEconomy {
         Collections.shuffle(readyCandidates, new Random());
         BuildSite selected = readyCandidates.get(0);
         selected.markUpgradeReady();
-        FLogger.ECONOMY.log("[" + faction.getName() + "] Housing upgrade ready at " + selected.getBuilding().getId() + " build site " + selected.getUUIDString());
+        FLogger.ECONOMY.detail("[" + faction.getName() + "] Housing upgrade ready at " + selected.getBuilding().getId() + " build site " + selected.getUUIDString());
     }
 
     /**
@@ -933,19 +933,19 @@ public class FEconomy {
             }
             double happiness = faction.getHappiness(level);
             if (population > 0 && happiness + POPULATION_GROWTH_HAPPINESS_EPSILON < POPULATION_GROWTH_HAPPINESS_THRESHOLD) {
-                FLogger.ECONOMY.log(String.format("[%s] %s population did not grow: happiness %.2f below %.2f.",
+                FLogger.ECONOMY.detail(String.format("[%s] %s population did not grow: happiness %.2f below %.2f.",
                         faction.getName(), level.name(), happiness, POPULATION_GROWTH_HAPPINESS_THRESHOLD));
                 continue;
             }
             if (!hasCurrentLevelNeedsForGrowth(level)) {
-                FLogger.ECONOMY.log("[" + faction.getName() + "] " + level.name() + " population did not grow: current needs are not satisfied.");
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] " + level.name() + " population did not grow: current needs are not satisfied.");
                 continue;
             }
             int baseline = Math.max(10, population);
             int growth = Math.max(1, (int) Math.ceil(baseline * POPULATION_GROWTH_RATE));
             growth = Math.min(growth, availableHousing);
             faction.getPopulation().put(level, population + growth);
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Grew " + level.name() + " population by " + growth + " into available housing (" + (population + growth) + "/" + housing + ").");
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Grew " + level.name() + " population by " + growth + " into available housing (" + (population + growth) + "/" + housing + ").");
         }
     }
 
@@ -1092,9 +1092,9 @@ public class FEconomy {
      * @param attempts The number of attempts (chunks) to try spawning revolutionaries.
      */
     public void spawnRevolt(Faction faction, int attempts) {
-        Factions.log("Spawning revolt for " + faction.getName() + " with " + attempts + " spawn groups.");
+        FLogger.ECONOMY.detail("[" + faction.getName() + "] Spawning revolt with " + attempts + " spawn groups.");
         if (faction.hasOngoingRevolt()) {
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Cannot spawn revolt, already has an ongoing revolt.");
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Cannot spawn revolt, already has an ongoing revolt.");
             return;
         }
         World world = faction.getCoreRegion().getWorld();
@@ -1124,7 +1124,7 @@ public class FEconomy {
             }
 
             if (!world.isChunkLoaded(epicenterChunk.getX(), epicenterChunk.getZ())) {
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Epicenter candidate chunk " + epicenterChunk.getX() + "," + epicenterChunk.getZ() + " is not loaded. Retrying...");
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] Epicenter candidate chunk " + epicenterChunk.getX() + "," + epicenterChunk.getZ() + " is not loaded. Retrying...");
                 retriesForEpicenter++;
                 epicenterChunk = null;
                 continue;
@@ -1132,7 +1132,7 @@ public class FEconomy {
 
             epicenterX = epicenterChunk.getX();
             epicenterZ = epicenterChunk.getZ();
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Revolt epicenter chosen at loaded chunk: " + epicenterX + ", " + epicenterZ);
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Revolt epicenter chosen at loaded chunk: " + epicenterX + ", " + epicenterZ);
 
             for (LazyChunk coreChunk : coreChunks) {
                 int dx = Math.abs(coreChunk.getX() - epicenterX);
@@ -1153,18 +1153,18 @@ public class FEconomy {
             if (hotspotHasLoadedChunk) {
                 break;
             } else {
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Epicenter " + epicenterX + "," + epicenterZ + " is loaded, but no chunks in its hotspot are loaded (or hotspot is empty). Retrying epicenter...");
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] Epicenter " + epicenterX + "," + epicenterZ + " is loaded, but no chunks in its hotspot are loaded (or hotspot is empty). Retrying epicenter...");
                 retriesForEpicenter++;
                 epicenterChunk = null;
             }
         }
 
         if (epicenterChunk == null || potentialSpawnChunksInHotspot.isEmpty()) {
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Could not find a suitable loaded epicenter/hotspot after " + retriesForEpicenter + " retries. Aborting revolt spawn.");
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Could not find a suitable loaded epicenter/hotspot after " + retriesForEpicenter + " retries. Aborting revolt spawn.");
             return;
         }
 
-        FLogger.ECONOMY.log("[" + faction.getName() + "] Found " + potentialSpawnChunksInHotspot.size() + " potential chunks in the hotspot for spawning around epicenter " + epicenterX + "," + epicenterZ);
+        FLogger.ECONOMY.detail("[" + faction.getName() + "] Found " + potentialSpawnChunksInHotspot.size() + " potential chunks in the hotspot for spawning around epicenter " + epicenterX + "," + epicenterZ);
 
         int spawnedGroups = 0;
         for (int i = 0; i < attempts; i++) {
@@ -1182,7 +1182,7 @@ public class FEconomy {
 
             if (world.isChunkLoaded(chunkX, chunkZ)) {
                 int amount = random.nextInt(2, 8);
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Attempting to spawn " + amount + " revolutionaries in loaded chunk: " + chunkX + ", " + chunkZ);
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] Attempting to spawn " + amount + " revolutionaries in loaded chunk: " + chunkX + ", " + chunkZ);
                 for (int j = 0; j < amount; j++) {
                     int xInChunkBlocks = random.nextInt(16);
                     int zInChunkBlocks = random.nextInt(16);
@@ -1192,16 +1192,17 @@ public class FEconomy {
 
                     Revolutionary rev = new Revolutionary(faction, spawnLocation);
                     ((org.bukkit.craftbukkit.CraftWorld) world).getHandle().addFreshEntity(rev);
-                    FLogger.ECONOMY.log("[" + faction.getName() + "] Spawned revolutionary at world coords: " + spawnLocation.getX() + ", " + spawnLocation.getY() + ", " + spawnLocation.getZ() + " (Chunk: " + chunkX + "," + chunkZ + ")");
+                    FLogger.ECONOMY.detail("[" + faction.getName() + "] Spawned revolutionary at world coords: " + spawnLocation.getX() + ", " + spawnLocation.getY() + ", " + spawnLocation.getZ() + " (Chunk: " + chunkX + "," + chunkZ + ")");
                 }
                 spawnedGroups++;
             } else {
-                FLogger.ECONOMY.log("[" + faction.getName() + "] Chunk " + chunkX + ", " + chunkZ + " in hotspot is not loaded. Skipping spawn for this chunk.");
+                FLogger.ECONOMY.detail("[" + faction.getName() + "] Chunk " + chunkX + ", " + chunkZ + " in hotspot is not loaded. Skipping spawn for this chunk.");
             }
         }
         if (spawnedGroups == 0 && attempts > 0) {
-            FLogger.ECONOMY.log("[" + faction.getName() + "] Revolt attempted with " + attempts + " groups, but no revolutionaries were spawned (likely no loaded chunks in hotspot).");
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] Revolt attempted with " + attempts + " groups, but no revolutionaries were spawned (likely no loaded chunks in hotspot).");
         } else {
+            FLogger.ECONOMY.log("[" + faction.getName() + "] Revolt with " + spawnedGroups + " groups at chunk " + epicenterX + ", " + epicenterZ);
             faction.setOngoingRevolt(true);
         }
     }

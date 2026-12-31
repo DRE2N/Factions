@@ -148,7 +148,7 @@ public class TaxManager {
 
     private void taxFaction(Faction faction) {
         if (!faction.hasAlliance()) {
-            FLogger.ECONOMY.log("Faction " + faction.getName() + " has no alliance, skipped.");
+            FLogger.ECONOMY.detail("Faction " + faction.getName() + " has no alliance, skipped.");
             return;
         }
         Alliance alliance = faction.getAlliance();
@@ -179,7 +179,7 @@ public class TaxManager {
         @Override
         public void debtPaid(double amount) {
             faction.removeCurrentTaxDebt(amount);
-            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' paid off " + amount + " of their debt: Missing " + faction.getCurrentTaxDebt());
+            FLogger.ECONOMY.detail("Faction '" + faction.getId() + "' paid off " + amount + " of their debt: Missing " + faction.getCurrentTaxDebt());
         }
 
         @Override
@@ -189,7 +189,7 @@ public class TaxManager {
 
         @Override
         public void paid(double amount) {
-            FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was taxed " + amount);
+            FLogger.ECONOMY.detail("Faction '" + faction.getId() + "' was taxed " + amount);
             faction.sendMessage(FMessage.FACTION_INFO_PAYED_DAILY_TAXES.message(faction.getFAccount().getFormatted(amount)));
         }
 

@@ -77,7 +77,7 @@ public class Councillor extends Villager {
             output.putString("papyrus-entity-id", "factions_councillor");
             output.putInt("factions-faction-id", faction.getId());
         } catch (Exception e) {
-            FLogger.WAR.log("Failed to save councillor NPC data at " + position().x + ", " + position().y + ", " + position().z);
+            FLogger.WARN.log("Failed to save councillor NPC data at " + position().x + ", " + position().y + ", " + position().z);
             persist = false;
             remove(RemovalReason.DISCARDED);
             e.printStackTrace();

@@ -58,11 +58,11 @@ public class FPlayerCache extends UserCache<FPlayer> {
     protected FPlayer getNewInstance(@NotNull OfflinePlayer offlinePlayer) {
         Player player = offlinePlayer.getPlayer();
         if (player != null) {
-            FLogger.PLAYER.log("Loading player '" + player.getUniqueId() + "' (" + player.getName() + ")");
+            FLogger.PLAYER.detail("Loading player '" + player.getUniqueId() + "' (" + player.getName() + ")");
             return new FPlayer(player);
         } else if (offlinePlayer.hasPlayedBefore()) {
             FPlayer loaded = new FPlayer(offlinePlayer.getUniqueId());
-            FLogger.PLAYER.log("Loaded offline player '" + offlinePlayer.getUniqueId() + "' (" + loaded.getLastName() + ")");
+            FLogger.PLAYER.detail("Loaded offline player '" + offlinePlayer.getUniqueId() + "' (" + loaded.getLastName() + ")");
             return loaded;
         }
         return null;

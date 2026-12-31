@@ -134,7 +134,7 @@ public class WarScore {
                 break;
         }
         totalScore.put(alliance, totalScore.getOrDefault(alliance, 0) + score);
-        FLogger.WAR.log("Added " + score + " points to " + alliance.getName() + " for " + type.name());
+        FLogger.WAR.detail("Added " + score + " points to " + alliance.getName() + " for " + type.name());
         plugin.getWar().save();
     }
 

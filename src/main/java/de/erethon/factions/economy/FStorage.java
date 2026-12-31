@@ -2,6 +2,7 @@ package de.erethon.factions.economy;
 
 import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.factions.Factions;
+import de.erethon.factions.util.FLogger;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
@@ -50,7 +51,7 @@ public class FStorage {
         }
         resources.put(resource, Math.min(current + amount, limit));
         faction.saveData();
-        Factions.log("Storage: " + Math.min(current + amount, limit) + " of " + resource.getId() + " for " + faction.getName() + " (added " + amount + ")");
+        FLogger.ECONOMY.detail("Storage: " + Math.min(current + amount, limit) + " of " + resource.getId() + " for " + faction.getName() + " (added " + amount + ")");
         return true;
     }
 
@@ -61,7 +62,7 @@ public class FStorage {
         }
         resources.put(resource, current - amount);
         faction.saveData();
-        Factions.log("Storage: " + (current - amount) + " of " + resource.getId() + " for " + faction.getName() + " (removed " + amount + ")");
+        FLogger.ECONOMY.detail("Storage: " + (current - amount) + " of " + resource.getId() + " for " + faction.getName() + " (removed " + amount + ")");
         return true;
     }
 

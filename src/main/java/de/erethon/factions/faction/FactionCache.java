@@ -136,7 +136,7 @@ public class FactionCache extends FEntityCache<Faction> {
             return;
         }
         if (fPlayer.isBypass()) {
-            FLogger.FACTION.log("Ignoring inactive player '" + fPlayer.getLastName() + "': Bypass permission");
+            FLogger.FACTION.detail("Ignoring inactive player '" + fPlayer.getLastName() + "': Bypass permission");
             return;
         }
         faction.playerLeave(fPlayer, FPlayerFactionLeaveEvent.Reason.INACTIVE);
