@@ -197,7 +197,7 @@ public class TaxManager {
         public void owes(double amount, double missing) {
             faction.addCurrentTaxDebt(missing);
             FLogger.ECONOMY.log("Faction '" + faction.getId() + "' was not able to pay the taxed amount of " + amount + ": Missing " + missing);
-            alliance.sendMessage(FMessage.ALLIANCE_INFO_FACTION_CANNOT_AFFORD_DAILY_TAXES.message());
+            alliance.sendMessage(FMessage.ALLIANCE_INFO_FACTION_CANNOT_AFFORD_DAILY_TAXES.message(faction.getName()));
 
             if (faction.getCurrentTaxDebt() > plugin.getFConfig().getMaximumFactionDebts().get(faction.getLevel()) && isStillThere(faction)) {
                 faction.disband(FactionDisbandEvent.Reason.TOO_MUCH_TAX_DEBT);
