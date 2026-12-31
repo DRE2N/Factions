@@ -19,11 +19,6 @@ final class DeadLandsRespawn {
             return null;
         }
         RespawnPoint point = QuestsXL.get().getRespawnPointManager().getBestRespawnPoint(qPlayer, player.getLocation());
-        if (point == null) {
-            return null;
-        }
-        qPlayer.getExplorer().setLastRespawnPoint(point.getId());
-        point.setLastUsed();
-        return point.getLocation();
+        return point == null ? null : point.use(qPlayer);
     }
 }
