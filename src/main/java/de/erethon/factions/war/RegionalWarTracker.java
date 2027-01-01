@@ -213,7 +213,8 @@ public class RegionalWarTracker {
         }
         serialized.put("tier", getTier().name());
         serialized.put("waypointSpawn", waypointSpawn);
-        serialized.put("operatingFaction", operatingFaction == null ? unreadableOperator : operatingFaction.getId());
+        // Boxed, or null would be unboxed and nothing of the region could be saved
+        serialized.put("operatingFaction", operatingFaction == null ? unreadableOperator : Integer.valueOf(operatingFaction.getId()));
         serialized.put("repairSupplies", repairSupplies);
         Map<String, Object> serializedUpgrades = new HashMap<>(upgrades.size());
         upgrades.forEach((upgrade, level) -> serializedUpgrades.put(upgrade.name(), level));

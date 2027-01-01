@@ -556,7 +556,8 @@ public class FDatabaseManager extends EDatabaseManager {
 
     public void saveRegionState(Region region) {
         Integer allianceId = region.getAlliance() == null ? null : region.getAlliance().getId();
-        Integer ownerId = region.getOwner() == null ? region.getUnreadableOwner() : region.getOwner().getId();
+        // Boxed, or null would be unboxed and no region could be saved
+        Integer ownerId = region.getOwner() == null ? region.getUnreadableOwner() : Integer.valueOf(region.getOwner().getId());
         double lastClaimingPrice = region instanceof ClaimableRegion claimable ? claimable.getLastClaimingPrice() : 0;
         saveRegionState(region.getWorldId(), region.getId(), ownerId, allianceId, lastClaimingPrice);
     }
