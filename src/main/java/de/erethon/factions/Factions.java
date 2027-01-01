@@ -13,6 +13,7 @@ import de.erethon.bedrock.database.BedrockDBConnection;
 import de.erethon.bedrock.misc.Registry;
 import de.erethon.bedrock.plugin.EPlugin;
 import de.erethon.bedrock.plugin.EPluginSettings;
+import de.erethon.factions.atmosphere.AtmospherePack;
 import de.erethon.factions.atmosphere.AtmosphereService;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.alliance.AllianceCache;
@@ -479,6 +480,7 @@ public final class Factions extends EPlugin {
         fConfig = new FConfig(fConfigFile);
         fConfig.lateInit();
         fConfig.lateLoad();
+        AtmospherePack.install(this, fConfig.getAtmosphereVolume());
         fPolicyConfig = new FPolicyConfig(fPolicyConfigFile);
     }
 

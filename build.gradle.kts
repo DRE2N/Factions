@@ -160,6 +160,8 @@ tasks.processResources {
     // The building panel measures its text with the fonts of the resource pack.
     from(rheaSource.file("assets/AlegreyaSans-Medium.ttf")) { into("building-panel"); rename { "body.ttf" } }
     from(rheaSource.file("assets/AlegreyaSans-Bold.ttf")) { into("building-panel"); rename { "title.ttf" } }
+    // AtmospherePack sets the volume in it.
+    from("src/main/pack") { include("assets/factions/sounds.json"); into("atmosphere-pack") }
 }
 
 val rheaPackFragment by tasks.registering(Zip::class) {

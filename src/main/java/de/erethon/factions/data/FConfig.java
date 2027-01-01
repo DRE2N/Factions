@@ -98,6 +98,9 @@ public class FConfig extends EConfig {
     private double crystalCarrierSpeedBuff = 0.3;
     private List<String> commandsDisabledInWarZone = new ArrayList<>();
 
+    /* Atmosphere */
+    private double atmosphereVolume = 1.5; // times the volumes in sounds.json
+
     /* Web */
     private long webCacheUpdateInterval = 30; // minutes
     private boolean webEnabled = true;
@@ -170,6 +173,7 @@ public class FConfig extends EConfig {
         for (Resource resource : Resource.values()) {
             initValue("defaultResourceLimits." + resource.name(), 512);
         }
+        initValue("atmosphere.volume", atmosphereVolume);
         initValue("web.cacheUpdateInterval", webCacheUpdateInterval);
         initValue("web.authToken", webAuthToken);
         initValue("web.capitalColor", webCapitalColor);
@@ -251,6 +255,8 @@ public class FConfig extends EConfig {
         for (Resource resource : Resource.values()) {
             defaultResourceLimits.put(resource, config.getInt("defaultResourceLimits." + resource.name(), 512));
         }
+        // The client refuses all sounds of the pack if one has no volume
+        atmosphereVolume = Math.clamp(config.getDouble("atmosphere.volume", atmosphereVolume), 0.01, 5);
         webCacheUpdateInterval = config.getLong("web.cacheUpdateInterval", webCacheUpdateInterval);
         webPort = config.getInt("web.port", webPort);
         webEnabled = config.getBoolean("web.enabled", webEnabled);
@@ -512,6 +518,11 @@ public class FConfig extends EConfig {
 
     public @Nullable Set<Building> getRequiredBuildings(@NotNull FactionLevel factionLevel) {
         return requiredBuildings.get(factionLevel);
+    }
+
+    /** How loud the sounds of the landscapes are, compared to the volumes in sounds.json. */
+    public double getAtmosphereVolume() {
+        return atmosphereVolume;
     }
 
     public long getWebCacheUpdateInterval() {
