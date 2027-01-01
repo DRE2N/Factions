@@ -110,6 +110,11 @@ public class TaxManager {
         tax(factions);
     }
 
+    /** Whether factions still wait for their turn. Starting another payday now would tax them twice. */
+    public boolean isRunning() {
+        return paydayTask != null;
+    }
+
     private void tax(List<Integer> factions) {
         due.addAll(factions);
         if (paydayTask == null) {

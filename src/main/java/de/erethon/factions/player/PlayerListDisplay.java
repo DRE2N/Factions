@@ -189,11 +189,13 @@ public final class PlayerListDisplay {
     private Component footer(EPlayer entry) {
         if (Bukkit.getPluginManager().isPluginEnabled("QuestsXL") && PlayerUi.isNewcomer(entry.getPlayer())) return Component.empty();
         WarScore score = plugin.getWar() == null ? null : plugin.getWar().getScore();
-        if (score == null || War.ALLIANCE_RED == null || War.ALLIANCE_GREEN == null || War.ALLIANCE_BLUE == null) return Component.empty();
+        if (score == null) return Component.empty();
         List<Side> sides = new ArrayList<>();
-        for (Alliance alliance : List.of(War.ALLIANCE_RED, War.ALLIANCE_GREEN, War.ALLIANCE_BLUE)) {
+        for (Alliance alliance : java.util.Arrays.asList(War.ALLIANCE_RED, War.ALLIANCE_GREEN, War.ALLIANCE_BLUE)) {
+            if (alliance == null) continue; // a server may run with fewer sides
             sides.add(new Side(alliance.getName().replace("_", " "), alliance.getColor(), score.getTotalScore(alliance), score.getPotentialPointsNextTick(alliance)));
         }
+        if (sides.isEmpty()) return Component.empty();
         WarPhase phase = plugin.getCurrentWarPhase();
         Component next = phase.isInfluencingScoring()
                 ? Component.translatable("factions.playerList.nextPoints", Component.text(score.getMinutesUntilNextTick())) : null;

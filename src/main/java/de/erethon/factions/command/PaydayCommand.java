@@ -16,6 +16,10 @@ public class PaydayCommand extends FCommand {
     }
     @Override
     public void onExecute(CommandSender sender, String[] args) {
+        if (plugin.getTaxManager().isRunning()) {
+            MessageUtil.sendMessage(sender, "A payday is still running.");
+            return;
+        }
         MessageUtil.sendMessage(sender, "Payday time.");
         plugin.getTaxManager().taxFactions();
     }

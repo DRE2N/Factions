@@ -48,7 +48,7 @@ public class CaravanCommand extends FCommand {
         assure(FPermissionUtil.isBypass(sender), FMessage.ERROR_NO_PERMISSION);
         CaravanRouting routing = plugin.getWar().getCaravanRouting();
         if (routing == null) {
-            sender.sendMessage(Component.text("Caravan routing is not initialized. Check that the Theanor region exists and war loaded cleanly."));
+            sender.sendMessage(Component.text("Caravan routing is not initialized. Check that a capital region exists and war loaded cleanly."));
             return;
         }
         String sub = args.length >= 2 ? args[1].toLowerCase() : "list";

@@ -5,6 +5,7 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
+import de.erethon.factions.region.RegionType;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.war.entities.caravans.CaravanRouting;
 import org.bukkit.Location;
@@ -31,7 +32,7 @@ public class War {
     private de.erethon.factions.war.logistics.SupplyDispatcher supplyDispatcher;
     private YamlConfiguration storage;
     private final Set<RegionalWarTracker> regionsAtWar = new HashSet<>();
-    private final Region theanorRegion;
+    private final Region capitalRegion;
 
     public War() {
         File scheduleFile = FileUtil.initFile(plugin, new File(Factions.WAR, "schedule.yml"), "defaults/schedule.yml");
@@ -42,9 +43,9 @@ public class War {
             plugin.getLogger().warning("Failed to load war schedule. Please fix me.");
             e.printStackTrace();
         }
-        theanorRegion = plugin.getRegionManager().getRegionByName("Theanor");
-        if (theanorRegion == null) {
-            plugin.getLogger().warning("Region named Theanor region not found. Please create it.");
+        capitalRegion = findCapital();
+        if (capitalRegion == null) {
+            plugin.getLogger().severe("No capital found: the war needs a region of type CAPITAL. Until there is one, no war score is kept, no war phase starts and no caravans run.");
             return;
         }
         caravanRouting = new CaravanRouting();
@@ -134,7 +135,7 @@ public class War {
     }
 
     public void save() {
-        // Worlds without a Theanor region never load the war state. Leave stored data untouched.
+        // Worlds without a capital never load the war state. Leave stored data untouched.
         if (score == null) {
             return;
         }
@@ -160,6 +161,18 @@ public class War {
         } else {
             score = new WarScore(null);
         }
+    }
+
+    /** The capital is known by what it is, so another map may call it what it likes. */
+    private static @Nullable Region findCapital() {
+        for (RegionCache cache : plugin.getRegionManager()) {
+            for (Region region : cache) {
+                if (region.getType() == RegionType.CAPITAL) {
+                    return region;
+                }
+            }
+        }
+        return plugin.getRegionManager().getRegionByName("Theanor"); // Maps from before the capital had a type of its own
     }
 
     public static void initializeAlliances() {

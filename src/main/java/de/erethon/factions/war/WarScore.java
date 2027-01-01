@@ -34,22 +34,14 @@ public class WarScore {
     private long nextTickMillis;
 
     public WarScore(ConfigurationSection section) {
-        // Always initialize all three alliances first
-        potentialPointsNextTick.put(War.ALLIANCE_RED, 0);
-        potentialPointsNextTick.put(War.ALLIANCE_GREEN, 0);
-        potentialPointsNextTick.put(War.ALLIANCE_BLUE, 0);
-        totalScore.put(War.ALLIANCE_RED, 0);
-        totalScore.put(War.ALLIANCE_GREEN, 0);
-        totalScore.put(War.ALLIANCE_BLUE, 0);
-        objectiveScore.put(War.ALLIANCE_RED, 0);
-        objectiveScore.put(War.ALLIANCE_GREEN, 0);
-        objectiveScore.put(War.ALLIANCE_BLUE, 0);
-        playerKillScore.put(War.ALLIANCE_RED, 0);
-        playerKillScore.put(War.ALLIANCE_GREEN, 0);
-        playerKillScore.put(War.ALLIANCE_BLUE, 0);
-        currentOwnership.put(War.ALLIANCE_RED, new HashSet<>());
-        currentOwnership.put(War.ALLIANCE_GREEN, new HashSet<>());
-        currentOwnership.put(War.ALLIANCE_BLUE, new HashSet<>());
+        // Every alliance there is starts at zero, whichever ids and however many this server has
+        for (Alliance alliance : plugin.getAllianceCache()) {
+            potentialPointsNextTick.put(alliance, 0);
+            totalScore.put(alliance, 0);
+            objectiveScore.put(alliance, 0);
+            playerKillScore.put(alliance, 0);
+            currentOwnership.put(alliance, new HashSet<>());
+        }
 
         // If we have saved scores, load them on top
         if (section != null) {
@@ -151,6 +143,9 @@ public class WarScore {
     public void awardVictoryPoints(int pool, int winnerBonus) {
         Map<Alliance, Integer> awarded = calculateVictoryPoints(totalScore, pool, winnerBonus);
         for (Map.Entry<Alliance, Integer> entry : awarded.entrySet()) {
+            if (entry.getKey() == null) {
+                continue; // points booked for nobody must not stop the others from getting theirs
+            }
             if (entry.getValue() > 0) {
                 entry.getKey().addWarScore(entry.getValue());
             }
@@ -207,6 +202,9 @@ public class WarScore {
     public ConfigurationSection save() {
         YamlConfiguration config = new YamlConfiguration();
         for (Alliance alliance : totalScore.keySet()) {
+            if (alliance == null) {
+                continue;
+            }
             config.set("total." + alliance.getId(), totalScore.get(alliance));
             config.set("objective." + alliance.getId(), objectiveScore.get(alliance));
             config.set("playerKill." + alliance.getId(), playerKillScore.get(alliance));

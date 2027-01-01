@@ -80,7 +80,7 @@ aside .nav { flex: 1; width: auto; }
 
 .half { top: 0; width: 336px; height: 150px; background: url('assets/paint-panel.png') center / 100% 100% no-repeat; }
 .half-left { left: 0; } .half-right { left: 342px; }
-.half-heading { left: 14px; top: 5px; width: 140px; } .half-heading.right { left: 356px; }
+.half-heading { left: 14px; top: 5px; width: 140px; } .half-heading.right { left: 356px; width: 300px; }
 .war-score .rank-label { top: 7px; } .today-label { left: 180px; } .total-label { left: 262px; }
 .standing { left: 8px; width: 320px; height: 36px; } .standing-0 { top: 28px; } .standing-1 { top: 67px; } .standing-2 { top: 106px; }
 .standing .ic { left: 6px; top: 6px; width: 20px; height: 20px; }

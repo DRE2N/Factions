@@ -159,8 +159,8 @@ public class WarListener implements Listener {
             }
         }
         Faction faction = fKilled.getFaction();
-        if (faction != null && faction.getFHome() != null) {
-            pendingWarRespawns.put(event.getPlayer().getUniqueId(), new PendingWarRespawn(faction.getFHome(),
+        if (faction != null && faction.getOwnedFHome() != null) {
+            pendingWarRespawns.put(event.getPlayer().getUniqueId(), new PendingWarRespawn(faction.getOwnedFHome(),
                     FMessage.WAR_RESPAWN_FACTION_HOME.message(), null));
         }
     }

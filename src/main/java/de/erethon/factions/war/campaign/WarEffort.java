@@ -1,5 +1,6 @@
 package de.erethon.factions.war.campaign;
 
+import de.erethon.factions.util.FUtil;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,14 +18,14 @@ public class WarEffort {
 
     private final Map<String, Integer> delivered = new LinkedHashMap<>();
     private final Map<Integer, Integer> givenToday = new HashMap<>();
-    private String day = LocalDate.now().toString();
+    private String day = LocalDate.now(FUtil.ZONE_ID).toString();
     private int bonusTiers;
 
     public void load(@Nullable ConfigurationSection section) {
         delivered.clear();
         givenToday.clear();
         bonusTiers = 0;
-        day = LocalDate.now().toString();
+        day = LocalDate.now(FUtil.ZONE_ID).toString();
         if (section == null) {
             return;
         }
@@ -155,7 +156,7 @@ public class WarEffort {
     }
 
     private void rollDay() {
-        String today = LocalDate.now().toString();
+        String today = LocalDate.now(FUtil.ZONE_ID).toString();
         if (!today.equals(day)) {
             day = today;
             givenToday.clear();

@@ -151,7 +151,7 @@ class FactionUiTemplateTest {
                 "order_command", List.of("war_order_command", "war_order_commanded"), "order_front", List.of("war_order_front"),
                 "order_supply", List.of("war_order_supply"), "order_chest", List.of("war_order_chest")));
         labels.put("war-score", Map.of("titles_heading", List.of("war_titles"), "history", List.of("war_history"), "title_name_0", List.of("war_no_title"),
-                "plan_heading", List.of("war_timetable"), "today_label", List.of("war_today"), "total_label", List.of("war_total")));
+                "plan_heading", List.of("war_timetable_zone"), "today_label", List.of("war_today"), "total_label", List.of("war_total")));
         labels.put("war-alliance", Map.of("effort_heading", List.of("war_effort"), "effort_next", List.of("war_effort_done"), "realm_button", List.of("war_to_edicts"),
                 "realm_1", List.of("war_no_edicts"), "bonus_label_0", List.of("war_chest"), "bonus_label_1", List.of("war_nodes"), "bonus_label_2", List.of("war_upgrade_cost")));
         labels.put("war-edicts", Map.of("edict_state_0", List.of("war_in_force"), "vote_0", List.of("war_vote", "war_unvote"),

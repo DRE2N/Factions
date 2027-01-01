@@ -10,11 +10,14 @@ import de.erethon.factions.economy.FactionLevel;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.util.FUtil;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -50,6 +53,7 @@ public class FConfig extends EConfig {
     private int maximumLongNameChars = 128;
     private int maximumNameChars = 64;
     private int maximumShortNameChars = 32;
+    private String timeZone = "Europe/Berlin";
     private long updateStatisticsInterval = 5; // minutes
 
     /* Alliance */
@@ -126,6 +130,7 @@ public class FConfig extends EConfig {
         initValue("maximumDescriptionChars", maximumDescriptionChars);
         initValue("maximumNameChars", maximumNameChars);
         initValue("maximumShortNameChars", maximumShortNameChars);
+        initValue("timeZone", timeZone);
         initValue("allianceJoinCooldown", allianceJoinCooldown);
         initValue("factionChatAdminIcon", factionChatAdminIcon);
         initValue("factionChatModIcon", factionChatModIcon);
@@ -202,6 +207,12 @@ public class FConfig extends EConfig {
         maximumLongNameChars = config.getInt("maximumLongNameChars", maximumLongNameChars);
         maximumNameChars = config.getInt("maximumNameChars", maximumNameChars);
         maximumShortNameChars = config.getInt("maximumShortNameChars", maximumShortNameChars);
+        timeZone = config.getString("timeZone", timeZone);
+        try {
+            FUtil.ZONE_ID = ZoneId.of(timeZone); // One clock per server, so a war server elsewhere can keep its own evenings
+        } catch (DateTimeException e) {
+            plugin.getLogger().severe("Unknown time zone '" + timeZone + "' in config.yml. The server keeps running on " + FUtil.ZONE_ID + ".");
+        }
         updateStatisticsInterval = config.getLong("updateStatisticsInterval", updateStatisticsInterval);
         allianceJoinCooldown = config.getLong("allianceJoinCooldown", allianceJoinCooldown);
         factionChatAdminIcon = config.getString("factionChatAdminIcon", factionChatAdminIcon);
@@ -374,6 +385,9 @@ public class FConfig extends EConfig {
      * @return if the name matches a string in the list of forbidden faction names
      */
     public boolean isNameForbidden(@NotNull String name) {
+        if (name.indexOf('<') >= 0 || name.indexOf('>') >= 0) {
+            return true; // Would be read as formatting or a click wherever a text with the name is parsed
+        }
         for (String regex : forbiddenNames) {
             if (name.matches(regex)) {
                 return true;

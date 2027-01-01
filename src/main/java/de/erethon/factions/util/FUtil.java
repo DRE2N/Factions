@@ -23,7 +23,8 @@ import java.util.function.Supplier;
  */
 public class FUtil {
 
-    public static final ZoneId ZONE_ID = ZoneId.of("Europe/Berlin");
+    /** The clock of this server: war schedule, payday and day boundaries follow it. The config sets it when it loads. */
+    public static ZoneId ZONE_ID = ZoneId.of("Europe/Berlin");
 
     public static boolean isAdjacent(@NotNull Faction faction, @NotNull Faction other) {
         for (Region region : faction.getRegions()) {
@@ -65,11 +66,11 @@ public class FUtil {
     }
 
     public static @NotNull ZonedDateTime getMidnightDateTime() {
-        return ZonedDateTime.of(LocalDate.now(), LocalTime.MIDNIGHT, ZONE_ID);
+        return ZonedDateTime.of(LocalDate.now(ZONE_ID), LocalTime.MIDNIGHT, ZONE_ID);
     }
 
     public static @NotNull ZonedDateTime getNoonDateTime() {
-        return ZonedDateTime.of(LocalDate.now(), LocalTime.NOON, ZONE_ID);
+        return ZonedDateTime.of(LocalDate.now(ZONE_ID), LocalTime.NOON, ZONE_ID);
     }
 
     @SuppressWarnings("UnstableApiUsage")

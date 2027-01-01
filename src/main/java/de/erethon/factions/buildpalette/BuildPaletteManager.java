@@ -2,6 +2,7 @@ package de.erethon.factions.buildpalette;
 
 import de.erethon.factions.Factions;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.util.FUtil;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +29,7 @@ public class BuildPaletteManager {
     private final File usageFile;
     private final Map<String, BuildPalette> palettes = new LinkedHashMap<>();
     private final Map<UUID, Map<String, Integer>> usedToday = new HashMap<>();
-    private LocalDate usageDate = LocalDate.now();
+    private LocalDate usageDate = LocalDate.now(FUtil.ZONE_ID);
 
     public BuildPaletteManager(@NotNull File folder, @NotNull File usageFile) {
         this.folder = folder;
@@ -78,7 +79,7 @@ public class BuildPaletteManager {
     }
 
     private void rollOver() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(FUtil.ZONE_ID);
         if (!today.equals(usageDate)) {
             usageDate = today;
             usedToday.clear();
@@ -91,7 +92,7 @@ public class BuildPaletteManager {
             return;
         }
         YamlConfiguration config = YamlConfiguration.loadConfiguration(usageFile);
-        if (!LocalDate.now().toString().equals(config.getString("date"))) {
+        if (!LocalDate.now(FUtil.ZONE_ID).toString().equals(config.getString("date"))) {
             return;
         }
         var players = config.getConfigurationSection("players");

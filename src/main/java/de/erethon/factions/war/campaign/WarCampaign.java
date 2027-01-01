@@ -12,6 +12,7 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.util.FUtil;
 import de.erethon.factions.war.structure.ResourceStructure;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.kyori.adventure.text.Component;
@@ -322,7 +323,7 @@ public class WarCampaign {
             return;
         }
         saveState();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(FUtil.ZONE_ID);
         String week = weekKey(now);
         if (week.equals(lastChronicleWeek) || now.getDayOfWeek() != config.getChronicleDay() || now.getHour() < config.getChronicleHour()) {
             return;
@@ -369,7 +370,7 @@ public class WarCampaign {
     /** @return the chronicle of the running week so far */
     public @NotNull List<Component> buildChronicle() {
         List<Component> lines = new ArrayList<>();
-        lines.add(FMessage.WAR_CHRONICLE_HEADER.message(weekKey(LocalDateTime.now()), String.valueOf(season)));
+        lines.add(FMessage.WAR_CHRONICLE_HEADER.message(weekKey(LocalDateTime.now(FUtil.ZONE_ID)), String.valueOf(season)));
         Map.Entry<String, Integer> battle = top(weekBattleKills);
         lines.add(battle == null ? FMessage.WAR_CHRONICLE_NO_BATTLE.message()
                 : FMessage.WAR_CHRONICLE_BATTLE.message(battle.getKey(), String.valueOf(battle.getValue())));

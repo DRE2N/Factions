@@ -375,7 +375,9 @@ public final class Factions extends EPlugin {
         loadPopulation();
         alliancePopulation = new de.erethon.factions.alliance.AlliancePopulation(this);
         allianceChoice = new de.erethon.factions.alliance.AllianceChoice(this);
-        loadCaches();
+        if (!loadCaches()) {
+            return; // Nothing else starts, so the shutdown saves nothing on top of what is missing
+        }
         if (this.terrainSimulationPublisher == null) {
             this.terrainSimulationPublisher = new TerrainSimulationPublisher(this);
         }
@@ -431,6 +433,7 @@ public final class Factions extends EPlugin {
             livingRegions.start();
         }
         de.erethon.factions.war.WarMountBlocker.register(this);
+        de.erethon.factions.war.WarTravelBlocker.register(this);
         BoltIntegration.setup(this);
     }
 
@@ -524,9 +527,20 @@ public final class Factions extends EPlugin {
         }
     }
 
-    public void loadCaches() {
+    /** @return false if the regions are gone and the server shuts down */
+    public boolean loadCaches() {
         allianceCache.loadAll();
         databaseManager.preloadRegionStates(regionManager::loadAll);
+        // Before the factions load: they would drop every region they do not find, and save that
+        if (regionManager.hasLostAllRegions()) {
+            getLogger().severe(" ");
+            getLogger().severe("There are region files, but not a single region could be loaded!");
+            getLogger().severe("The world may have got a new UUID, which has to match the folder name in plugins/Factions/regions, or the files are broken.");
+            getLogger().severe(" ");
+            getLogger().severe("Shutting down the server to prevent griefing...");
+            Bukkit.shutdown();
+            return false;
+        }
         factionCache.loadAll();
         databaseManager.applyRegionOwnership();
         restoreOccupiedRegions();
@@ -559,6 +573,7 @@ public final class Factions extends EPlugin {
                 Bukkit.shutdown();
             }
         }
+        return true;
     }
 
     public void loadBuildPalettes() {
@@ -976,6 +991,7 @@ public final class Factions extends EPlugin {
             register(discordBotListener = new DiscordBotListener());
         }
         register(entityProtectionListener = new EntityProtectionListener());
+        de.erethon.factions.region.protection.PlayerCombatRule.register();
         register(fPlayerListener = new FPlayerListener());
         register(uiFactionsListener = new UIFactionsListener());
         register(warListener = new WarListener());
@@ -1008,11 +1024,14 @@ public final class Factions extends EPlugin {
                 .placeholder("faction")
                 .baseBuilder((s, r, aq) -> {
                     FPlayer fSender = fPlayerCache.getByPlayer(s.getPlayer());
-                    String faction = fSender.hasFaction() ? fSender.getFaction().getDisplayShortName() : FMessage.GENERAL_LONER.getMessage();
+                    // Leaders choose the name themselves, so it is never read as tags: a click in it would sit in every chat line
+                    Component faction = fSender.hasFaction() ? Component.text(fSender.getFaction().getDisplayShortName()) : FMessage.GENERAL_LONER.message();
                     return Component.text(fSender.hasAlliance() && fSender.getAlliance().hasIcon() ? fSender.getAlliance().getIcon() + " " : "")
                             .append(Component.text()
                                     .color(fSender.getAllianceColor())
-                                    .append(MessageUtil.parse("<dark_gray>[</dark_gray>" + faction + "<dark_gray>]</dark_gray> "))
+                                    .append(MessageUtil.parse("<dark_gray>[</dark_gray>"))
+                                    .append(faction)
+                                    .append(MessageUtil.parse("<dark_gray>]</dark_gray> "))
                                     .build());
                 })
                 .clickBuilder((s, r, aq) -> {
@@ -1021,7 +1040,8 @@ public final class Factions extends EPlugin {
                 })
                 .addHoverInfo((s, r, aq) -> {
                     FPlayer fPlayer = fPlayerCache.getByPlayer(s.getPlayer());
-                    return !fPlayer.hasFaction() ? null : MessageUtil.parse("<gold>Fraktion</gold><dark_gray>:</dark_gray><gray> " + fPlayer.getFaction().getName());
+                    return !fPlayer.hasFaction() ? null : MessageUtil.parse("<gold>Fraktion</gold><dark_gray>:</dark_gray> ")
+                            .append(Component.text(fPlayer.getFaction().getName(), net.kyori.adventure.text.format.NamedTextColor.GRAY));
                 })
                 .build());
         ChatPlaceholders.register(ChatPlaceholder.builder()
@@ -1036,12 +1056,12 @@ public final class Factions extends EPlugin {
                 .build());
         ChatPlaceholders.register(ChatPlaceholder.builder()
                 .placeholder("faction-title")
-                .baseStringBuilder((s, r, aq) -> {
+                .baseBuilder((s, r, aq) -> {
                     FPlayer fPlayer = fPlayerCache.getByPlayer(s.getPlayer());
                     if (!fPlayer.hasFaction()) {
-                        return "";
+                        return Component.empty();
                     }
-                    return fPlayer.getTitle();
+                    return Component.text(fPlayer.getTitle()); // Plain text, as players are meant to choose it
                 })
                 .build());
         HoverInfo info = (sender, recipient, aq) -> {

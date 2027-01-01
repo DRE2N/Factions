@@ -1107,7 +1107,8 @@ public final class FactionWarUi {
     }
 
     private void plan(Viewer viewer, Rhea.DialogBuilder page) {
-        ui.put(page, "plan_heading", tr(viewer, "timetable"));
+        // The clock times below are those of the server, and a player may sit in another zone
+        ui.put(page, "plan_heading", tr(viewer, "timetable_zone", zone(viewer)));
         WarPhase phase = plugin.getCurrentWarPhase();
         List<WarTimetable.Entry> phases = timetable.entries();
         page.icon("plan_icon_0", "clock", COPPER);
@@ -1127,6 +1128,12 @@ public final class FactionWarUi {
         Locale locale = viewer.player().locale().getLanguage().equals("de") ? Locale.GERMAN : Locale.ENGLISH;
         return days == 0 ? tr(viewer, "this_day") : days == 1 ? tr(viewer, "tomorrow") : days < 7 ? Component.text(time.getDayOfWeek().getDisplayName(TextStyle.SHORT_STANDALONE, locale))
                 : Component.text(DateTimeFormatter.ofPattern(locale == Locale.GERMAN ? "d.M." : "MMM d", locale).format(time));
+    }
+
+    /** The short name of the server's zone as it is today, summer time included. */
+    private static Component zone(Viewer viewer) {
+        Locale locale = viewer.player().locale().getLanguage().equals("de") ? Locale.GERMAN : Locale.ENGLISH;
+        return Component.text(DateTimeFormatter.ofPattern("zzz", locale).format(FUtil.getDateTime()));
     }
 
     private static Component clock(ZonedDateTime time) {
