@@ -39,9 +39,10 @@ public class ResourceConsumption extends BuildingEffect implements ResourceChain
     private void consume() {
         used.clear();
         double before = share;
-        share = share(consumption, faction.getStorage()::getResource, shouldDisableBuilding);
+        Map<Resource, Integer> needed = getConsumedResources();
+        share = share(needed, faction.getStorage()::getResource, shouldDisableBuilding);
         site.limitInputShare(share);
-        for (Map.Entry<Resource, Integer> entry : consumption.entrySet()) {
+        for (Map.Entry<Resource, Integer> entry : needed.entrySet()) {
             int amount = amount(entry.getValue(), share);
             if (amount > 0 && faction.getStorage().removeResource(entry.getKey(), amount)) {
                 used.put(entry.getKey(), amount);
@@ -70,7 +71,7 @@ public class ResourceConsumption extends BuildingEffect implements ResourceChain
 
     @Override
     public @NotNull Map<Resource, Integer> getConsumedResources() {
-        return Map.copyOf(consumption);
+        return Map.copyOf(ModifyProduction.consumed(site, consumption));
     }
 
     @Override
@@ -94,7 +95,7 @@ public class ResourceConsumption extends BuildingEffect implements ResourceChain
     public @NotNull List<Component> getDetailLines() {
         List<Component> lines = new java.util.ArrayList<>();
         lines.add(Component.translatable("factions.building.effect.resource_consumption",
-                Component.text(formatResources(consumption))));
+                Component.text(formatResources(getConsumedResources()))));
         lines.addAll(getStatusLines());
         return lines;
     }

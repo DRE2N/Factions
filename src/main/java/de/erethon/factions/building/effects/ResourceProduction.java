@@ -59,19 +59,19 @@ public class ResourceProduction extends BuildingEffect implements ResourceChainE
                     FactionResourceAttribute.class,
                     () -> new FactionResourceAttribute(entry.getKey(), 0.0)
             );
-            attribute.setBaseValue(attribute.getBaseValue() + entry.getValue() * site.getInputShare());
+            attribute.setBaseValue(attribute.getBaseValue() + entry.getValue() * ModifyProduction.productionFactor(site, entry.getKey()) * site.getInputShare());
         }
     }
 
     @Override
     public @NotNull Map<Resource, Integer> getProducedResources() {
-        return Map.copyOf(production);
+        return Map.copyOf(ModifyProduction.produced(site, production));
     }
 
     @Override
     public @NotNull List<Component> getDetailLines() {
         return List.of(Component.translatable("factions.building.effect.resource_production",
-                Component.text(formatResources(production))));
+                Component.text(formatResources(getProducedResources()))));
     }
 
     protected String formatResources(@NotNull Map<Resource, ? extends Number> resources) {

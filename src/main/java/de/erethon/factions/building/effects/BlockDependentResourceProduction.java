@@ -39,7 +39,7 @@ public class BlockDependentResourceProduction extends ResourceProduction {
         if (!site.hasResourceInputsAvailable()) {
             return;
         }
-        Map<Resource, Double> toBeAdded = amounts(production, productionPerBlock, maximumCountedBlocks, site::getBlockCount);
+        Map<Resource, Double> toBeAdded = amounts();
         FLogger.ECONOMY.detail("Producing resources for " + site.getBuilding().getId() + " with " + productionPerBlock.size() + " block modifiers");
         for (Map.Entry<Resource, Double> entry : toBeAdded.entrySet()) {
             FactionResourceAttribute attribute = faction.getOrCreateAttribute(
@@ -78,6 +78,12 @@ public class BlockDependentResourceProduction extends ResourceProduction {
         return amounts(production, perBlock, data.getInt("maximumCountedBlocks", 200), blockCounts);
     }
 
+    private Map<Resource, Double> amounts() {
+        Map<Resource, Double> amounts = amounts(production, productionPerBlock, maximumCountedBlocks, site::getBlockCount);
+        amounts.replaceAll((resource, amount) -> amount * ModifyProduction.productionFactor(site, resource));
+        return amounts;
+    }
+
     private static Map<Resource, Double> amounts(Map<Resource, Integer> production, Map<Material, Double> perBlock, int maximum,
                                                  ToIntFunction<Material> blockCounts) {
         Map<Resource, Double> amounts = new HashMap<>();
@@ -97,8 +103,7 @@ public class BlockDependentResourceProduction extends ResourceProduction {
     @Override
     public @NotNull List<Component> getDetailLines() {
         Map<Resource, Long> amounts = new HashMap<>();
-        amounts(production, productionPerBlock, maximumCountedBlocks, site::getBlockCount)
-                .forEach((resource, amount) -> amounts.put(resource, Math.round(amount)));
+        amounts().forEach((resource, amount) -> amounts.put(resource, Math.round(amount)));
         return List.of(
                 Component.translatable("factions.building.effect.block_efficiency", Component.text(getEfficiencyPercent())),
                 Component.translatable("factions.building.effect.resource_production", Component.text(formatResources(amounts)))

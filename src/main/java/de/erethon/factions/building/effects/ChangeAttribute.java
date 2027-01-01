@@ -16,15 +16,16 @@ import java.util.UUID;
 public class ChangeAttribute extends BuildingEffect {
 
     private FactionAttributeModifier modifier;
-    private final int value;
+    private final double value;
     FactionAttribute attribute;
 
     public ChangeAttribute(@NotNull BuildingEffectData data, BuildSite site) {
         super(data, site);
-        value = data.getInt("value", 1);
+        value = data.getDouble("value", 1);
         attribute = faction.getOrCreateAttribute(data.getString("attribute"), value);
         AttributeModifier.Operation operation = AttributeModifier.Operation.valueOf(data.getString("operation", "ADD_NUMBER").toUpperCase());
-        modifier = FactionAttributeModifier.ofSite(site.getUuid(), "attribute:" + data.getString("attribute") + ":" + value, value, operation);
+        modifier = FactionAttributeModifier.ofSite(site.getUuid(),
+                "attribute:" + data.getString("attribute") + ":" + (value == Math.rint(value) ? String.valueOf((long) value) : value), value, operation);
     }
 
     @Override

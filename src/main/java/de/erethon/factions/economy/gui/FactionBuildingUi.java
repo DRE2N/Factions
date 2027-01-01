@@ -10,6 +10,7 @@ import de.erethon.factions.building.BuildingEffectText;
 import de.erethon.factions.building.BuildingUserConfig;
 import de.erethon.factions.building.RequirementFail;
 import de.erethon.factions.building.effects.BlockDependentResourceProduction;
+import de.erethon.factions.building.effects.ModifyProduction;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.report.EconomyCycleReport;
 import de.erethon.factions.economy.report.ResourceOriginReport;
@@ -394,7 +395,8 @@ public final class FactionBuildingUi {
 
     /** What the building needs, and what it really made on the last day. Without a report it is what the building makes as it stands now. */
     private static Flow flow(Faction faction, BuildSite site) {
-        Flow planned = configured(site.getConfiguredEffects());
+        Flow config = configured(site.getConfiguredEffects());
+        Flow planned = new Flow(ModifyProduction.consumed(site, config.inputs()), ModifyProduction.produced(site, config.outputs()), config.measured());
         EconomyCycleReport report = faction.getEconomy().getLastReport();
         if (report.productionChains().stream().noneMatch(chain -> chain.siteId().equals(site.getUUIDString()))) return expected(faction, site, planned);
         Map<Resource, Integer> outputs = new EnumMap<>(Resource.class);
@@ -409,7 +411,8 @@ public final class FactionBuildingUi {
         for (BuildingEffectData effect : site.getConfiguredEffects()) {
             if (!effect.getId().equals(FIELDS)) continue;
             fields = true;
-            BlockDependentResourceProduction.amounts(effect, site::getBlockCount).forEach((resource, amount) -> amounts.merge(resource, amount, Double::sum));
+            BlockDependentResourceProduction.amounts(effect, site::getBlockCount).forEach((resource, amount) ->
+                    amounts.merge(resource, amount * ModifyProduction.productionFactor(site, resource), Double::sum));
         }
         Map<Resource, Integer> outputs = new EnumMap<>(Resource.class);
         amounts.forEach((resource, amount) -> outputs.put(resource,

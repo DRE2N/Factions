@@ -20,7 +20,7 @@ public class EntityDependentResourceProduction extends ResourceProduction {
         super(data, site);
         for (String key : data.getConfigurationSection("entityModifiers").getKeys(false)) {
             EntityType entityType = EntityType.valueOf(key.toUpperCase());
-            productionPerEntity.put(entityType, data.getDouble("production." + key));
+            productionPerEntity.put(entityType, data.getDouble("entityModifiers." + key));
         }
         maximumCountedEntities = data.getInt("maximumCountedEntities", 50);
         range = data.getInt("range", 10);
@@ -42,7 +42,7 @@ public class EntityDependentResourceProduction extends ResourceProduction {
             }
             double amount = count * entry.getValue() * site.getInputShare();
             for (Map.Entry<Resource, Integer> material : production.entrySet()) {
-                toBeAdded.put(material.getKey(), amount);
+                toBeAdded.merge(material.getKey(), material.getValue() * amount * ModifyProduction.productionFactor(site, material.getKey()), Double::sum);
             }
         }
         for (Map.Entry<Resource, Double> entry : toBeAdded.entrySet()) {

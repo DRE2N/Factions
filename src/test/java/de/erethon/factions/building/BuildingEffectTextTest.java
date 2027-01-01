@@ -49,6 +49,16 @@ class BuildingEffectTextTest {
     }
 
     @Test
+    void saysWhatChangesForOtherBuildings() throws Exception {
+        assertEquals(List.of("+220 % Produktion: Stein", "-50 % Verbrauch: Getreide"), describe("""
+                effects:
+                  ModifyProduction:
+                    production: {stone: 2.2}
+                    consumption: {grain: -0.5, bread: 0}
+                """, "german"));
+    }
+
+    @Test
     void keepsNamesFromAuthors() throws Exception {
         assertEquals(List.of("Mahlwerk: Produziert 110 Brot", "Hofnarr", "Heilt Mitglieder"), describe("""
                 effects:

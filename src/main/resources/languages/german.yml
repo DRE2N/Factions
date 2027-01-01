@@ -375,6 +375,8 @@ building:
     costs: "Kostet <arg:0> Herone pro Tag"
     houses: "Wohnraum: <arg:0> (<arg:1>)"
     happiness: "<arg:0> % Zufriedenheit: <arg:1>"
+    production_change: "<arg:0> % Produktion: <arg:1>"
+    consumption_change: "<arg:0> % Verbrauch: <arg:1>"
     name:
       AddHappiness: "Zufriedenheit"
       AddHousing: "Wohnraum"
@@ -389,6 +391,7 @@ building:
       IncreaseResourceStorage: "Mehr Lagerplatz"
       ItemConversion: "Verarbeitet Gegenstände"
       ItemProduction: "Stellt Gegenstände her"
+      ModifyProduction: "Verändert, was andere Gebäude herstellen und verbrauchen"
       MoneyConsumption: "Laufende Kosten"
       PopulationTax: "Steuern der Bevölkerung"
       RegeneratingMine: "Erze wachsen nach"

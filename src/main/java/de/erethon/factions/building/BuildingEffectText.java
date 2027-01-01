@@ -1,5 +1,6 @@
 package de.erethon.factions.building;
 
+import de.erethon.factions.building.effects.ModifyProduction;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.resource.Resource;
 import net.kyori.adventure.text.Component;
@@ -25,7 +26,7 @@ public final class BuildingEffectText {
             "BlockDependentResourceProduction", "EntityDependentResourceProduction", "AddHousing", "IncreaseResourceStorage");
     static final Set<String> NAMED = Set.of("AddHappiness", "AddHousing", "AddMemberPermission", "AddPolicy", "AdditionalEntityDrops",
             "BlockDependentResourceProduction", "ChangeAttribute", "DecreaseHunger", "EnemyRadar", "EntityDependentResourceProduction",
-            "IncreaseResourceStorage", "ItemConversion", "ItemProduction", "MoneyConsumption", "PopulationTax", "RegeneratingMine",
+            "IncreaseResourceStorage", "ItemConversion", "ItemProduction", "ModifyProduction", "MoneyConsumption", "PopulationTax", "RegeneratingMine",
             "Regeneration", "ResourceConsumption", "ResourceProduction", "SetFHome", "SpawnHorses", "SpawnNPC", "SpeedBoost", "WateringEffect");
 
     private BuildingEffectText() {
@@ -54,6 +55,7 @@ public final class BuildingEffectText {
             case "MoneyConsumption" -> List.of(line("costs", Component.text(config.getInt("amount"))));
             case "AddHousing" -> housing(config);
             case "AddHappiness" -> happiness(config.getConfigurationSection("levels"));
+            case "ModifyProduction" -> changes(effect);
             default -> List.of();
         };
         Component name = effect.getDisplayName();
@@ -105,11 +107,34 @@ public final class BuildingEffectText {
             for (String id : section.getKeys(false)) {
                 double value = section.getDouble(id);
                 if (level(id) == level && value != 0) {
-                    groups.merge(value, level.displayName(), (old, next) -> Component.empty().append(old).append(Component.text(", ")).append(next));
+                    groups.merge(value, level.displayName(), BuildingEffectText::join);
                 }
             }
         }
         return groups.entrySet().stream().map(entry -> line("happiness", Component.text(signed(entry.getKey())), entry.getValue())).toList();
+    }
+
+    /** One line for each share, with all goods it applies to. */
+    private static List<Component> changes(BuildingEffectData effect) {
+        List<Component> lines = new ArrayList<>();
+        for (boolean made : new boolean[]{true, false}) {
+            Map<Double, Component> groups = new TreeMap<>(Comparator.reverseOrder());
+            ModifyProduction.shares(effect, made ? "production" : "consumption").forEach((resource, share) -> {
+                if (share != 0) {
+                    groups.merge(share, resource.displayName(), BuildingEffectText::join);
+                }
+            });
+            groups.forEach((share, goods) -> lines.add(line(made ? "production_change" : "consumption_change",
+                    Component.text(signed(Math.round(share * 1000) / 10.0)), goods)));
+        }
+        Component buildings = ModifyProduction.buildings(effect).stream().sorted()
+                .map(id -> (Component) Component.translatable("factions.building.buildings." + id + ".name", id)).reduce(BuildingEffectText::join).orElse(null);
+        return buildings == null ? lines : lines.stream()
+                .map(line -> (Component) Component.empty().append(line).append(Component.text(" (")).append(buildings).append(Component.text(")"))).toList();
+    }
+
+    private static Component join(Component list, Component next) {
+        return Component.empty().append(list).append(Component.text(", ")).append(next);
     }
 
     static String signed(double value) {

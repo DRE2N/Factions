@@ -386,6 +386,8 @@ building:
     costs: "Costs <arg:0> herone per payday"
     houses: "Homes: <arg:0> (<arg:1>)"
     happiness: "<arg:0>% happiness: <arg:1>"
+    production_change: "<arg:0>% production: <arg:1>"
+    consumption_change: "<arg:0>% goods used: <arg:1>"
     name:
       AddHappiness: "Happiness"
       AddHousing: "Housing"
@@ -400,6 +402,7 @@ building:
       IncreaseResourceStorage: "More storage"
       ItemConversion: "Processes items"
       ItemProduction: "Produces items"
+      ModifyProduction: "Changes what other buildings make and use"
       MoneyConsumption: "Running costs"
       PopulationTax: "Taxes from the population"
       RegeneratingMine: "Ores grow back"
