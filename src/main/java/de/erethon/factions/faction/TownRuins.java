@@ -78,10 +78,11 @@ public final class TownRuins {
 
     /** Someone claimed the land: the ruins are theirs to renovate and must not be renatured. */
     public void claimed(@NotNull Region region) {
-        if (ruins.remove(region.getId()) == null) return;
+        // Also without a ruin on record: the sweep forgets a ruin once its renaturation has started
         if (plugin.getRenaturationService() != null) {
             plugin.getRenaturationService().pauseRenaturation(region);
         }
+        if (ruins.remove(region.getId()) == null) return;
         save();
     }
 

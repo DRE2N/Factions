@@ -112,6 +112,10 @@ public class Region extends FLegalEntity {
         type = RegionType.getByName(config.getString("type", type.name()), type);
         mode = RegionMode.getByName(config.getString("mode", type.getDefaultMode().name()), type.getDefaultMode());
         claimable = config.getBoolean("claimable", claimable);
+        if (this instanceof ClaimableRegion && !type.isAllowsBuilding()) {
+            FLogger.WARN.log("Region " + id + " (" + name + ") is marked claimable, but nobody may build in a region of type " + type
+                    + ". It can neither be claimed nor become a town. Set 'claimable: false' for it.");
+        }
     }
 
     @Override
@@ -273,6 +277,13 @@ public class Region extends FLegalEntity {
     public @NotNull String getDisplayOwner() {
         Faction owner = getOwner();
         return owner != null ? owner.getName(true) : FMessage.GENERAL_WILDERNESS.getMessage() + (alliance == null ? "" : " (" + alliance.getName(true) + ")");
+    }
+
+    /** The owner as a text that every reader gets in their own language. */
+    public @NotNull Component displayOwner() {
+        Faction owner = getOwner();
+        return owner != null ? Component.text(owner.getName(true)) : FMessage.GENERAL_WILDERNESS.message()
+                .append(Component.text(getAlliance() == null ? "" : " (" + getAlliance().getName(true) + ")"));
     }
 
     public @NotNull RegionType getType() {
@@ -457,7 +468,7 @@ public class Region extends FLegalEntity {
         int upperLevelBound = this instanceof PvERegion pve ? pve.getUpperLevelBound() : -1;
         hoverMessage = hoverMessage.append(Component.translatable("factions.region.info.header", "factions.region.info.header", Component.text(getName(true)), Component.text(lowerLevelBound == -1 ? "~" : lowerLevelBound + ""), Component.text(upperLevelBound == -1 ? "-" : upperLevelBound + ""))).append(Component.newline());
         hoverMessage = hoverMessage.append(Component.translatable("factions.region.info.type","factions.region.info.type", Component.text(getType().getName())));
-        hoverMessage = hoverMessage.append(Component.translatable("factions.region.info.owner", "factions.region.info.owner", Component.text(getDisplayOwner())));
+        hoverMessage = hoverMessage.append(Component.translatable("factions.region.info.owner", "factions.region.info.owner", displayOwner()));
         int buildSiteCount = this instanceof ClaimableRegion cr ? cr.getBuildSites().size() : 0;
         hoverMessage = hoverMessage.append(Component.translatable("factions.region.info.buildings", "factions.region.info.buildings", Component.text(buildSiteCount)));
         hoverMessage = hoverMessage.append(Component.translatable("factions.general.clickHints.region"));

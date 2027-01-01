@@ -8,6 +8,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
@@ -86,6 +87,9 @@ public class BuildSiteCache implements Listener {
         try {
             loaded = new BuildSite(parsedUuid, state);
             loaded.load();
+        } catch (InvalidConfigurationException e) {
+            FLogger.ERROR.log("Build site " + uuid + " was not loaded: " + e.getMessage());
+            return null;
         } catch (Exception e) {
             FLogger.ERROR.log("Failed to load build site from database: " + uuid);
             e.printStackTrace();

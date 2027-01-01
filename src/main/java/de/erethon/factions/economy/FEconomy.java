@@ -83,6 +83,7 @@ public class FEconomy {
     private static final double MAX_UNREST_LEVEL = 30.0;
     private static final double CALM_BELOW = 0.05; // Shown as 0.0 to players, so it has to count as none
     public static final double REVOLT_THRESHOLD = 25.0; // Unrest level at which a revolt is triggered
+    public static final long REVOLT_RETRY_MILLIS = 5 * 60_000L; // How long a town is left alone after a revolt found no place to start
     public final static double UNREST_SPAWN_MULTIPLIER = 1.2; // How many revolutionaries spawn per unrest point
     private static final int REVOLT_HOTSPOT_RADIUS = 1;
     private static final int MAX_REVOLT_EPICENTER_RETRIES = 10;

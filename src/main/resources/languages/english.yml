@@ -777,6 +777,7 @@ error:
   noBannerItemInHand: "<red>You must hold a banner in your hand to perform this action."
   noBuildSite: "<red>No build site found at your location."
   noFHome: "<red>Your faction does not have a home set. Use /f sethome to set one."
+  noFHomeOutsideOwnLand: "<red>The faction home has to be on land of your faction."
   noPermission: "<red>You do not have permission to perform this action."
   noSelection: "<red>You must make a selection to perform this action."
   noTarget: "<red>You must look at a block to perform this action."
@@ -927,6 +928,7 @@ protection:
   cannotRegisterFaction: "<red>You cannot register LWC protections in the territory of <gold><arg:0></gold>.</red>"
   damageReduced: "<red>Your damage is reduced by <arg:0>% in the territory of <gold><arg:1></gold>!</red>"
   cannotUnleashFaction: "<red>You cannot unleash animals in the territory of <gold><arg:0></gold>.</red>"
+  noWaypointTravel: "<red>Not in war zones"
   warZoneIsClosed: "<red>War zones are closed during the current war phase.</red>"
 deadLands:
   enter: "<#8fb3a8>The fog draws the warmth from your body."
@@ -1363,6 +1365,7 @@ rhea:
   war_donate: "Donate: <arg:0>"
   war_all: "All"
   war_timetable: "Timetable"
+  war_timetable_zone: "Timetable (<arg:0>)"
   war_now: "Now"
   war_period: "<arg:0> <arg:1>–<arg:2>"
   war_this_day: "Today"

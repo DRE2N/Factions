@@ -21,10 +21,10 @@ public class HomeCommand extends FCommand {
     public void onExecute(CommandSender sender, String[] args) {
         FPlayer fPlayer = getFPlayer(sender);
         assurePlayerHasFaction(fPlayer);
-        if (fPlayer.getFaction().getFHome() == null) {
+        if (fPlayer.getFaction().getOwnedFHome() == null) {
             fPlayer.sendMessage(Component.translatable("factions.error.noFHome"));
             return;
         }
-        TeleportUtil.teleport(fPlayer, fPlayer.getEPlayer(), fPlayer.getFaction().getFHome());
+        TeleportUtil.teleport(fPlayer, fPlayer.getEPlayer(), fPlayer.getFaction().getOwnedFHome());
     }
 }

@@ -276,6 +276,7 @@ public enum FMessage implements Message {
     PROTECTION_CANNOT_SPLASH_POTION_FACTION("protection.cannotSplashPotionFaction"),
     PROTECTION_CANNOT_TAME_FACTION("protection.cannotTameFaction"),
     PROTECTION_CANNOT_UNLEASH_FACTION("protection.cannotUnleashFaction"),
+    PROTECTION_NO_WAYPOINT_TRAVEL("protection.noWaypointTravel"),
     PROTECTION_WAR_ZONE_IS_CLOSED("protection.warZoneIsClosed"),
 
     REGION_ALLIANCE_CITY("region.allianceCity"),

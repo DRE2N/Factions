@@ -8,6 +8,8 @@ import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.BuiltInClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardWriter;
+import com.sk89q.worldedit.function.mask.AbstractMask;
+import com.sk89q.worldedit.function.mask.Mask;
 import com.sk89q.worldedit.function.operation.ForwardExtentCopy;
 import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
@@ -17,6 +19,7 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.region.LazyChunk;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.util.FLogger;
+import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
 
@@ -85,7 +88,31 @@ public class RegionSchematicManager {
      * @return true if the schematic exists
      */
     public boolean hasState(@NotNull Region region, @NotNull String stateId) {
-        return getSchematicFile(region, stateId).exists();
+        return isValidStateId(stateId) && getSchematicFile(region, stateId).exists();
+    }
+
+    /** State ids become file names, so they must not lead out of the region's folder. */
+    public static boolean isValidStateId(@NotNull String stateId) {
+        return !stateId.isEmpty() && !stateId.contains("/") && !stateId.contains("\\") && !stateId.contains("..");
+    }
+
+    /**
+     * Lets through what lies in the chunks of the region. Regions are rarely rectangles,
+     * so their bounding box also holds land of the neighbours.
+     */
+    public static @NotNull Mask chunkMask(@NotNull Region region) {
+        long[] chunks = region.getChunks().stream().mapToLong(chunk -> Chunk.getChunkKey(chunk.getX(), chunk.getZ())).sorted().toArray();
+        return new AbstractMask() {
+            @Override
+            public boolean test(BlockVector3 vec) {
+                return Arrays.binarySearch(chunks, Chunk.getChunkKey(vec.x() >> 4, vec.z() >> 4)) >= 0;
+            }
+
+            @Override
+            public Mask copy() {
+                return this; // Holds no state, so every thread may use the same one
+            }
+        };
     }
 
     /**
@@ -121,6 +148,10 @@ public class RegionSchematicManager {
     public CompletableFuture<Boolean> saveRegionStateFromWorld(@NotNull Region region,
                                                                @NotNull String stateId,
                                                                @NotNull World sourceWorld) {
+        if (!isValidStateId(stateId)) {
+            FLogger.ERROR.log("Cannot save region " + region.getId() + ": '" + stateId + "' is no valid state id");
+            return CompletableFuture.completedFuture(false);
+        }
         BukkitWorld bukkitSourceWorld = new BukkitWorld(sourceWorld);
         return CompletableFuture.supplyAsync(() -> {
             Set<LazyChunk> chunks = region.getChunks();
@@ -171,6 +202,7 @@ public class RegionSchematicManager {
                     .build()) {
 
                 ForwardExtentCopy copy = new ForwardExtentCopy(session, cuboidRegion, clipboard, pos1);
+                copy.setSourceMask(chunkMask(region));
                 copy.setCopyingEntities(false);
                 copy.setCopyingBiomes(true);
                 Operations.complete(copy);
@@ -198,6 +230,10 @@ public class RegionSchematicManager {
      * @return A CompletableFuture that completes with true if successful
      */
     public CompletableFuture<Boolean> saveRegionState(@NotNull Region region, @NotNull String stateId) {
+        if (!isValidStateId(stateId)) {
+            FLogger.ERROR.log("Cannot save region " + region.getId() + ": '" + stateId + "' is no valid state id");
+            return CompletableFuture.completedFuture(false);
+        }
         World world = region.getWorld();
         BukkitWorld bukkitWorld = new BukkitWorld(world);
         return CompletableFuture.supplyAsync(() -> {
@@ -251,6 +287,7 @@ public class RegionSchematicManager {
                     .build()) {
 
                 ForwardExtentCopy copy = new ForwardExtentCopy(session, cuboidRegion, clipboard, pos1);
+                copy.setSourceMask(chunkMask(region));
                 copy.setCopyingEntities(false);
                 copy.setCopyingBiomes(true);
                 Operations.complete(copy);
@@ -277,6 +314,10 @@ public class RegionSchematicManager {
      * @return A CompletableFuture that completes with true if successful
      */
     public CompletableFuture<Boolean> loadRegionState(@NotNull Region region, @NotNull String stateId) {
+        if (!isValidStateId(stateId)) {
+            FLogger.ERROR.log("Cannot load region " + region.getId() + ": '" + stateId + "' is no valid state id");
+            return CompletableFuture.completedFuture(false);
+        }
         World world = region.getWorld();
         BukkitWorld bukkitWorld = new BukkitWorld(world);
         return CompletableFuture.supplyAsync(() -> {
@@ -306,6 +347,8 @@ public class RegionSchematicManager {
                              .build()) {
 
                     session.setSideEffectApplier(com.sk89q.worldedit.util.SideEffectSet.none());
+                    // Older files hold the whole bounding box, and nothing of it may land on the neighbours
+                    session.setMask(chunkMask(region));
 
                     BlockVector3 origin = clipboard.getOrigin();
                     ClipboardHolder holder = new ClipboardHolder(clipboard);
@@ -337,7 +380,7 @@ public class RegionSchematicManager {
      */
     public boolean deleteState(@NotNull Region region, @NotNull String stateId) {
         File schematicFile = getSchematicFile(region, stateId);
-        if (!schematicFile.exists()) {
+        if (!isValidStateId(stateId) || !schematicFile.exists()) {
             return false;
         }
         return schematicFile.delete();

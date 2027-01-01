@@ -184,6 +184,9 @@ public class RenaturationService implements Listener {
     }
 
     public void pauseRenaturation(@NotNull Region region) {
+        if (!active || !blockLogManager.isReady()) {
+            return; // Nothing runs anywhere, so there is nothing to ask the database for
+        }
         blockLogManager.getRenaturationProgressDAO().delete(region.getId());
         invalidateCatchUps(region.getId());
         FLogger.REGION.log("Paused renaturation for region " + region.getId());
@@ -228,6 +231,15 @@ public class RenaturationService implements Listener {
     private void sweepRegion(@NotNull RenaturationProgress progress) {
         int regionId = progress.getRegionId();
 
+        Region region = plugin.getRegionManager().getRegionById(regionId);
+        // Land with an owner belongs to its town again, whatever started the renaturation
+        if (region != null && region.isOwned()) {
+            blockLogManager.getRenaturationProgressDAO().delete(regionId);
+            Bukkit.getScheduler().runTask(plugin, () -> invalidateCatchUps(regionId));
+            FLogger.REGION.log("Stopped renaturation for region " + regionId + ", it has an owner");
+            return;
+        }
+
         if (progress.getCurrentYLevel() <= progress.getMinYTarget()) {
             blockLogManager.getRenaturationProgressDAO().updatePhase(regionId, RenaturationPhase.COMPLETE);
             speedMultipliers.remove(regionId);
@@ -266,7 +278,6 @@ public class RenaturationService implements Listener {
         // so we restore to the original terrain state, not an intermediate player state.
         List<BlockChange> deduplicated = deduplicateByPosition(changes);
 
-        Region region = plugin.getRegionManager().getRegionById(regionId);
         if (region == null) {
             FLogger.ERROR.log("Region " + regionId + " not found in RegionManager during sweep");
             return;
@@ -284,13 +295,16 @@ public class RenaturationService implements Listener {
         // Filter to blocks in currently loaded chunks only — unloaded chunks
         // will catch up via onChunkLoad when they are eventually loaded.
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (region.isOwned()) {
+                return; // Claimed since the query
+            }
             List<BlockChange> loadedChanges = deduplicated.stream()
                     .filter(c -> world.isChunkLoaded(c.x() >> 4, c.z() >> 4))
                     .toList();
 
             if (!loadedChanges.isEmpty()) {
                 FLogger.REGION.detail("Restoring " + loadedChanges.size() + " blocks in loaded chunks for region " + regionId);
-                scheduleBatchedRestoration(loadedChanges, world);
+                scheduleBatchedRestoration(loadedChanges, world, region);
             }
         });
     }
@@ -412,7 +426,7 @@ public class RenaturationService implements Listener {
             return;
         }
         Region region = plugin.getRegionManager().getRegionByChunk(world.getChunkAt(coord.x, coord.z));
-        if (region == null || region.getId() != request.regionId) {
+        if (region == null || region.getId() != request.regionId || region.isOwned()) {
             processingChunks.remove(coord);
             return;
         }
@@ -437,7 +451,7 @@ public class RenaturationService implements Listener {
      * Must be called from or scheduled onto the main thread.
      */
     private void scheduleBatchedRestoration(@NotNull List<BlockChange> changes,
-                                            @NotNull World world) {
+                                            @NotNull World world, @NotNull Region region) {
         List<List<BlockChange>> batches = new ArrayList<>();
         for (int i = 0; i < changes.size(); i += BLOCKS_PER_TICK) {
             batches.add(changes.subList(i, Math.min(i + BLOCKS_PER_TICK, changes.size())));
@@ -448,6 +462,9 @@ public class RenaturationService implements Listener {
             long delay = (long) i * BATCH_TICK_INTERVAL;
 
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (region.isOwned()) {
+                    return; // The batches of one sweep stretch over time, a claim may come in between
+                }
                 for (BlockChange change : batch) {
                     restoreBlock(change, world);
                 }

@@ -1689,6 +1689,10 @@ public class BuildSite extends YamlConfiguration {
         panelTextUUID = UUID.fromString(getString("panelTextUUID", "00000000-0000-0000-0000-000000000000"));
         hologramInteractionUUID = UUID.fromString(getString("hologramInteractionUUID", "00000000-0000-0000-0000-000000000000"));
         building = buildingManager.getById(getString("building"));
+        // Both checks come before the site is put on record anywhere: without its building or region it would break at every use
+        if (building == null) {
+            throw new InvalidConfigurationException("its building '" + getString("building") + "' no longer exists");
+        }
         finished = getBoolean("finished");
         hasTicket = getBoolean("hasTicket");
         problemMessage = getString("problemMessage");
@@ -1697,7 +1701,10 @@ public class BuildSite extends YamlConfiguration {
         upgradeInProgress = getBoolean("upgradeInProgress", false);
         upgradeTargetBuilding = getString("upgradeTargetBuilding", null);
         upgradeSatisfiedPaydays = getInt("upgradeSatisfiedPaydays", 0);
-        region = (ClaimableRegion) plugin.getRegionManager().getRegionById(getInt("region"));
+        if (!(plugin.getRegionManager().getRegionById(getInt("region")) instanceof ClaimableRegion siteRegion)) {
+            throw new InvalidConfigurationException("its region " + getInt("region") + " no longer exists or cannot hold towns");
+        }
+        region = siteRegion;
         corner = Location.deserialize(getConfigurationSection("location.corner").getValues(false));
         otherCorner = Location.deserialize(getConfigurationSection("location.otherCorner").getValues(false));
         interactive = Location.deserialize(getConfigurationSection("location.interactable").getValues(false));

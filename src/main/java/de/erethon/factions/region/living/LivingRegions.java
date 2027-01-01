@@ -16,6 +16,7 @@ import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.region.living.SiteStore.Site;
 import de.erethon.factions.region.living.SiteStore.Status;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.util.FUtil;
 import de.erethon.factions.war.entities.caravans.CaravanRoute;
 import de.erethon.factions.war.landsturm.Mercenaries;
 import de.erethon.questsxl.QuestsXL;
@@ -253,7 +254,7 @@ public final class LivingRegions implements Listener {
 
     private void minute() {
         if (!config.enabled()) return;
-        long today = LocalDate.now().toEpochDay();
+        long today = LocalDate.now(FUtil.ZONE_ID).toEpochDay();
         if (day != today) {
             boolean first = day == 0;
             day = today;

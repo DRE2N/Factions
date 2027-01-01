@@ -11,7 +11,13 @@ import de.erethon.factions.region.RegionMode;
 import de.erethon.factions.region.RegionStructure;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.war.entities.ObjectiveGuard;
+import de.erethon.factions.war.entities.caravans.CaravanGuard;
+import de.erethon.papyrus.entities.MobSpawnCategoryOverrideProvider;
 import net.kyori.adventure.util.TriState;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.monster.Enemy;
+import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
@@ -58,30 +64,18 @@ public class EntityProtectionListener implements Listener {
         }
         FPlayer fAttacker = plugin.getFPlayerCache().getByPlayer(attacker);
         FPlayer fDefender = plugin.getFPlayerCache().getByPlayer(damagedPlayer);
+        // The same answer decides what skills may do to a player besides damage.
+        PlayerCombatRule.Verdict verdict = PlayerCombatRule.judge(fAttacker, fDefender);
+        if (verdict != PlayerCombatRule.Verdict.ALLOWED) {
+            event.setCancelled(true);
+            fAttacker.sendActionBarMessage((verdict == PlayerCombatRule.Verdict.WRONG_PHASE ? FMessage.PROTECTION_CANNOT_ATTACK_IN_CURRENT_PHASE
+                    : FMessage.PROTECTION_CANNOT_ATTACK_PLAYER).message(fDefender.getDisplayMembership()));
+            return;
+        }
+        if (fAttacker.getRelation(fDefender) != Relation.ENEMY) {
+            return;
+        }
         Region defenderRegion = fDefender.getCurrentRegion();
-
-        if (defenderRegion != null) {
-            RegionMode mode = defenderRegion.getMode();
-            if (mode == RegionMode.PVE || mode == RegionMode.SAFE_ZONE) {
-                event.setCancelled(true);
-                fAttacker.sendActionBarMessage(FMessage.PROTECTION_CANNOT_ATTACK_PLAYER.message(fDefender.getDisplayMembership()));
-                return;
-            }
-        }
-        Relation relation = fAttacker.getRelation(fDefender);
-        if (!relation.canAttack()) {
-            event.setCancelled(true);
-            fAttacker.sendActionBarMessage(FMessage.PROTECTION_CANNOT_ATTACK_PLAYER.message(fDefender.getDisplayMembership()));
-            return;
-        }
-        if (relation != Relation.ENEMY) {
-            return;
-        }
-        if (!plugin.getCurrentWarPhase().isAllowPvP()) {
-            event.setCancelled(true);
-            fAttacker.sendActionBarMessage(FMessage.PROTECTION_CANNOT_ATTACK_IN_CURRENT_PHASE.message(fDefender.getDisplayMembership()));
-            return;
-        }
         Alliance dAlliance = fDefender.getAlliance();
         if (defenderRegion == null || defenderRegion.getAlliance() != dAlliance) {
             return;
@@ -202,7 +196,7 @@ public class EntityProtectionListener implements Listener {
         boolean living = target instanceof LivingEntity && target.getType() != EntityType.ARMOR_STAND;
         if (structureState == TriState.FALSE) {
             event.setCancelled(true);
-            fAttacker.sendActionBarMessage((living && livingForbidMessage != null ? livingForbidMessage : forbidMessage).message(region.getDisplayOwner()));
+            fAttacker.sendActionBarMessage((living && livingForbidMessage != null ? livingForbidMessage : forbidMessage).message(region.displayOwner()));
             return;
         }
         RegionMode mode = region.getMode();
@@ -217,14 +211,30 @@ public class EntityProtectionListener implements Listener {
                 if (relation.canAttack()) {
                     return; // allow PvE if relation allows
                 }
+                // The relation protects what belongs to a town. Monsters belong to nobody, also on the land of one's own alliance.
+                if (isMonster(target)) {
+                    return;
+                }
             }
         } else {
-            if (region.getType().isAllowsBuilding() && relation.canBuild()) {
+            if (region.getType().isAllowsBuilding() && Relation.canBuildOn(fAttacker, region)) {
                 return;
             }
         }
         event.setCancelled(true);
-        fAttacker.sendActionBarMessage((living && livingForbidMessage != null ? livingForbidMessage : forbidMessage).message(region.getDisplayOwner()));
+        fAttacker.sendActionBarMessage((living && livingForbidMessage != null ? livingForbidMessage : forbidMessage).message(region.displayOwner()));
+    }
+
+    private static boolean isMonster(Entity target) {
+        net.minecraft.world.entity.Entity handle = ((CraftEntity) target).getHandle();
+        // Guards of objectives and caravans are for the enemy to fight
+        if (handle instanceof ObjectiveGuard || handle instanceof CaravanGuard) {
+            return false;
+        }
+        if (handle instanceof MobSpawnCategoryOverrideProvider custom) {
+            return custom.getEffectiveMobCategory() == MobCategory.MONSTER;
+        }
+        return handle instanceof Enemy;
     }
 
     private Player getDamageSource(Entity damager) {

@@ -283,7 +283,8 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             plugin.getTownRuins().record(this);
         }
         plugin.getFactionCache().removeFaction(this);
-        if (alliance != null && plugin.getWar() != null) {
+        // Without a capital there is no dispatcher, and the faction is already gone from cache and database here
+        if (alliance != null && plugin.getWar() != null && plugin.getWar().getSupplyDispatcher() != null) {
             plugin.getWar().getSupplyDispatcher().collectDisbandedTown(this);
         }
         if (alliance != null) {
@@ -671,7 +672,19 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         return fHome;
     }
 
-    public LazyChunk getFHomeChunk() {
+    /** The home as long as it lies on land of the faction. Nobody is sent to a home on land that was lost. */
+    public @Nullable Location getOwnedFHome() {
+        if (fHome == null || !fHome.isWorldLoaded()) {
+            return null;
+        }
+        Region region = plugin.getRegionManager().getRegionByLocation(fHome);
+        return region != null && region.getOwner() == this ? fHome : null;
+    }
+
+    public @Nullable LazyChunk getFHomeChunk() {
+        if (fHome == null) {
+            return null;
+        }
         int chunkX = fHome.getBlockX() >> 4;
         int chunkZ = fHome.getBlockZ() >> 4;
         return new LazyChunk(chunkX, chunkZ);

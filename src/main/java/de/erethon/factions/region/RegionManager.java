@@ -107,6 +107,24 @@ public class RegionManager implements Iterable<RegionCache> {
         FLogger.INFO.log("Loaded " + loaded + " regions");
     }
 
+    /** Whether there are region files, but not one region came out of them: the world has another UUID, or the files are broken. */
+    public boolean hasLostAllRegions() {
+        if (getCachedRegionsAmount() > 0) {
+            return false;
+        }
+        File[] worldFolders = folder.listFiles(File::isDirectory);
+        if (worldFolders == null) {
+            return false;
+        }
+        for (File worldFolder : worldFolders) {
+            String[] regionFiles = worldFolder.list((dir, name) -> name.endsWith(".yml"));
+            if (regionFiles != null && regionFiles.length > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void saveAll() {
         for (RegionCache cache : caches.values()) {
             cache.saveAll();

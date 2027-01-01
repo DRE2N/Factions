@@ -1,6 +1,6 @@
 # World-boss timetable (content configuration, editable in Hermes: Factions > World Bosses).
 #
-# Each meta starts a QuestsXL event at fixed times of day (server time, Europe/Berlin). Use the
+# Each meta starts a QuestsXL event at fixed times of day (server time, the timeZone of config.yml). Use the
 # first event of an event chain (eventChains.yml) so the meta runs through its steps into the
 # boss. Scheduled events no longer start when players walk by; only the timetable starts them.
 # Players see the next start in the sidebar and all starts with /timetable.

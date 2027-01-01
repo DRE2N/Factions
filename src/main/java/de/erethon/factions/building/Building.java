@@ -95,7 +95,7 @@ public class Building {
     public void build(@NotNull Player player, @NotNull Faction faction, @NotNull ClaimableRegion region, @NotNull Location center) {
         pay(faction);
         new BuildSite(this, region, getCorner1(center), getCorner2(center), center);
-        MessageUtil.sendMessage(player, FMessage.BUILDING_SITE_CREATED.getMessage());
+        player.sendMessage(FMessage.BUILDING_SITE_CREATED.message());
         Hints.show(player, Hint.BUILD_SITE);
     }
 

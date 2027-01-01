@@ -318,10 +318,13 @@ public class BaselineManager {
                                  .limitUnlimited()
                                  .build()) {
 
+                // The schematic covers the bounding box of the region, which also holds land of the neighbours
+                Mask regionMask = RegionSchematicManager.chunkMask(session.getRegion());
                 Mask zoneMask =
                         new AbstractMask() {
                             @Override
                             public boolean test(BlockVector3 vec) {
+                                if (!regionMask.test(vec)) return false;
                                 int x = vec.x();
                                 int y = vec.y();
                                 int z = vec.z();

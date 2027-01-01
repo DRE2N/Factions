@@ -56,7 +56,8 @@ public final class RegionClaims {
             }
             return war.getRegionalWarTracker().getOperatingFaction() == null ? null : FMessage.ERROR_REGION_ALREADY_CLAIMED.message();
         }
-        if (!(region instanceof ClaimableRegion)) {
+        // Where nobody may build, nobody can own land either, whatever the region file says
+        if (!(region instanceof ClaimableRegion) || !region.getType().isAllowsBuilding()) {
             return FMessage.ERROR_REGION_IS_NOT_CLAIMABLE.message();
         }
         if (region.getOwner() != null) {

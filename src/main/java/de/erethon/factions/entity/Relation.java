@@ -48,6 +48,11 @@ public enum Relation {
         return build;
     }
 
+    /** Owned land is closed to players without an alliance, although they are neutral to everybody. */
+    public boolean canBuildOn(boolean owned, boolean hasAlliance) {
+        return build && (hasAlliance || !owned);
+    }
+
     public boolean canAttack() {
         return attack;
     }
@@ -70,8 +75,21 @@ public enum Relation {
     }
 
     public static @NotNull Relation getRelation(@NotNull FEntity entity, FEntity other) {
-        Alliance alliance = warAlliance(entity);
-        Alliance allianceOther = warAlliance(other);
+        return getRelation(entity, other, warAlliance(entity), warAlliance(other));
+    }
+
+    /**
+     * Whether the entity may build on the land. A town belongs to its members alone. On land without a town, a mercenary
+     * builds where their own alliance lets them, not where the hiring one would.
+     */
+    public static boolean canBuildOn(@NotNull FEntity entity, @NotNull FEntity land) {
+        if (land.hasFaction()) {
+            return entity.getFaction() == land.getFaction();
+        }
+        return getRelation(entity, land, entity.getAlliance(), land.getAlliance()).canBuildOn(land.hasFaction(), entity.hasAlliance());
+    }
+
+    private static @NotNull Relation getRelation(FEntity entity, FEntity other, Alliance alliance, Alliance allianceOther) {
         if (alliance == null || allianceOther == null) {
             return NEUTRAL;
         }

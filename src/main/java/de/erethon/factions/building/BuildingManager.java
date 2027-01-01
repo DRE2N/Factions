@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,6 +55,8 @@ public class BuildingManager implements Listener {
 
     private final LinkedHashSet<BuildingEffect> tickingEffects = new LinkedHashSet<>();
     private int effectsPerTick = 5;
+    /** When a revolt was last tried on a chunk load, by faction id. */
+    private final Map<Integer, Long> lastRevoltRetry = new HashMap<>();
 
     public BuildingManager(@NotNull File dir) {
         // Load tags first, before loading buildings
@@ -257,6 +260,13 @@ public class BuildingManager implements Listener {
         }
         // If the revolt started and no chunks were found, we try again
         if (owner.getUnrestLevel() > FEconomy.REVOLT_THRESHOLD && !owner.hasOngoingRevolt()) {
+            // Chunks of a town load all the time, and every attempt searches the core region
+            long now = System.currentTimeMillis();
+            Long lastRetry = lastRevoltRetry.get(owner.getId());
+            if (lastRetry != null && now - lastRetry < FEconomy.REVOLT_RETRY_MILLIS) {
+                return;
+            }
+            lastRevoltRetry.put(owner.getId(), now);
             int revoltAttempts = (int) Math.ceil(owner.getUnrestLevel()  * FEconomy.UNREST_SPAWN_MULTIPLIER);
             if (revoltAttempts > 0) {
                 FLogger.ECONOMY.detail(String.format("[%s] High unrest (%.2f) on chunk load, attempting to spawn revolt with %d attempts.",

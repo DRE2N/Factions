@@ -1,7 +1,9 @@
 package de.erethon.factions.player;
 
 import de.erethon.aergia.ui.UIComponent;
+import de.erethon.bedrock.command.ECommand;
 import de.erethon.factions.Factions;
+import de.erethon.factions.command.logic.FCommandCache;
 import de.erethon.factions.event.FPlayerCrossRegionEvent;
 import de.erethon.factions.integration.UIFactionsListener;
 import de.erethon.factions.region.PvERegion;
@@ -11,10 +13,12 @@ import de.erethon.hecate.Hecate;
 import de.erethon.hecate.data.HCharacter;
 import net.kyori.adventure.text.Component;
 import net.minecraft.world.damagesource.CombatEntry;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
+import org.bukkit.command.Command;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -77,11 +81,55 @@ public class FPlayerListener implements Listener {
         }
         Region region = fPlayer.getCurrentRegion();
         if (region != null && (region.getType() == RegionType.WAR_ZONE || region.getType() == RegionType.CAPITAL)) {
-            if (plugin.getFConfig().getCommandsDisabledInWarZone().contains(event.getMessage())) {
+            if (isDisabledInWarZone(event.getMessage())) {
                 fPlayer.sendMessage(Component.translatable("factions.war.commandDisabled"));
                 event.setCancelled(true);
             }
         }
+    }
+
+    /** A disabled command stays disabled under each of its names, with or without arguments behind it. */
+    private boolean isDisabledInWarZone(String message) {
+        String[] typed = commandWords(message);
+        for (String disabled : plugin.getFConfig().getCommandsDisabledInWarZone()) {
+            String[] words = commandWords(disabled);
+            if (words.length == 0 || words.length > typed.length || !isSameCommand(typed[0], words[0])) {
+                continue;
+            }
+            boolean same = true;
+            for (int i = 1; i < words.length && same; i++) {
+                same = typed[i].equalsIgnoreCase(words[i]) || i == 1 && isSameSubCommand(words[0], typed[1], words[1]);
+            }
+            if (same) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String[] commandWords(String command) {
+        String words = command.trim();
+        if (words.startsWith("/")) {
+            words = words.substring(1).trim();
+        }
+        return words.isEmpty() ? new String[0] : words.split("\\s+");
+    }
+
+    private static boolean isSameCommand(String typed, String disabled) {
+        if (typed.equalsIgnoreCase(disabled)) {
+            return true;
+        }
+        Command command = Bukkit.getCommandMap().getCommand(disabled.toLowerCase(java.util.Locale.ROOT));
+        return command != null && command == Bukkit.getCommandMap().getCommand(typed.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Only this plugin's own subcommands have aliases that can be looked up here. */
+    private boolean isSameSubCommand(String root, String typed, String disabled) {
+        if (plugin.getCommandCache() == null || !isSameCommand(root, FCommandCache.LABEL)) {
+            return false;
+        }
+        ECommand subCommand = plugin.getCommandCache().getCommand(disabled);
+        return subCommand != null && subCommand.matches(typed);
     }
 
     @EventHandler
