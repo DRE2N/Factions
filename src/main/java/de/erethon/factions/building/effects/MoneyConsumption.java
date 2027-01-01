@@ -26,7 +26,7 @@ public class MoneyConsumption extends BuildingEffect {
 
     @Override
     public @NotNull CompletableFuture<?> payUpkeep() {
-        payment = faction.getFAccount().withdraw(amount, FEconomy.TAX_CURRENCY, "Payday for " + site.getName(), site.getUuid());
+        payment = amount == 0 ? CompletableFuture.completedFuture(true) : faction.getFAccount().withdraw(amount, FEconomy.TAX_CURRENCY, "Payday for " + site.getName(), site.getUuid());
         return payment;
     }
 
@@ -35,7 +35,7 @@ public class MoneyConsumption extends BuildingEffect {
         if (payment == null) {
             return; // Finished while the others were paying
         }
-        boolean paid = !payment.isCompletedExceptionally();
+        boolean paid = !payment.isCompletedExceptionally() && payment.getNow(false);
         payment = null;
         if (buildingIsDisabled) {
             buildingIsDisabled = false;

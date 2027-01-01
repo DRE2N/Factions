@@ -498,6 +498,9 @@ cmd:
       shortName: "<dark_purple>Short Name</dark_purple><dark_gray>:<gray> <arg:0>"
   authorised:
     added: "<green>You have granted permission to faction <dark_green><arg:0></dark_green> to build on the territory of <dark_green><arg:1></dark_green>."
+    list: "<green>May build on your territory<dark_gray>:<gray> <arg:0>"
+    listEmpty: "<gray>No other faction may build on your territory."
+    listRemove: "<red>Revoke permission"
     removed: "<green>You have revoked permission from faction <dark_green><arg:0></dark_green> to build on the territory of <dark_green><arg:1></dark_green>."
   building:
     section:
@@ -579,6 +582,30 @@ cmd:
       price: "<green>Price<dark_gray>:<gray> <arg:0>"
       type: "<green>Type<dark_green>:<gray> <arg:0>"
       warValue: "<green>War value<dark_green>:<gray> <arg:0>"
+    layout:
+      columnMissing: "<red>The table has no column <gold><arg:0></gold>."
+      confirm: "<gray>Nothing has changed yet. Apply with <gold><arg:0></gold>"
+      done: "<green>The regions are set. <gray>Undo with <gold>/f region layout undo</gold>"
+      fileNotFound: "<red>There is no file <gold><arg:0></gold> in the folder of the plugin."
+      header: "<dark_green>Regions to change<dark_gray>:<gray> <arg:0>"
+      nothingToUndo: "<red>There is no layout to undo."
+      notReadable: "<red>The table can not be read: <arg:0>"
+      role:
+        alliance_city: "<green>Alliance cities, no longer claimable<dark_gray>:<gray> <arg:0>"
+        claimable: "<green>Claimable<dark_gray>:<gray> <arg:0>"
+        pve: "<green>PvE, not claimable<dark_gray>:<gray> <arg:0>"
+      running: "<red>The regions are still being changed."
+      started: "<yellow>Changing <arg:0> regions..."
+      undone: "<green>The regions are as they were before the last layout."
+      untouched:
+        broken: "<red>Row not understood (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        no_land: "<gold>Without land (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        owned: "<gold>Unchanged, claimed by a faction (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        provisional: "<gold>Unchanged, provisional (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        role: "<gold>Unchanged, war, safe zone or Dead Lands (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        same: "<gold>Already set (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        type: "<red>Unchanged, has another type by now (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        unknown: "<red>Unknown regions (<arg:0>)<dark_gray>:<gray> <arg:1>"
     name:
       success: "<green>The name of <dark_green><arg:0></dark_green> has been changed to <dark_green><arg:1></dark_green>."
     removeChunk:
@@ -928,6 +955,7 @@ protection:
   cannotRegisterFaction: "<red>You cannot register LWC protections in the territory of <gold><arg:0></gold>.</red>"
   damageReduced: "<red>Your damage is reduced by <arg:0>% in the territory of <gold><arg:1></gold>!</red>"
   cannotUnleashFaction: "<red>You cannot unleash animals in the territory of <gold><arg:0></gold>.</red>"
+  noHoppers: "<red>Hoppers are disabled"
   noWaypointTravel: "<red>Not in war zones"
   warZoneIsClosed: "<red>War zones are closed during the current war phase.</red>"
 deadLands:
@@ -1077,6 +1105,8 @@ war:
   carrier:
     appeared: "<gold>Charge carrier outside the walls"
     destroyed: "Charge carrier of <gold><arg:0></gold> destroyed"
+  loggedOut:
+    killed: "<red>Killed by <gold><arg:0></gold> while logged out"
   respawn:
     waypoint: "Returned to the waypoint in <gold><arg:0></gold>"
     factionHome: "Returned to your faction home"

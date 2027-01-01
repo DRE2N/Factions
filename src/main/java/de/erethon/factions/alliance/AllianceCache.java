@@ -37,6 +37,11 @@ public class AllianceCache extends FEntityCache<Alliance> {
         FLogger.INFO.log("Loaded " + cache.size() + " alliances");
     }
 
+    /** Whether the state of every alliance could be read. */
+    public boolean isComplete() {
+        return cache.values().stream().allMatch(Alliance::isReadable);
+    }
+
     /**
      * @return all alliances sorted by war score, highest first
      */

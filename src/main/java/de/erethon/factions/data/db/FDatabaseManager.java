@@ -26,6 +26,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.jdbi.v3.core.Jdbi;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -268,6 +269,11 @@ public class FDatabaseManager extends EDatabaseManager {
                 )
                 """);
 
+            handle.execute("CREATE SEQUENCE IF NOT EXISTS f_faction_id_seq MINVALUE 0 START 0");
+            handle.createQuery("""
+                SELECT setval('f_faction_id_seq', GREATEST(nextval('f_faction_id_seq'), COALESCE(MAX(faction_id), -1) + 1)) FROM f_factions
+                """).mapTo(Long.class).one();
+
             handle.execute("INSERT INTO f_schema_version (version) VALUES (1) ON CONFLICT (version) DO NOTHING");
         }), asyncExecutor);
     }
@@ -426,6 +432,10 @@ public class FDatabaseManager extends EDatabaseManager {
         saveIfChanged(BUILD_SITES, uuid, state, () -> stateDao.upsertBuildSite(uuid, state.toText()));
     }
 
+    public void deleteBuildSite(UUID uuid) {
+        save(BUILD_SITES, uuid, () -> stateDao.deleteBuildSite(uuid));
+    }
+
     public Optional<String> loadWarState() {
         awaitSaved(WAR);
         return stateDao.getWarState();
@@ -535,6 +545,9 @@ public class FDatabaseManager extends EDatabaseManager {
             }
             region.restoreAlliance(row.allianceId() == null ? null : plugin.getAllianceCache().getById(row.allianceId()));
             if (region instanceof ClaimableRegion claimable) {
+                if (row.ownerFactionId() != null && plugin.getFactionCache().isUnreadable(row.ownerFactionId())) {
+                    claimable.restoreUnreadableOwner(row.ownerFactionId());
+                }
                 claimable.restoreClaim(row.ownerFactionId() == null ? null : plugin.getFactionCache().getById(row.ownerFactionId()),
                         row.lastClaimingPrice());
             }
@@ -543,7 +556,7 @@ public class FDatabaseManager extends EDatabaseManager {
 
     public void saveRegionState(Region region) {
         Integer allianceId = region.getAlliance() == null ? null : region.getAlliance().getId();
-        Integer ownerId = region.getOwner() == null ? null : region.getOwner().getId();
+        Integer ownerId = region.getOwner() == null ? region.getUnreadableOwner() : region.getOwner().getId();
         double lastClaimingPrice = region instanceof ClaimableRegion claimable ? claimable.getLastClaimingPrice() : 0;
         saveRegionState(region.getWorldId(), region.getId(), ownerId, allianceId, lastClaimingPrice);
     }
@@ -728,8 +741,11 @@ public class FDatabaseManager extends EDatabaseManager {
         try {
             Files.createDirectories(unfinished);
             Files.createDirectories(file.getParent());
-            Files.writeString(temporary, content);
-            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            try (FileOutputStream stream = new FileOutputStream(temporary.toFile())) {
+                stream.write(content.getBytes(StandardCharsets.UTF_8));
+                stream.getFD().sync(); // Otherwise a power cut can leave an empty file, even though it was renamed
+            }
+            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

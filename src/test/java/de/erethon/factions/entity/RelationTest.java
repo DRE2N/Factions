@@ -25,6 +25,15 @@ class RelationTest {
     }
 
     @Test
+    void aTownDecidesWhoOfItsAllianceBuildsThere() {
+        assertTrue(Relation.canBuildInTown(true, false, false), "member without an alliance");
+        assertTrue(Relation.canBuildInTown(false, true, true), "authorised ally");
+        assertFalse(Relation.canBuildInTown(false, true, false), "ally");
+        assertFalse(Relation.canBuildInTown(false, false, true), "authorised, but in another alliance by now");
+        assertFalse(Relation.canBuildInTown(false, false, false), "stranger");
+    }
+
+    @Test
     void theAllianceBuildsOnItsOpenLand() {
         assertTrue(Relation.ALLY.canBuildOn(false, true));
         assertFalse(Relation.ENEMY.canBuildOn(false, true));

@@ -514,6 +514,9 @@ cmd:
       shortName: "<dark_purple>Kürzel</dark_purple><dark_gray>:<gray> <arg:0>"
   authorised:
     added: "<green>Du hast der Fraktion <dark_green><arg:0></dark_green> die Erlaubnis <dark_green>erteilt</dark_green>, auf dem Gebiet von <dark_green><arg:1></dark_green> zu bauen."
+    list: "<green>Dürfen auf eurem Gebiet bauen<dark_gray>:<gray> <arg:0>"
+    listEmpty: "<gray>Keine andere Fraktion darf auf eurem Gebiet bauen."
+    listRemove: "<red>Erlaubnis entziehen"
     removed: "<green>Du hast der Fraktion <dark_green><arg:0></dark_green> die Erlaubnis <dark_green>entzogen</dark_green>, auf dem Gebiet von <dark_green><arg:1></dark_green> zu bauen."
   create:
     alreadyPending: "<red>Es gibt bereits eine offene Fraktionserstellung. Bestätige sie mit <green>/f create confirm</green> oder brich sie mit <red>/f create cancel</red> ab."
@@ -589,6 +592,30 @@ cmd:
       price: "<green>Preis<dark_gray>:<gray> <arg:0>"
       type: "<green>Typ<dark_green>:<gray> <arg:0>"
       warValue: "<green>Kriegswert<dark_green>:<gray> <arg:0>"
+    layout:
+      columnMissing: "<red>In der Tabelle fehlt die Spalte <gold><arg:0></gold>."
+      confirm: "<gray>Noch ist nichts geändert. Anwenden mit <gold><arg:0></gold>"
+      done: "<green>Die Regionen sind eingestellt. <gray>Rückgängig mit <gold>/f region layout undo</gold>"
+      fileNotFound: "<red>Im Ordner des Plugins gibt es keine Datei <gold><arg:0></gold>."
+      header: "<dark_green>Zu ändernde Regionen<dark_gray>:<gray> <arg:0>"
+      nothingToUndo: "<red>Es gibt nichts rückgängig zu machen."
+      notReadable: "<red>Die Tabelle ist nicht lesbar: <arg:0>"
+      role:
+        alliance_city: "<green>Allianzstädte, nicht mehr beanspruchbar<dark_gray>:<gray> <arg:0>"
+        claimable: "<green>Beanspruchbar<dark_gray>:<gray> <arg:0>"
+        pve: "<green>PvE, nicht beanspruchbar<dark_gray>:<gray> <arg:0>"
+      running: "<red>Die Regionen werden noch geändert."
+      started: "<yellow><arg:0> Regionen werden geändert..."
+      undone: "<green>Die Regionen sind wieder wie vor der letzten Änderung."
+      untouched:
+        broken: "<red>Zeile nicht verstanden (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        no_land: "<gold>Ohne Land (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        owned: "<gold>Unverändert, gehört einer Fraktion (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        provisional: "<gold>Unverändert, vorläufig (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        role: "<gold>Unverändert, Krieg, Schutzzone oder Dead Lands (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        same: "<gold>Schon eingestellt (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        type: "<red>Unverändert, hat inzwischen einen anderen Typ (<arg:0>)<dark_gray>:<gray> <arg:1>"
+        unknown: "<red>Unbekannte Regionen (<arg:0>)<dark_gray>:<gray> <arg:1>"
     name:
       success: "<green>Der Name von <dark_green><arg:0></dark_green> wurde zu <dark_green><arg:1></dark_green> geändert."
     removeChunk:
@@ -928,6 +955,7 @@ protection:
   cannotRegisterFaction: "<red>Du darfst keine LWC Sicherungen in dem Gebiet von <gold><arg:0></gold> registrieren."
   damageReduced: "<red>Dein Schaden wird um <arg:0>% in dem Gebiet von <gold><arg:1></gold> reduziert!"
   cannotUnleashFaction: "<red>Du darfst keine Tiere in dem Gebiet von <gold><arg:0></gold> ableinen."
+  noHoppers: "<red>Trichter sind deaktiviert"
   noWaypointTravel: "<red>Nicht in Kriegsgebieten"
   warZoneIsClosed: "<red>Während der aktuellen Kriegsphase sind die Kriegsgebiete geschlossen."
 deadLands:
@@ -1077,6 +1105,8 @@ war:
   carrier:
     appeared: "<gold>Ladungsträger vor den Mauern"
     destroyed: "Ladungsträger von <gold><arg:0></gold> vernichtet"
+  loggedOut:
+    killed: "<red>Ausgeloggt von <gold><arg:0></gold> getötet"
   respawn:
     waypoint: "Rückkehr am Wegpunkt in <gold><arg:0></gold>"
     factionHome: "Rückkehr am Fraktionshome"

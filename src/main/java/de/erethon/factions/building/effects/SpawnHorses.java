@@ -81,6 +81,8 @@ public class SpawnHorses extends BuildingEffect {
 
     @Override
     public void remove() {
-        task.cancel();
+        if (task != null) {
+            task.cancel();
+        }
     }
 }

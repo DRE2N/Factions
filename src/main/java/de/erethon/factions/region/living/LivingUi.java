@@ -204,7 +204,7 @@ public final class LivingUi {
         if (reward.xp() > 0) reward(page, next++, "xp", "+" + reward.xp(), tr(player, "xp"));
         if (reward.supplies() > 0) reward(page, next++, "recover", "+" + reward.supplies(), tr(player, "supplies"));
         for (var entry : reward.items().entrySet()) {
-            ItemStack item = next < REWARDS ? ITEMS.computeIfAbsent(entry.getKey(), Contracts::item) : null;
+            ItemStack item = next < REWARDS ? ITEMS.computeIfAbsent(entry.getKey(), id -> Contracts.item(id, 1)) : null;
             if (item != null) reward(page, next++, "gift", entry.getValue() + "×", itemName(player, entry.getKey(), item));
         }
     }

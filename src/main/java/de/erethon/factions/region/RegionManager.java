@@ -16,8 +16,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -55,7 +57,7 @@ public class RegionManager implements Iterable<RegionCache> {
     }
 
     protected void addUnloadedRegionIds(@NotNull File worldFolder) {
-        for (File regionFile : FileUtil.getSubFolders(worldFolder)) {
+        for (File regionFile : FileUtil.getFilesForFolder(worldFolder)) {
             addUnloadedRegionId(regionFile);
         }
     }
@@ -105,6 +107,17 @@ public class RegionManager implements Iterable<RegionCache> {
             loaded += cache.getCache().size();
         }
         FLogger.INFO.log("Loaded " + loaded + " regions");
+        List<String> withoutLand = new ArrayList<>();
+        for (RegionCache cache : caches.values()) {
+            for (Region region : cache) {
+                if (region.getChunks().isEmpty()) {
+                    withoutLand.add(region.getId() + " " + region.getName());
+                }
+            }
+        }
+        if (!withoutLand.isEmpty()) {
+            FLogger.WARN.log("Regions without a single chunk, restore them from a backup or delete them: " + String.join(", ", withoutLand));
+        }
     }
 
     /** Whether there are region files, but not one region came out of them: the world has another UUID, or the files are broken. */
@@ -123,6 +136,11 @@ public class RegionManager implements Iterable<RegionCache> {
             }
         }
         return false;
+    }
+
+    /** Whether every region file became a region. */
+    public boolean isComplete() {
+        return getCachedRegionsAmount() > 0 && unloadedRegionIds.isEmpty();
     }
 
     public void saveAll() {

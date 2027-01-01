@@ -445,7 +445,7 @@ public abstract class FCommand extends ECommand {
     }
 
     protected void assureRegionIsUnowned(@NotNull Region region) {
-        assure(region.getOwner() == null, FMessage.ERROR_REGION_ALREADY_CLAIMED);
+        assure(region.getOwner() == null && region.getUnreadableOwner() == null, FMessage.ERROR_REGION_ALREADY_CLAIMED);
     }
 
     protected void assureRegionIsClaimable(@NotNull Region region) {

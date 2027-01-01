@@ -209,7 +209,9 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
 
     private String serialize() {
         config.set("alliance", alliance == null ? null : alliance.getId());
-        config.set("faction", faction == null ? null : faction.getId());
+        if (faction != null || !plugin.getFactionCache().isUnreadable(config.getInt("faction", -1))) {
+            config.set("faction", faction == null ? null : faction.getId());
+        }
         config.set("lastName", lastName);
         config.set("title", title);
         config.set("bypass", bypass);

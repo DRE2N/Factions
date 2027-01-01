@@ -11,6 +11,7 @@ import java.util.HashMap;
 public class IncreaseResourceStorage extends BuildingEffect {
 
     private final HashMap<Resource, Integer> storageIncrease = new HashMap<>();
+    private boolean applied; // Other effects can turn this one off and on, and the limits would add up
 
     public IncreaseResourceStorage(@NotNull BuildingEffectData data, BuildSite site) {
         super(data, site);
@@ -22,6 +23,10 @@ public class IncreaseResourceStorage extends BuildingEffect {
 
     @Override
     public void apply() {
+        if (applied) {
+            return;
+        }
+        applied = true;
         for (HashMap.Entry<Resource, Integer> entry : storageIncrease.entrySet()) {
             faction.getStorage().increaseResourceLimit(entry.getKey(), entry.getValue());
         }
@@ -29,6 +34,10 @@ public class IncreaseResourceStorage extends BuildingEffect {
 
     @Override
     public void remove() {
+        if (!applied) {
+            return;
+        }
+        applied = false;
         for (HashMap.Entry<Resource, Integer> entry : storageIncrease.entrySet()) {
             faction.getStorage().decreaseResourceLimit(entry.getKey(), entry.getValue());
         }

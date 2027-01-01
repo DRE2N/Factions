@@ -13,6 +13,7 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FUtil;
 import de.erethon.factions.util.IntRange;
+import de.erethon.factions.util.Visuals;
 import io.papermc.paper.math.Position;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -42,6 +43,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.NumberConversions;
 import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.AxisAngle4f;
@@ -92,6 +94,8 @@ public class BuildSite extends YamlConfiguration {
     private boolean active;
     private boolean hasTicket = false;
     private boolean isBusy = false;
+    /** Nothing may bring a removed site back, such as a count of its blocks that is still running. */
+    private boolean removed = false;
     private boolean changedWhileBusy = false;
     /** How much of its resource inputs the site got this payday, from 0 to 1. */
     private double inputShare = 1;
@@ -155,6 +159,9 @@ public class BuildSite extends YamlConfiguration {
         } catch (IOException e) {
             FLogger.WARN.log("Failed to save new build site " + uuid + ": " + e.getMessage());
         }
+        if (region.getOwner() != null) {
+            region.getOwner().saveData(); // Sites nobody has on record are removed with the next start
+        }
     }
 
     public BuildSite(File file) {
@@ -168,7 +175,7 @@ public class BuildSite extends YamlConfiguration {
 
     public void updateHolo() {
         // Until the entities of the chunk are loaded, the displays would look missing and be spawned twice.
-        if (interactive == null || !isLoaded(interactive) || !interactive.getChunk().isEntitiesLoaded()) {
+        if (removed || interactive == null || !isLoaded(interactive) || !interactive.getChunk().isEntitiesLoaded()) {
             return;
         }
         // Two displays: the tiles of the panel, and in front of them the text (see BuildSitePanel).
@@ -453,6 +460,12 @@ public class BuildSite extends YamlConfiguration {
         double maxX = Math.max(corner.getX(), otherCorner.getX());
         double maxY = Math.max(corner.getY(), otherCorner.getY());
         double maxZ = Math.max(corner.getZ(), otherCorner.getZ());
+        if (!Visuals.wantsParticles(player)) {
+            if (player.getWorld() == world) {
+                Visuals.box(player, "site:" + uuid, new Vector(minX, minY, minZ), new Vector(maxX, maxY, maxZ), Material.LIGHT_BLUE_CONCRETE, 0.1f, 15);
+            }
+            return;
+        }
         Particle.DustOptions dust = new Particle.DustOptions(Color.AQUA, 1.2f);
         for (double x = minX; x <= maxX; x += 1) {
             for (double y = minY; y <= maxY; y += 1) {
@@ -477,6 +490,9 @@ public class BuildSite extends YamlConfiguration {
 
 
     public void finishBuilding() {
+        if (removed) {
+            return;
+        }
         this.buildingEffects.clear();
         FLogger.BUILDING.detail("Finishing building " + building.getId() + " for faction " + (getFaction() != null ? getFaction().getName() : "N/A") + " in region " + region.getName() + ". Instantiating effects.");
 
@@ -533,6 +549,53 @@ public class BuildSite extends YamlConfiguration {
         owner.getTickingBuildingEffects().removeAll(toRemove);
     }
 
+    /**
+     * Ends the site for good: its effects, tickets, holograms and its state in the database. The blocks stay.
+     *
+     * @param owner gets what is left in the buffers, null if there is nobody anymore
+     */
+    public void remove(@Nullable Faction owner) {
+        if (removed) {
+            return;
+        }
+        removed = true;
+        Set<AddHousing> homes = new HashSet<>();
+        for (BuildingEffect effect : buildingEffects) {
+            if (effect instanceof AddHousing housing && (finished || state == BuildSiteState.DAMAGED)) {
+                homes.add(housing);
+            }
+        }
+        dropEffects();
+        buildingManager.getBuildingTickets().remove(this);
+        region.getBuildSites().remove(this);
+        if (owner != null) {
+            owner.getFactionBuildings().remove(this);
+            if (plugin.getFactionCache().getById(owner.getId()) == owner) {
+                homes.forEach(housing -> owner.getEconomy().homesLost(housing.getLevel(), housing.getAmount()));
+                storeBuffers(owner);
+                owner.saveData();
+            }
+        }
+        inputBuffer.clear();
+        outputBuffer.clear();
+        plugin.getBuildSiteCache().remove(this);
+        plugin.getDatabaseManager().deleteBuildSite(uuid);
+        FLogger.BUILDING.log("Removed building site " + uuid + " (" + building.getId() + ") in region " + region.getId()
+                + (owner == null ? "" : " of faction " + owner.getId()));
+    }
+
+    /** Puts everything the town takes as a delivery into its storage, as far as there is room. */
+    private void storeBuffers(Faction owner) {
+        List<ItemStack> items = new ArrayList<>(inputBuffer);
+        items.addAll(outputBuffer);
+        plugin.getEconomyRules().deliveries().forEach((resource, delivery) -> {
+            int amount = items.stream().filter(delivery::accepts).mapToInt(ItemStack::getAmount).sum();
+            if (amount >= delivery.itemsPerUnit()) {
+                owner.getStorage().addResource(resource, amount / delivery.itemsPerUnit());
+            }
+        });
+    }
+
     public void blockPlaced(Player player, Cancellable event) { // Only schedule a new update after x number of blocks have been changed.
         blockChangeCounter++;
         if (blockChangeCounter >= 5) {
@@ -565,6 +628,9 @@ public class BuildSite extends YamlConfiguration {
 
     /** Counts the blocks of the site again. Changes that come in while that happens are counted right after it. */
     public void scheduleProgressUpdate() {
+        if (removed) {
+            return;
+        }
         if (isBusy) {
             changedWhileBusy = true;
             return;
@@ -597,6 +663,9 @@ public class BuildSite extends YamlConfiguration {
      * as a large site has several hundred thousand blocks.
      */
     public void checkProgress() {
+        if (removed) {
+            return;
+        }
         isBusy = true;
         changedWhileBusy = false;
         World world = corner.getWorld();
@@ -617,6 +686,9 @@ public class BuildSite extends YamlConfiguration {
             }
         }, background).whenCompleteAsync((done, error) -> {
             isBusy = false;
+            if (removed) {
+                return;
+            }
             try {
                 if (error != null) {
                     throw new IllegalStateException("The blocks could not be counted", error);
@@ -1330,6 +1402,7 @@ public class BuildSite extends YamlConfiguration {
         } else if (isSameBlock(chest.getLocation(), outputChestLocation)) {
             pushOutputBufferToChest();
         }
+        saveBuffers();
     }
 
     /** Called when a player closes one of the chests. */
@@ -1337,6 +1410,12 @@ public class BuildSite extends YamlConfiguration {
         if (isSameBlock(chest.getLocation(), inputChestLocation)) {
             syncInputChestToBuffer();
         }
+        saveBuffers();
+    }
+
+    /** What a player has taken or put in must not be there twice or gone after a crash. */
+    private void saveBuffers() {
+        plugin.getPendingSaves().soon(this, this::saveQuietly);
     }
 
     //
@@ -1797,7 +1876,7 @@ public class BuildSite extends YamlConfiguration {
         if ((state == BuildSiteState.READY_FOR_REVIEW || state == BuildSiteState.DENIED) && !buildingManager.getBuildingTickets().contains(this)) {
             buildingManager.getBuildingTickets().add(this);
         }
-        undoLoadedEffects();
+        dropEffects(); // Sites are loaded twice at startup, so whatever the first load applied has to go before it is applied again
         if (building != null && building.getEffects() != null) {
             for (BuildingEffectData data : getConfiguredEffects()) {
                 try {
@@ -1831,8 +1910,8 @@ public class BuildSite extends YamlConfiguration {
                 + ", destroyed=" + isDestroyed() + ") with " + buildingEffects.size() + " effects");
     }
 
-    /** Sites are loaded twice at startup, so whatever the first load applied has to go before it is applied again. */
-    private void undoLoadedEffects() {
+    /** Damaged sites still know their effects, but those do nothing anymore. */
+    private void dropEffects() {
         for (BuildingEffect effect : buildingEffects) {
             if (active) {
                 effect.remove();
@@ -1849,6 +1928,9 @@ public class BuildSite extends YamlConfiguration {
     }
 
     public void save() throws IOException {
+        if (removed) {
+            return;
+        }
         set("progressHoloUUID", progressHoloUUID == null ? null : progressHoloUUID.toString());
         set("panelTextUUID", panelTextUUID == null ? null : panelTextUUID.toString());
         set("hologramInteractionUUID", hologramInteractionUUID == null ? null : hologramInteractionUUID.toString());

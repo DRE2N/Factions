@@ -13,7 +13,7 @@ public enum Relation {
 
     /**
      * Both parties are part of the same alliance, but are either in separate factions or none.
-     * If both parties are in separate factions, they've authorised each other to build on the opposing territories.
+     * If both parties are in separate factions, the other one has authorised the first to build on its territory.
      */
     ALLY(true, false, NamedTextColor.DARK_PURPLE),
     /**
@@ -79,14 +79,22 @@ public enum Relation {
     }
 
     /**
-     * Whether the entity may build on the land. A town belongs to its members alone. On land without a town, a mercenary
+     * Whether the entity may build on the land. A town belongs to its members and to those of its alliance it has authorised. On land without a town, a mercenary
      * builds where their own alliance lets them, not where the hiring one would.
      */
     public static boolean canBuildOn(@NotNull FEntity entity, @NotNull FEntity land) {
         if (land.hasFaction()) {
-            return entity.getFaction() == land.getFaction();
+            Faction town = land.getFaction();
+            Faction builder = entity.getFaction();
+            return canBuildInTown(builder == town, entity.hasAlliance() && entity.getAlliance() == town.getAlliance(),
+                    builder != null && town.isAuthorisedBuilder(builder));
         }
         return getRelation(entity, land, entity.getAlliance(), land.getAlliance()).canBuildOn(land.hasFaction(), entity.hasAlliance());
+    }
+
+    /** What a town has allowed another ends as soon as they are not in the same alliance anymore. */
+    static boolean canBuildInTown(boolean member, boolean sameAlliance, boolean authorised) {
+        return member || sameAlliance && authorised;
     }
 
     private static @NotNull Relation getRelation(FEntity entity, FEntity other, Alliance alliance, Alliance allianceOther) {
@@ -110,6 +118,6 @@ public enum Relation {
         if (faction == factionOther) {
             return FACTION;
         }
-        return faction.isAuthorisedBuilder(factionOther) ? ALLY : PROTECTED_ALLY;
+        return factionOther.isAuthorisedBuilder(faction) ? ALLY : PROTECTED_ALLY;
     }
 }

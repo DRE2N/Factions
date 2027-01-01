@@ -27,8 +27,11 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 
 /**
  * @author Fyreum
@@ -38,6 +41,8 @@ public class FactionCache extends FEntityCache<Faction> {
     final Factions plugin = Factions.get();
 
     private BukkitTask kickTask;
+    /** Factions that are in the database but could not be loaded. Nothing that belongs to them may be given away. */
+    private final Set<Integer> unreadable = ConcurrentHashMap.newKeySet();
 
     public FactionCache(@NotNull File folder) {
         super(folder, false);
@@ -69,6 +74,9 @@ public class FactionCache extends FEntityCache<Faction> {
     protected void removeFaction(@NotNull Faction faction) {
         cache.remove(faction.getId());
         plugin.getDatabaseManager().deleteFaction(faction.getId());
+        for (Faction other : cache.values()) {
+            other.forget(faction);
+        }
     }
 
     /**
@@ -145,18 +153,30 @@ public class FactionCache extends FEntityCache<Faction> {
     @Override
     public void loadAll() {
         cache.clear();
+        unreadable.clear();
         for (FStateDao.EntityState row : plugin.getDatabaseManager().loadFactions()) {
             try {
                 Faction faction = new Faction(row);
                 cache.put(faction.getId(), faction);
             } catch (Exception e) {
-                FLogger.ERROR.log("Couldn't load faction '" + row.id() + "' from database: " + e.getMessage());
-                e.printStackTrace();
+                reportUnreadable(row.id(), row.name(), e);
             }
         }
-        plugin.getBuildSiteCache().preload(() -> cache.values().forEach(Faction::load));
+        plugin.getBuildSiteCache().preload(() -> List.copyOf(cache.values()).forEach(faction -> {
+            try {
+                faction.load();
+            } catch (Exception e) {
+                cache.remove(faction.getId());
+                reportUnreadable(faction.getId(), faction.getName(), e);
+            }
+        }));
         ensureEconomyAccounts();
         FLogger.INFO.log("Loaded " + cache.size() + " factions");
+    }
+
+    private void reportUnreadable(int id, String name, Exception e) {
+        unreadable.add(id);
+        plugin.getLogger().log(Level.SEVERE, "Faction " + id + " (" + name + ") could not be loaded. Its data in f_factions is kept, and it is back after a restart once that is repaired.", e);
     }
 
     public void ensureEconomyAccounts() {
@@ -172,6 +192,15 @@ public class FactionCache extends FEntityCache<Faction> {
     }
 
     /* Getters */
+
+    /** Whether every faction of the database was loaded. */
+    public boolean isComplete() {
+        return unreadable.isEmpty();
+    }
+
+    public boolean isUnreadable(int id) {
+        return unreadable.contains(id);
+    }
 
     public @Nullable BukkitTask getKickTask() {
         return kickTask;

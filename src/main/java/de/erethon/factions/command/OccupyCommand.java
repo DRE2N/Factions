@@ -31,7 +31,7 @@ public class OccupyCommand extends FCommand {
         assure(fPlayer.getAlliance().getTemporaryRegions().contains(region), FMessage.ERROR_REGION_IS_NOT_OCCUPIABLE, region.getName());
         assure(region instanceof ClaimableRegion, FMessage.ERROR_REGION_IS_NOT_CLAIMABLE);
         ClaimableRegion claimable = (ClaimableRegion) region;
-        assure(claimable.getOwner() == null, FMessage.ERROR_REGION_ALREADY_OCCUPIED, region.getName());
+        assure(claimable.getOwner() == null && claimable.getUnreadableOwner() == null, FMessage.ERROR_REGION_ALREADY_OCCUPIED, region.getName());
         assure(faction.getOccupiedRegion() == null, FMessage.ERROR_FACTION_ALREADY_OCCUPIED_REGION, faction.getOccupiedRegion().getName());
         claimable.setOwner(faction);
         faction.setOccupiedRegion(region);

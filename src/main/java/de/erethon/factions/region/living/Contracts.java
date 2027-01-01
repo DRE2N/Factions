@@ -229,6 +229,13 @@ public final class Contracts {
                 .filter(contract -> contract.region() != region || !wanted.contains(contract.recipe())).toList());
     }
 
+    /** Takes everything that had to be done in a region off the boards. Letters still arrive, as the board there stays. */
+    void regionGone(int region) {
+        written.replaceAll((key, contracts) -> contracts.stream()
+                .filter(contract -> contract.region() != region || contract.task() == Contract.Task.DELIVER).toList());
+        if (hotspot != null && hotspot.contract().region() == region) hotspot = null;
+    }
+
     // For players
 
     private static @Nullable UUID character(Player player) {
@@ -334,7 +341,7 @@ public final class Contracts {
         QPlayer online = QuestsXL.get().getDatabaseManager().getCurrentPlayer(player);
         if (reward.xp() > 0 && online != null && online.giveExperience("xp_character", reward.xp())) given.add(LivingRegions.text("reward.xp", Component.text(reward.xp())));
         reward.items().forEach((id, amount) -> {
-            ItemStack stack = item(id);
+            ItemStack stack = item(id, Mercenaries.level(player));
             if (stack == null) {
                 FLogger.ERROR.log("living.yml: contracts give " + id + ", but there is no such item.");
                 return;
@@ -366,13 +373,13 @@ public final class Contracts {
         return added;
     }
 
-    static @Nullable ItemStack item(@NotNull String id) {
+    static @Nullable ItemStack item(@NotNull String id, int level) {
         if (id.startsWith("minecraft:") || !id.contains(":")) {
             Material material = Material.matchMaterial(id);
             return material == null || !material.isItem() ? null : new ItemStack(material);
         }
         HItem item = Bukkit.getPluginManager().isPluginEnabled("Hephaestus") ? Hephaestus.getItem(id) : null;
-        return item == null ? null : item.rollRandomStack().getBukkitStack();
+        return item == null ? null : item.rollRandomStack(level, level).getBukkitStack();
     }
 
     private static long experience(Player player, double share) {

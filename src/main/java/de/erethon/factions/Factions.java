@@ -238,6 +238,7 @@ public final class Factions extends EPlugin {
     private FPlayerListener fPlayerListener;
     private UIFactionsListener uiFactionsListener;
     private WarListener warListener;
+    private de.erethon.factions.loggedout.LoggedOutPlayers loggedOutPlayers;
 
     /* Web */
     private RegionHttpServer regionHttpServer;
@@ -282,6 +283,7 @@ public final class Factions extends EPlugin {
                 getLogger().severe("The economy did not answer in time, so somebody may have paid for something they did not get.");
             }
         });
+        shutDown("logged out players", loggedOutPlayers, de.erethon.factions.loggedout.LoggedOutPlayers::shutdown);
         shutDown("payday", taxManager, TaxManager::shutdown);
         shutDown("war campaign", warCampaign, de.erethon.factions.war.campaign.WarCampaign::saveState);
         shutDown("meta scheduler", metaScheduler, de.erethon.factions.meta.MetaScheduler::shutdown);
@@ -390,6 +392,7 @@ public final class Factions extends EPlugin {
         loadObjectives();
         loadGearNormalization();
         loadEconomyRules();
+        buildSiteCache.removeOrphaned(); // Needs to know which of the items left in them a town takes
         loadTownCharters();
         loadWinnersQuarter();
         loadHome();
@@ -689,6 +692,7 @@ public final class Factions extends EPlugin {
             FLogger.WARN.log("war/economy.yml: " + problem + " This is used until the file is changed.");
         }
         economyRules = writtenEconomyRules.withDepotPrices(cheapest);
+        de.erethon.factions.economy.resource.Resource.hide(economyRules.hiddenResources());
     }
 
     public @NotNull java.util.Map<org.bukkit.Material, Double> depotPrices() {
@@ -990,6 +994,9 @@ public final class Factions extends EPlugin {
         if (Aergia.inst().getDiscordConfig().isEnabled()) {
             register(discordBotListener = new DiscordBotListener());
         }
+        register(new de.erethon.factions.region.protection.NoHoppers(this));
+        register(loggedOutPlayers = new de.erethon.factions.loggedout.LoggedOutPlayers(this));
+        loggedOutPlayers.start();
         register(entityProtectionListener = new EntityProtectionListener());
         de.erethon.factions.region.protection.PlayerCombatRule.register();
         register(fPlayerListener = new FPlayerListener());
@@ -1466,6 +1473,10 @@ public final class Factions extends EPlugin {
 
     public @NotNull UIFactionsListener getUIFactionsListener() {
         return uiFactionsListener;
+    }
+
+    public @NotNull de.erethon.factions.loggedout.LoggedOutPlayers getLoggedOutPlayers() {
+        return loggedOutPlayers;
     }
 
     public @NotNull WarListener getWarListener() {

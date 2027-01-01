@@ -14,11 +14,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * @author Fyreum
@@ -35,6 +38,8 @@ public abstract class FLegalEntity extends EConfig implements FEntity {
     protected String description;
     protected final Map<String, FactionAttribute> attributes = new HashMap<>();
     protected final Map<FPolicy, Boolean> policies = new HashMap<>(); // boolean == forced by war
+    /** By key, the ids of entities whose own state cannot be read. They are saved again, so that they are not lost before that is repaired. */
+    private final Map<String, List<Integer>> unreadable = new HashMap<>();
 
     public FLegalEntity(@NotNull File file, int id, @NotNull String name, @Nullable String description) {
         this(file, id, UUID.randomUUID(), name, description);
@@ -114,7 +119,11 @@ public abstract class FLegalEntity extends EConfig implements FEntity {
     }
 
     protected void saveEntities(@NotNull String key, @NotNull Collection<? extends FLegalEntity> entities) {
-        config.set(key, entities.stream().map(FLegalEntity::getId).toList());
+        config.set(key, Stream.concat(entities.stream().map(FLegalEntity::getId), unreadable.getOrDefault(key, List.of()).stream()).distinct().toList());
+    }
+
+    protected void keepUnreadable(@NotNull String key, int id) {
+        unreadable.computeIfAbsent(key, ignored -> new ArrayList<>()).add(id);
     }
 
     /* Abstracts */

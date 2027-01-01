@@ -60,7 +60,7 @@ public final class RegionClaims {
         if (!(region instanceof ClaimableRegion) || !region.getType().isAllowsBuilding()) {
             return FMessage.ERROR_REGION_IS_NOT_CLAIMABLE.message();
         }
-        if (region.getOwner() != null) {
+        if (region.getOwner() != null || region.getUnreadableOwner() != null) {
             return FMessage.ERROR_REGION_ALREADY_CLAIMED.message();
         }
         if (region.getAlliance() != fPlayer.getAlliance()) {

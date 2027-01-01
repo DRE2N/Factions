@@ -55,7 +55,8 @@ public interface FStateDao {
     @SqlUpdate("DELETE FROM f_factions WHERE faction_id = :id")
     void deleteFaction(@Bind("id") int id);
 
-    @SqlQuery("SELECT COALESCE(MAX(faction_id), -1) + 1 FROM f_factions")
+    /** Never an id that was used before, as it may still be on record somewhere. */
+    @SqlQuery("SELECT GREATEST(nextval('f_faction_id_seq'), (SELECT COALESCE(MAX(faction_id), -1) + 1 FROM f_factions))")
     int getNextFactionId();
 
     @SqlQuery("SELECT alliance_id AS id, uuid, name, description, state FROM f_alliance_state WHERE alliance_id = :id")

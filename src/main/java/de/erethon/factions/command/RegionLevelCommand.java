@@ -53,6 +53,7 @@ public class RegionLevelCommand extends FCommand {
             return;
         }
         pveRegion.setMinMaxLevel(minLevel, maxLevel);
+        pveRegion.saveData();
         MessageUtil.sendMessage(sender, "<green>Du hast das Level der Region auf " + minLevel + " - " + maxLevel + " gesetzt.");
     }
 

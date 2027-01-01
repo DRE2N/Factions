@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -24,6 +25,7 @@ public class ClaimableRegion extends Region {
     private final Set<BuildSite> buildSites = new HashSet<>();
     private double lastClaimingPrice;
     private Faction owner;
+    private @Nullable Integer unreadableOwner;
 
     protected ClaimableRegion(@NotNull RegionCache regionCache, @NotNull File file, int id, @NotNull String name, @Nullable String description) {
         super(regionCache, file, id, name, description);
@@ -82,6 +84,16 @@ public class ClaimableRegion extends Region {
         this.lastClaimingPrice = lastClaimingPrice;
     }
 
+    /** The region belongs to a faction that could not be loaded, and nobody else may have it until that is repaired. */
+    public void restoreUnreadableOwner(int factionId) {
+        this.unreadableOwner = factionId;
+    }
+
+    @Override
+    public @Nullable Integer getUnreadableOwner() {
+        return unreadableOwner;
+    }
+
     public @Nullable Faction getOwner() {
         return owner;
     }
@@ -99,8 +111,14 @@ public class ClaimableRegion extends Region {
         return isOwned() ? owner.getName(true) : FMessage.GENERAL_WILDERNESS.getMessage() + (getAlliance() == null ? "" : " (" + getAlliance().getName(true) + ")");
     }
 
+    /** The buildings of the last owner end with their claim. */
     public void setOwner(@Nullable Faction owner) {
+        Faction last = this.owner;
+        if (last != null && last != owner) {
+            List.copyOf(buildSites).forEach(site -> site.remove(last));
+        }
         this.owner = owner;
+        this.unreadableOwner = null;
         plugin.invalidateTerrainSimulation();
         plugin.getDatabaseManager().saveRegionState(this);
     }

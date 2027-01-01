@@ -174,7 +174,8 @@ public final class LivingRegions implements Listener {
 
     public boolean isActive(@Nullable Region region) {
         State state = region == null || !config.enabled() ? null : states.get(region.getId());
-        return state != null && state.active;
+        // Whoever owns land does not share it with the enemies of the region
+        return state != null && state.active && !region.isOwned();
     }
 
     public double threatValue(@NotNull Region region) {
@@ -194,7 +195,7 @@ public final class LivingRegions implements Listener {
     public @NotNull List<Region> activeRegions() {
         if (!config.enabled()) return List.of();
         return states.entrySet().stream().filter(entry -> entry.getValue().active).map(entry -> plugin.getRegionManager().getRegionById(entry.getKey()))
-                .filter(java.util.Objects::nonNull).toList();
+                .filter(region -> region != null && !region.isOwned()).toList();
     }
 
     public @NotNull Collection<Leader> leaders() {
@@ -254,6 +255,7 @@ public final class LivingRegions implements Listener {
 
     private void minute() {
         if (!config.enabled()) return;
+        leaveUnsuitable();
         long today = LocalDate.now(FUtil.ZONE_ID).toEpochDay();
         if (day != today) {
             boolean first = day == 0;
@@ -270,6 +272,23 @@ public final class LivingRegions implements Listener {
         if (!Bukkit.getOnlinePlayers().isEmpty()) passMinute();
         if (++minutes % 60 == 0) settleInfluence();
         if (minutes % 5 == 0) save();
+    }
+
+    /** A region can become land for factions during the day. Its leader and its contracts go then, as nobody could reach them anymore. */
+    private void leaveUnsuitable() {
+        boolean left = false;
+        for (Map.Entry<Integer, State> entry : states.entrySet()) {
+            Region region = entry.getValue().active ? plugin.getRegionManager().getRegionById(entry.getKey()) : null;
+            if (region == null || isSuitable(region)) continue;
+            entry.getValue().active = false;
+            Leader leader = leaderIn(region.getId());
+            if (leader != null) leaders.remove(leader.id());
+            contracts.regionGone(region.getId());
+            left = true;
+        }
+        if (!left) return;
+        contracts.boards().update();
+        save();
     }
 
     private void passMinute() {
@@ -713,7 +732,7 @@ public final class LivingRegions implements Listener {
                 Leader leader = leaderIn(region.getId());
                 if (run.leader() != 0) leaderHeld.add(run.site());
                 if (leader != null) leader.hold();
-                else if (tryNewLeader(region) != null) tell(present(event), "leader.appeared", Component.text(leaderIn(region.getId()).name()), Component.text(region.getName(true)));
+                else if (isActive(region) && tryNewLeader(region) != null) tell(present(event), "leader.appeared", Component.text(leaderIn(region.getId()).name()), Component.text(region.getName(true)));
             }
             default -> { }
         }

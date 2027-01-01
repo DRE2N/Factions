@@ -47,6 +47,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -142,8 +143,11 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         super(new File(Factions.FACTIONS, row.id() + ".yml"), row.id(), row.uuid(), row.name(), row.description());
         try {
             config.loadFromString(row.state());
-        } catch (Exception e) {
-            FLogger.ERROR.log("Failed to load faction DB state for '" + row.id() + "': " + e.getMessage());
+        } catch (InvalidConfigurationException e) {
+            throw new IllegalArgumentException("its state is not valid YAML: " + e.getMessage(), e);
+        }
+        if (config.getKeys(false).isEmpty()) {
+            throw new IllegalArgumentException("its state is empty");
         }
     }
 
@@ -402,6 +406,9 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
             Region region = plugin.getRegionManager().getRegionById(regionId);
             if (region == null) {
                 FLogger.ERROR.log("Unknown region ID in faction '" + id + "' found: " + regionId);
+                if (isUnreadableRegion(regionId)) {
+                    keepUnreadable("regions", regionId);
+                }
                 continue;
             }
             this.regions.add(region);
@@ -430,6 +437,9 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
                 continue;
             }
             this.authorisedBuilders.add(faction);
+        }
+        for (String key : List.of("authorisedBuilders", "adjacentFactions")) {
+            config.getIntegerList(key).stream().filter(plugin.getFactionCache()::isUnreadable).forEach(factionId -> keepUnreadable(key, factionId));
         }
         for (int factionId : config.getIntegerList("adjacentFactions")) {
             Faction faction = plugin.getFactionCache().getById(factionId);
@@ -497,8 +507,12 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         config.set("mods", mods.serialize());
         config.set("members", members.serialize());
         saveEntities("regions", regions);
-        config.set("coreRegion", coreRegion == null ? null : coreRegion.getId());
-        config.set("occupiedRegion", occupiedRegion == null ? null : occupiedRegion.getId());
+        if (coreRegion != null || !isUnreadableRegion(config.getInt("coreRegion", -1))) {
+            config.set("coreRegion", coreRegion == null ? null : coreRegion.getId());
+        }
+        if (occupiedRegion != null || !isUnreadableRegion(config.getInt("occupiedRegion", -1))) {
+            config.set("occupiedRegion", occupiedRegion == null ? null : occupiedRegion.getId());
+        }
         config.set("home", fHome);
         config.set("currentTaxDebt", currentTaxDebt);
         config.set("flag", flag);
@@ -531,6 +545,10 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         config.set("buildSites", buildSiteUUIDs);
         config.set("discordChannelId", discordTextChannelId);
         config.set("discordRoleId", discordRoleId);
+    }
+
+    private boolean isUnreadableRegion(int regionId) {
+        return plugin.getRegionManager().getUnloadedRegionIds().contains(regionId);
     }
 
     public void spawnNPC() {
@@ -829,20 +847,28 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         saveData();
     }
 
+    /** Called for everybody else when a faction disbands, so that nobody has it on record anymore. */
+    void forget(@NotNull Faction disbanded) {
+        if (authorisedBuilders.remove(disbanded) | adjacentFactions.remove(disbanded)) {
+            saveData();
+        }
+    }
+
     public @NotNull Set<Faction> getAuthorisedBuilders() {
         return authorisedBuilders;
     }
 
+    /** Whether the faction may build on the land of this one. */
     public boolean isAuthorisedBuilder(@NotNull Faction faction) {
         return authorisedBuilders.contains(faction);
     }
 
     public boolean toggleAuthorisedBuilder(@NotNull Faction faction) {
-        if (faction.isAuthorisedBuilder(faction)) {
-            faction.removeAuthorisedBuilder(faction);
+        if (isAuthorisedBuilder(faction)) {
+            removeAuthorisedBuilder(faction);
             return false;
         } else {
-            faction.addAuthorisedBuilder(faction);
+            addAuthorisedBuilder(faction);
             return true;
         }
     }
@@ -854,8 +880,8 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         if (!authorisedBuilders.add(faction)) {
             return;
         }
-        sendMessage(FMessage.FACTION_INFO_ADDED_BUILDER_AUTHORITY.message(faction.getDisplayShortName()));
-        faction.sendMessage(FMessage.FACTION_INFO_ADDED_BUILDER_AUTHORITY_OTHER.message(getDisplayShortName()));
+        sendMessage(FMessage.FACTION_INFO_ADDED_BUILDER_AUTHORITY_OTHER.message(faction.getDisplayShortName()));
+        faction.sendMessage(FMessage.FACTION_INFO_ADDED_BUILDER_AUTHORITY.message(getDisplayShortName()));
         saveData();
     }
 
@@ -863,8 +889,8 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
         if (!authorisedBuilders.remove(faction)) {
             return;
         }
-        sendMessage(FMessage.FACTION_INFO_ADDED_BUILDER_AUTHORITY.message(faction.getDisplayShortName()));
-        faction.sendMessage(FMessage.FACTION_INFO_ADDED_BUILDER_AUTHORITY_OTHER.message(getDisplayShortName()));
+        sendMessage(FMessage.FACTION_INFO_REMOVED_BUILDER_AUTHORITY_OTHER.message(faction.getDisplayShortName()));
+        faction.sendMessage(FMessage.FACTION_INFO_REMOVED_BUILDER_AUTHORITY.message(getDisplayShortName()));
         saveData();
     }
 
@@ -883,6 +909,11 @@ public class Faction extends FLegalEntity implements ShortableNamed, PollContain
 
     public @NotNull Set<BuildSite> getFactionBuildings() {
         return buildSites;
+    }
+
+    /** Ids of the sites that could not be loaded. */
+    public @NotNull List<String> getUnloadedBuildSites() {
+        return unloadedBuildSites;
     }
 
     public boolean hasBuilding(@NotNull Building building) {

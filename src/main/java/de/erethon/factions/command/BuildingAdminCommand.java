@@ -1,6 +1,7 @@
 package de.erethon.factions.command;
 
 import de.erethon.factions.Factions;
+import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.building.BuildSiteCache;
 import de.erethon.factions.building.Building;
 import de.erethon.factions.building.BuildingManager;
@@ -9,6 +10,8 @@ import de.erethon.factions.faction.Faction;
 import de.erethon.factions.player.FPlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
 
 public class BuildingAdminCommand extends FCommand {
 
@@ -61,7 +64,11 @@ public class BuildingAdminCommand extends FCommand {
                 fPlayer.sendMessage("Building not found.");
                 return;
             }
-            cache.get(fPlayer.getPlayer().getWorld(), fPlayer.getPlayer().getChunk().getChunkKey()).removeIf(b -> b.getBuilding().equals(building));
+            for (BuildSite site : List.copyOf(cache.get(fPlayer.getPlayer().getWorld(), fPlayer.getPlayer().getChunk().getChunkKey()))) {
+                if (site.getBuilding().equals(building)) {
+                    site.remove(site.getRegion().getOwner());
+                }
+            }
             fPlayer.sendMessage("Building " + building.getId() + " removed.");
         }
     }

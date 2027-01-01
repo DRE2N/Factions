@@ -5,6 +5,7 @@ import de.erethon.factions.building.BuildingEffect;
 import de.erethon.factions.building.BuildingEffectData;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.war.landsturm.Mercenaries;
 import de.erethon.hephaestus.Hephaestus;
 import de.erethon.hephaestus.items.HItem;
 import de.erethon.hephaestus.items.HItemLibrary;
@@ -46,11 +47,12 @@ public class AdditionalEntityDrops extends BuildingEffect {
             return;
         }
         double chance = random.nextDouble();
+        int level = Mercenaries.level(event.getEntity().getKiller() == null ? player.getPlayer() : event.getEntity().getKiller());
         for (Map.Entry<HItem, Integer> entry : drops.keySet()) {
             HItem item = entry.getKey();
             int amount = entry.getValue();
             if (chance < (double) drops.get(entry) / 100) {
-                ItemStack drop = item.rollRandomStack().getBukkitStack();
+                ItemStack drop = item.rollRandomStack(level, level).getBukkitStack();
                 drop.setAmount(amount);
                 event.getDrops().add(drop);
             }

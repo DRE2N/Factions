@@ -46,6 +46,8 @@ public class RegionalWarTracker {
     private final Map<Integer, Map<String, Integer>> factionContributions = new HashMap<>();
     private final Set<Player> crystalCarriers = new HashSet<>();
     private Faction operatingFaction;
+    /** The id of an operating faction that could not be loaded, so it is not lost with the next save. */
+    private @Nullable Integer unreadableOperator;
     private int regionValue = DEFAULT_REGION_VALUE;
     private WarObjectiveTier tier;
     private Location waypointSpawn;
@@ -79,7 +81,7 @@ public class RegionalWarTracker {
         }
         this.tier = WarObjectiveTier.getByName(config.getString("tier", ""));
         this.waypointSpawn = config.getLocation("waypointSpawn");
-        this.operatingFaction = plugin.getFactionCache().getById(config.getInt("operatingFaction", -1));
+        loadOperatingFaction(config);
         this.repairSupplies = config.getInt("repairSupplies", repairSupplies);
         ConfigurationSection upgradesSection = config.getConfigurationSection("upgrades");
         if (upgradesSection != null) {
@@ -125,6 +127,12 @@ public class RegionalWarTracker {
         loadDatabaseState();
     }
 
+    private void loadOperatingFaction(ConfigurationSection config) {
+        int id = config.getInt("operatingFaction", -1);
+        this.operatingFaction = plugin.getFactionCache().getById(id);
+        this.unreadableOperator = plugin.getFactionCache().isUnreadable(id) ? id : null;
+    }
+
     private void loadDatabaseState() {
         plugin.getDatabaseManager().loadRegionWarState(region).ifPresent(state -> {
             ConfigurationSection config = de.erethon.factions.data.db.FDatabaseManager.fromString(state).getConfigurationSection("tracker");
@@ -132,7 +140,7 @@ public class RegionalWarTracker {
                 return;
             }
             // The tier and the waypoint are part of the map and only come from the region file
-            this.operatingFaction = plugin.getFactionCache().getById(config.getInt("operatingFaction", -1));
+            loadOperatingFaction(config);
             this.repairSupplies = config.getInt("repairSupplies", repairSupplies);
             this.regionValue = config.getInt("regionValue", regionValue);
             this.protectedUntil = config.getLong("protectedUntil");
@@ -205,7 +213,7 @@ public class RegionalWarTracker {
         }
         serialized.put("tier", getTier().name());
         serialized.put("waypointSpawn", waypointSpawn);
-        serialized.put("operatingFaction", operatingFaction == null ? null : operatingFaction.getId());
+        serialized.put("operatingFaction", operatingFaction == null ? unreadableOperator : operatingFaction.getId());
         serialized.put("repairSupplies", repairSupplies);
         Map<String, Object> serializedUpgrades = new HashMap<>(upgrades.size());
         upgrades.forEach((upgrade, level) -> serializedUpgrades.put(upgrade.name(), level));
@@ -300,6 +308,7 @@ public class RegionalWarTracker {
 
     public void setOperatingFaction(@Nullable Faction operatingFaction) {
         this.operatingFaction = operatingFaction;
+        this.unreadableOperator = null;
         plugin.getDatabaseManager().saveRegionWarTracker(this);
     }
 

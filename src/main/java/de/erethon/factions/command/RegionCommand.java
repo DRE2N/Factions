@@ -24,7 +24,7 @@ public class RegionCommand extends FCommand {
         addSubCommands(new RegionAddCommand(), new RegionAddNeighbourCommand(), new RegionAllianceCommand(),
                 new RegionAutoCommand(), new RegionCreateCommand(), new RegionBordersCommand(), new RegionBorderDebugCommand(), new RegionDamageReductionCommand(), new RegionDeadLandsCommand(),
                 new RegionClaimableCommand(),
-                new RegionDeleteCommand(), new RegionDescriptionCommand(), new RegionInfoCommand(),
+                new RegionDeleteCommand(), new RegionDescriptionCommand(), new RegionInfoCommand(), new RegionLayoutCommand(),
                 new RegionNameCommand(), new RegionRemoveCommand(), new RegionRemoveNeighbourCommand(),
                 new RegionSchematicCommand(), new RegionSplitCommand(), new RegionStatusCommand(), new RegionStructureCommand(),
                 new RegionModeCommand(), new RegionTypeCommand(), new RegionLevelCommand());

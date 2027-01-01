@@ -81,6 +81,9 @@ public class Region extends FLegalEntity {
         FLogger.REGION.log("Deleting region '" + id + "'...");
         Faction owner = getOwner();
         if (owner != null) {
+            if (this instanceof ClaimableRegion claimable) {
+                claimable.setOwner(null);
+            }
             owner.removeRegion(this);
         }
         regionCache.removeRegion(this);
@@ -96,6 +99,9 @@ public class Region extends FLegalEntity {
             Region region = plugin.getRegionManager().getRegionById(regionId);
             if (region == null) {
                 FLogger.ERROR.log("Unknown region ID in region '" + id + "' found: " + regionId);
+                if (plugin.getRegionManager().getUnloadedRegionIds().contains(regionId)) {
+                    keepUnreadable("adjacentRegions", regionId);
+                }
                 continue;
             }
             this.adjacentRegions.add(region);
@@ -121,7 +127,7 @@ public class Region extends FLegalEntity {
     @Override
     protected void serializeData() {
         FLogger.REGION.detail("Saving region '" + id + "'...");
-        config.set("adjacentRegions", adjacentRegions.stream().map(Region::getId).toList());
+        saveEntities("adjacentRegions", adjacentRegions);
         config.set("chunks", chunks.stream().map(LazyChunk::toString).toList());
         config.set("damageReduction", damageReduction);
         config.set("type", type.name());
@@ -267,6 +273,11 @@ public class Region extends FLegalEntity {
     /**
      * @return true if this region has an owner
      */
+    /** @return the id of the owner if that faction could not be loaded. {@link #getOwner()} is null then */
+    public @Nullable Integer getUnreadableOwner() {
+        return null;
+    }
+
     public boolean isOwned() {
         return getOwner() != null;
     }

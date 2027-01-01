@@ -1,6 +1,9 @@
 package de.erethon.factions.building;
 
 import de.erethon.factions.Factions;
+import de.erethon.factions.data.db.FDatabaseManager;
+import de.erethon.factions.faction.Faction;
+import de.erethon.factions.region.Region;
 import de.erethon.factions.util.FLogger;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
@@ -9,6 +12,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
@@ -31,6 +35,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * @author Malfrador
@@ -50,6 +55,8 @@ public class BuildSiteCache implements Listener {
     private @Nullable Map<UUID, String> preloaded;
     private final Map<ChunkPosition, Set<BuildSite>> chunkCache = new HashMap<>();
     private final ContainerIndex<BuildSite> containers = new ContainerIndex<>();
+    /** Removed sites whose holograms are in chunks that are not loaded yet. */
+    private final Map<ChunkPosition, Set<BuildSite>> removed = new HashMap<>();
 
     public BuildSiteCache(File cacheFolder) {
         this.cacheFolder = cacheFolder;
@@ -106,8 +113,93 @@ public class BuildSiteCache implements Listener {
     }
 
     public void addToChunkCache(BuildSite site) {
+        chunkCache.computeIfAbsent(position(site), key -> new HashSet<>()).add(site);
+    }
+
+    private static ChunkPosition position(BuildSite site) {
         Location location = site.getInteractive(); // Its chunk may not be loaded, and does not have to be
-        chunkCache.computeIfAbsent(new ChunkPosition(location.getWorld().getUID(), Chunk.getChunkKey(location)), key -> new HashSet<>()).add(site);
+        return new ChunkPosition(location.getWorld().getUID(), Chunk.getChunkKey(location));
+    }
+
+    /** Forgets the site and removes its holograms, for which their chunk is loaded if it has to be. Only for {@link BuildSite#remove}. */
+    void remove(@NotNull BuildSite site) {
+        sites.remove(site.getUUIDString());
+        containers.set(site);
+        ChunkPosition position = position(site);
+        Set<BuildSite> inChunk = chunkCache.get(position);
+        if (inChunk != null && inChunk.remove(site) && inChunk.isEmpty()) {
+            chunkCache.remove(position);
+        }
+        World world = site.getWorld();
+        int x = site.getInteractive().getBlockX() >> 4, z = site.getInteractive().getBlockZ() >> 4;
+        if (world.isChunkLoaded(x, z) && world.getChunkAt(x, z).isEntitiesLoaded()) {
+            site.removeHolograms();
+            return;
+        }
+        removed.computeIfAbsent(position, key -> new HashSet<>()).add(site);
+        world.getChunkAtAsync(x, z).thenAccept(chunk -> {
+            if (removed.containsKey(position)) {
+                chunk.addPluginChunkTicket(Factions.get()); // Entities come later than their chunk
+            }
+        });
+    }
+
+    /**
+     * Removes the sites that no town has on record or whose land belongs to somebody else. Only when all regions and
+     * factions are there, as everything else would look orphaned too.
+     */
+    public void removeOrphaned() {
+        Factions plugin = Factions.get();
+        if (!plugin.getRegionManager().isComplete() || !plugin.getFactionCache().isComplete() || !plugin.getAllianceCache().isComplete()) {
+            FLogger.WARN.log("Not looking for orphaned building sites, as not all regions, factions and alliances were loaded.");
+            return;
+        }
+        Map<UUID, Faction> towns = new HashMap<>();
+        for (Faction faction : plugin.getFactionCache()) {
+            faction.getFactionBuildings().forEach(site -> towns.put(site.getUuid(), faction));
+            for (String id : faction.getUnloadedBuildSites()) {
+                try {
+                    towns.put(UUID.fromString(id), faction);
+                } catch (IllegalArgumentException ignored) {
+                    // Reported when the faction was loaded
+                }
+            }
+        }
+        int count = 0;
+        Map<UUID, String> states = plugin.getDatabaseManager().loadBuildSiteStates();
+        for (Map.Entry<UUID, String> row : states.entrySet()) {
+            UUID uuid = row.getKey();
+            YamlConfiguration state = FDatabaseManager.fromString(row.getValue());
+            if (!state.contains("region")) {
+                FLogger.ERROR.log("The state of building site " + uuid + " cannot be read. It is kept.");
+                continue;
+            }
+            Faction town = towns.get(uuid);
+            Region region = plugin.getRegionManager().getRegionById(state.getInt("region"));
+            if (town != null && region != null && region.getOwner() == town) {
+                continue;
+            }
+            count++;
+            BuildSite site = sites.get(uuid.toString());
+            if (site != null) {
+                site.remove(town);
+                continue;
+            }
+            plugin.getDatabaseManager().deleteBuildSite(uuid);
+            if (town != null && town.getUnloadedBuildSites().remove(uuid.toString())) {
+                town.saveData();
+            }
+            FLogger.BUILDING.log("Removed building site " + uuid + " (" + state.getString("building") + ") in region " + state.getInt("region"));
+        }
+        Set<String> known = states.keySet().stream().map(UUID::toString).collect(Collectors.toSet());
+        for (Faction faction : plugin.getFactionCache()) {
+            if (faction.getUnloadedBuildSites().removeIf(id -> !known.contains(id))) {
+                faction.saveData();
+            }
+        }
+        if (count > 0) {
+            FLogger.INFO.log("Removed " + count + " building sites without a town or land");
+        }
     }
 
     public @NotNull Set<BuildSite> get(@NotNull World world, long chunkKey) {
@@ -200,6 +292,11 @@ public class BuildSiteCache implements Listener {
 
     @EventHandler
     private void onEntitiesLoad(EntitiesLoadEvent event) {
+        Set<BuildSite> gone = removed.remove(new ChunkPosition(event.getChunk()));
+        if (gone != null) {
+            gone.forEach(BuildSite::removeHolograms);
+            event.getChunk().removePluginChunkTicket(Factions.get());
+        }
         Set<BuildSite> sites = chunkCache.get(new ChunkPosition(event.getChunk()));
         if (sites != null) {
             for (BuildSite site : sites) {

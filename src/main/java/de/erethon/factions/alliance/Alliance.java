@@ -5,7 +5,6 @@ import de.erethon.factions.war.hud.WarIcon;
 import de.erethon.bedrock.misc.EnumUtil;
 import de.erethon.factions.building.attributes.FactionStatAttribute;
 import de.erethon.factions.data.FMessage;
-import de.erethon.factions.data.db.FDatabaseManager;
 import de.erethon.factions.economy.FAccount;
 import de.erethon.factions.economy.FAccountDummy;
 import de.erethon.factions.economy.FAccountImpl;
@@ -33,6 +32,8 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -73,6 +74,7 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     private long discordRoleId = -1;
     /* Temporary */
     private FAccount fAccount;
+    private boolean readable = true;
 
     protected Alliance(@NotNull File file, int id, @NotNull String name, @Nullable String description) {
         super(file, id, name, description);
@@ -81,6 +83,29 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
     /** @param uuid the ID it had before, which its account belongs to. Null for a new one */
     protected Alliance(@NotNull File file, @Nullable UUID uuid) throws NumberFormatException {
         super(file, uuid);
+        if (name == null) {
+            name = "Alliance " + id;
+        }
+        if (config.getKeys(false).isEmpty()) { // EConfig moves a broken file aside and leaves an empty one
+            reportUnreadable("file " + file.getName(), "it is empty. If it was broken, it is beside it under another name");
+        }
+    }
+
+    /** All players, regions and the war need their alliances, so it is still there, but not saved. */
+    private void reportUnreadable(String what, String problem) {
+        readable = false;
+        FLogger.ERROR.log("The " + what + " of alliance " + id + " (" + name + ") can't be read. What is stored is kept, and nothing about the alliance is saved until it is repaired: " + problem);
+    }
+
+    public boolean isReadable() {
+        return readable;
+    }
+
+    @Override
+    public void saveNow() {
+        if (readable) {
+            super.saveNow();
+        }
     }
 
     @Override
@@ -187,7 +212,12 @@ public class Alliance extends FLegalEntity implements ShortableNamed, PollContai
         boolean[] loadedState = {false};
         plugin.getDatabaseManager().loadAllianceState(id).ifPresent(state -> {
             loadedState[0] = true;
-            var db = FDatabaseManager.fromString(state);
+            YamlConfiguration db = new YamlConfiguration();
+            try {
+                db.loadFromString(state);
+            } catch (InvalidConfigurationException e) {
+                reportUnreadable("state in f_alliance_state", e.getMessage());
+            }
             this.currentEmperor = db.getBoolean("currentEmperor", currentEmperor);
             this.warScore = db.getDouble("warScore", warScore);
             this.discordCategoryId = db.getLong("discordCategoryId", discordCategoryId);
