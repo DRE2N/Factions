@@ -17,6 +17,7 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -31,12 +32,14 @@ public class AtmosphereService implements Listener {
     /** The map of moods is built again from time to time, for edits to biomes and terrain. */
     private static final int FORGET_TICKS = 20 * 60 * 10;
     private static final int DUSK = 12_800, DAWN = 23_200;
-    private static final double MIN_DISTANCE = 12, MAX_DISTANCE = 30;
-    private static final double MIN_VOLUME = 0.4, MAX_VOLUME = 0.75;
+    private static final double MIN_DISTANCE = 24, MAX_DISTANCE = 48;
 
     private static final class Listening {
         final AtmosphereView view;
-        double untilVoice = 5;
+        double untilVoice = 10;
+        @Nullable Voice lastVoice;
+        /** The recording of each voice that was played last. */
+        final Map<Voice, Integer> recordings = new EnumMap<>(Voice.class);
         double strength = Familiarity.ARRIVAL;
 
         Listening(Player player) {
@@ -78,7 +81,7 @@ public class AtmosphereService implements Listener {
                 Mood mood = map.getMood(player.getWorld(), ear.getBlockX(), ear.getBlockY(), ear.getBlockZ());
                 Familiarity familiarity = familiarities.computeIfAbsent(player, p -> new Familiarity());
                 familiarity.update(mood, UPDATE_TICKS / 20.0);
-                if (mood != null) {
+                if (mood != null && mood.getId() != 0) {
                     listening.strength = familiarity.getStrength(mood);
                 }
                 if (Aergia.inst().getEPlayerCache().getByPlayer(player).getSettings().isAtmosphere()) {
@@ -96,19 +99,24 @@ public class AtmosphereService implements Listener {
         if (listening.untilVoice > 0) {
             return;
         }
-        if (mood == null || ear.getBlock().getLightFromSky() < 5) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        long time = player.getPlayerTime() % 24000;
+        Mood.Call call = mood == null || !mood.isHeard(ear.getBlock().getLightFromSky()) ? null
+                : mood.pickCall(time < DUSK || time > DAWN, listening.lastVoice, random.nextDouble());
+        if (call == null) {
             listening.untilVoice = 3;
             return;
         }
-        ThreadLocalRandom random = ThreadLocalRandom.current();
+        Voice voice = listening.lastVoice = call.voice();
+        // The recordings take turns, so that none comes back before the others were heard.
+        int recording = listening.recordings.compute(voice, (v, last) -> last == null ? random.nextInt(v.getRecordings()) + 1 : last % v.getRecordings() + 1);
         // Those who stay for long hear voices less often, and more quietly.
         double known = familiarity.get(mood);
-        listening.untilVoice = mood.pause(random.nextDouble()) * (1 + 1.5 * known);
-        long time = player.getPlayerTime() % 24000;
-        Mood.Voice voice = mood.pickVoice(time < DUSK || time > DAWN, random.nextDouble());
+        listening.untilVoice = voice.getSeconds() + mood.pause(random.nextDouble()) * (1 + 0.6 * known);
         double angle = random.nextDouble(Math.PI * 2), distance = random.nextDouble(MIN_DISTANCE, MAX_DISTANCE);
-        player.playSound(Sound.sound(voice.sound(), Sound.Source.AMBIENT, (float) (random.nextDouble(MIN_VOLUME, MAX_VOLUME) * (1 - 0.35 * known)), (float) random.nextDouble(0.92, 1.08)),
-                ear.getX() + Math.cos(angle) * distance, ear.getY() + (voice.high() ? random.nextDouble(4, 12) : 0), ear.getZ() + Math.sin(angle) * distance);
+        double volume = Voice.volume(call.loudness() + random.nextDouble(-3, 1) - 3 * known, distance);
+        player.playSound(Sound.sound(voice.getSound(recording), Sound.Source.AMBIENT, (float) volume, (float) random.nextDouble(0.97, 1.03)),
+                ear.getX() + Math.cos(angle) * distance, ear.getY() + (voice.isHigh() ? random.nextDouble(4, 12) : 0), ear.getZ() + Math.sin(angle) * distance);
     }
 
     /* The client drops its entities in these cases. */

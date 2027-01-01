@@ -2,99 +2,132 @@ package de.erethon.factions.atmosphere;
 
 import net.kyori.adventure.key.Key;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
 
 /**
  * The atmospheres outside the Dead Lands. A biome belongs to the mood whose tag erethon:atmosphere/[name] lists it.
- * The look itself is in atmosphere.glsl of the resource pack, which counts the moods in this order, starting at 1.
+ * The look itself is in atmosphere.glsl of the resource pack, which counts the moods up to AUTUMN in this order, starting
+ * at 1. The biomes play the background sound atmosphere.loop.[name].
  */
 public enum Mood {
 
-    EXALTED(16, 40,
-            new Voice("chime", Time.ANY, 3, false),
-            new Voice("blackbird", Time.DAY, 4, true),
-            new Voice("nightingale", Time.NIGHT, 5, true)),
-    ANCIENT(15, 38,
-            new Voice("blackbird", Time.DAY, 5, true),
-            new Voice("tree_creak", Time.ANY, 2, false),
-            new Voice("owl", Time.NIGHT, 3, true),
-            new Voice("nightingale", Time.NIGHT, 2, true)),
-    MIRE(13, 34,
-            new Voice("frog", Time.ANY, 4, false),
-            new Voice("raven", Time.DAY, 2, true),
-            new Voice("tree_creak", Time.ANY, 2, false),
-            new Voice("loon", Time.NIGHT, 3, false)),
-    BATTLEFIELD(20, 50,
-            new Voice("crow", Time.DAY, 4, true),
-            new Voice("raven", Time.DAY, 2, true),
-            new Voice("gust", Time.ANY, 3, false),
-            new Voice("wolf", Time.NIGHT, 2, false)),
-    DUST(18, 45,
-            new Voice("cicada", Time.DAY, 4, false),
-            new Voice("eagle", Time.DAY, 2, true),
-            new Voice("gust", Time.ANY, 2, false),
-            new Voice("cricket", Time.NIGHT, 5, false)),
-    SNOW(20, 50,
-            new Voice("gust", Time.ANY, 4, false),
-            new Voice("eagle", Time.DAY, 2, true),
-            new Voice("wolf", Time.NIGHT, 3, false)),
-    EMBER(13, 34,
-            new Voice("rumble", Time.ANY, 3, false),
-            new Voice("mud_pot", Time.ANY, 4, false)),
-    BLOOD(18, 45,
-            new Voice("tree_creak", Time.ANY, 3, false),
-            new Voice("raven", Time.DAY, 2, true),
-            new Voice("owl", Time.NIGHT, 2, true),
-            new Voice("wolf", Time.NIGHT, 2, false)),
-    GREENWOOD(14, 36,
-            new Voice("chaffinch", Time.DAY, 4, true),
-            new Voice("blackbird", Time.DAY, 2, true),
-            new Voice("pigeon", Time.DAY, 3, true),
-            new Voice("tree_creak", Time.ANY, 1, false),
-            new Voice("owl", Time.NIGHT, 3, true),
-            new Voice("cricket", Time.NIGHT, 2, false)),
-    ARBOR(14, 36,
-            new Voice("blackbird", Time.DAY, 4, true),
-            new Voice("woodpecker", Time.DAY, 2, true),
-            new Voice("wren", Time.DAY, 2, true),
-            new Voice("pigeon", Time.DAY, 2, true),
-            new Voice("tree_creak", Time.ANY, 1, false),
-            new Voice("nightingale", Time.NIGHT, 4, true),
-            new Voice("owl", Time.NIGHT, 1, true)),
-    BIRCH(14, 36,
-            new Voice("chiffchaff", Time.DAY, 4, true),
-            new Voice("chaffinch", Time.DAY, 3, true),
-            new Voice("breeze", Time.ANY, 1, true),
-            new Voice("owl", Time.NIGHT, 2, true),
-            new Voice("cricket", Time.NIGHT, 2, false)),
-    TAIGA(18, 46,
-            new Voice("woodpecker", Time.DAY, 4, true),
-            new Voice("raven", Time.DAY, 2, true),
-            new Voice("breeze", Time.ANY, 2, true),
-            new Voice("tree_creak", Time.ANY, 2, false),
-            new Voice("owl", Time.NIGHT, 3, true),
-            new Voice("wolf", Time.NIGHT, 2, false)),
-    PINE(16, 40,
-            new Voice("cicada", Time.DAY, 4, true),
-            new Voice("pigeon", Time.DAY, 2, true),
-            new Voice("breeze", Time.ANY, 2, true),
-            new Voice("cricket", Time.NIGHT, 4, false),
-            new Voice("nightjar", Time.NIGHT, 3, true)),
-    BLOSSOM(14, 36,
-            new Voice("chiffchaff", Time.DAY, 3, true),
-            new Voice("blackbird", Time.DAY, 2, true),
-            new Voice("frog", Time.ANY, 2, false),
-            new Voice("nightingale", Time.NIGHT, 4, true),
-            new Voice("cricket", Time.NIGHT, 2, false)),
-    AUTUMN(18, 46,
-            new Voice("crow", Time.DAY, 2, true),
-            new Voice("woodpecker", Time.DAY, 2, true),
-            new Voice("chaffinch", Time.DAY, 1, true),
-            new Voice("breeze", Time.ANY, 2, true),
-            new Voice("tree_creak", Time.ANY, 1, false),
-            new Voice("owl", Time.NIGHT, 3, true));
+    EXALTED(35, 80,
+            new Call(Voice.SONG_EXALTED, Time.DAY, -47),
+            new Call(Voice.BLACKBIRD, Time.DAY, -45),
+            new Call(Voice.NIGHTINGALE, Time.NIGHT, -44)),
+    ANCIENT(25, 60,
+            new Call(Voice.TRUNK, Time.ANY, -46),
+            new Call(Voice.TREE_CREAK, Time.ANY, -45),
+            new Call(Voice.SONG_ANCIENT, Time.DAY, -49),
+            new Call(Voice.RAVEN, Time.DAY, -45),
+            new Call(Voice.FAR_OWL, Time.NIGHT, -45)),
+    MIRE(18, 45,
+            new Call(Voice.FROG, Time.ANY, -44),
+            new Call(Voice.RAVEN, Time.DAY, -45),
+            new Call(Voice.TREE_CREAK, Time.ANY, -46),
+            new Call(Voice.FROGS, Time.NIGHT, -46),
+            new Call(Voice.LOON, Time.NIGHT, -45)),
+    BATTLEFIELD(30, 80,
+            new Call(Voice.CROW, Time.DAY, -44),
+            new Call(Voice.RAVEN, Time.DAY, -44),
+            new Call(Voice.WOLF, Time.NIGHT, -45)),
+    DUST(50, 110,
+            new Call(Voice.EAGLE, Time.DAY, -46),
+            new Call(Voice.CRICKETS, Time.NIGHT, -49)),
+    SNOW(60, 140,
+            new Call(Voice.EAGLE, Time.DAY, -46),
+            new Call(Voice.WOLF, Time.NIGHT, -45)),
+    EMBER(30, 80,
+            new Call(Voice.MUD_POT, Time.ANY, -45),
+            new Call(Voice.RUMBLE, Time.ANY, -45)),
+    BLOOD(25, 60,
+            new Call(Voice.TREE_CREAK, Time.ANY, -44),
+            new Call(Voice.RAVEN, Time.DAY, -44),
+            new Call(Voice.TRUNK, Time.ANY, -45),
+            new Call(Voice.OWL, Time.NIGHT, -44)),
+    GREENWOOD(18, 45,
+            new Call(Voice.SONG_GREENWOOD, Time.DAY, -45),
+            new Call(Voice.CHAFFINCH, Time.DAY, -43),
+            new Call(Voice.BLACKBIRD, Time.DAY, -43),
+            new Call(Voice.TREE_CREAK, Time.ANY, -45),
+            new Call(Voice.TWIG, Time.ANY, -47),
+            new Call(Voice.OWL, Time.NIGHT, -43),
+            new Call(Voice.FAR_OWL, Time.NIGHT, -46),
+            new Call(Voice.CRICKETS, Time.NIGHT, -49)),
+    ARBOR(18, 45,
+            new Call(Voice.PIGEON, Time.DAY, -43),
+            new Call(Voice.WOODPECKER, Time.DAY, -43),
+            new Call(Voice.SONG_ARBOR, Time.DAY, -46),
+            new Call(Voice.BRANCH, Time.ANY, -46),
+            new Call(Voice.NIGHTINGALE, Time.NIGHT, -43),
+            new Call(Voice.OWL, Time.NIGHT, -43)),
+    BIRCH(18, 45,
+            new Call(Voice.SONG_BIRCH, Time.DAY, -46),
+            new Call(Voice.CHIFFCHAFF, Time.DAY, -45),
+            new Call(Voice.TREE_CREAK, Time.ANY, -46),
+            new Call(Voice.CRICKETS, Time.NIGHT, -48),
+            new Call(Voice.FAR_OWL, Time.NIGHT, -46)),
+    TAIGA(22, 55,
+            new Call(Voice.CUCKOO, Time.DAY, -46),
+            new Call(Voice.RAVEN, Time.DAY, -44),
+            new Call(Voice.SONG_TAIGA, Time.DAY, -46),
+            new Call(Voice.TRUNK, Time.ANY, -47),
+            new Call(Voice.TWIG, Time.ANY, -47),
+            new Call(Voice.WOLF, Time.NIGHT, -46),
+            new Call(Voice.OWL, Time.NIGHT, -44)),
+    PINE(18, 45,
+            new Call(Voice.CICADAS, Time.DAY, -50),
+            new Call(Voice.TWIG, Time.ANY, -46),
+            new Call(Voice.SONG_PINE, Time.DAY, -46),
+            new Call(Voice.BRANCH, Time.ANY, -46),
+            new Call(Voice.NIGHTJAR, Time.NIGHT, -46),
+            new Call(Voice.CRICKETS, Time.NIGHT, -48)),
+    BLOSSOM(22, 55,
+            new Call(Voice.BEES, Time.DAY, -48),
+            new Call(Voice.SONG_BLOSSOM, Time.DAY, -46),
+            new Call(Voice.WREN, Time.DAY, -45),
+            new Call(Voice.NIGHTINGALE, Time.NIGHT, -43),
+            new Call(Voice.CRICKETS, Time.NIGHT, -49)),
+    AUTUMN(18, 45,
+            new Call(Voice.CROW, Time.DAY, -44),
+            new Call(Voice.WOODPECKER, Time.DAY, -44),
+            new Call(Voice.BRANCH, Time.ANY, -46),
+            new Call(Voice.TWIG, Time.ANY, -47),
+            new Call(Voice.OWL, Time.NIGHT, -43)),
+
+    /* Places that are only heard. */
+
+    MEADOW(30, 75,
+            new Call(Voice.SONG_MEADOW, Time.DAY, -46),
+            new Call(Voice.GRASSHOPPERS, Time.DAY, -50),
+            new Call(Voice.CRICKETS, Time.NIGHT, -48)),
+    HEATH(40, 90,
+            new Call(Voice.PIPIT, Time.DAY, -46),
+            new Call(Voice.GRASSHOPPERS, Time.DAY, -50),
+            new Call(Voice.NIGHTJAR, Time.NIGHT, -46),
+            new Call(Voice.CRICKETS, Time.NIGHT, -49)),
+    HEIGHTS(50, 120,
+            new Call(Voice.EAGLE, Time.DAY, -45),
+            new Call(Voice.PIPIT, Time.DAY, -45)),
+    BROOK(40, 90,
+            new Call(Voice.WREN, Time.DAY, -43),
+            new Call(Voice.BLACKBIRD, Time.DAY, -43),
+            new Call(Voice.FROG, Time.NIGHT, -44)),
+    RIVER(50, 110,
+            new Call(Voice.PIGEON, Time.DAY, -42),
+            new Call(Voice.FROG, Time.NIGHT, -44)),
+    WATERFALL(0, 0),
+    LAKE(40, 90,
+            new Call(Voice.FROG, Time.ANY, -44),
+            new Call(Voice.LOON, Time.NIGHT, -43),
+            new Call(Voice.FROGS, Time.NIGHT, -47)),
+    COAST(50, 110,
+            new Call(Voice.GULL, Time.DAY, -44)),
+    CAVE(20, 60,
+            new Call(Voice.DRIP, Time.ANY, -48));
 
     enum Time {
         DAY, NIGHT, ANY;
@@ -104,48 +137,44 @@ public enum Mood {
         }
     }
 
-    /** A single sound from somewhere around the player. High ones come from the trees or the sky. */
-    record Voice(@NotNull Key sound, @NotNull Time time, int weight, boolean high) {
-
-        Voice(String name, Time time, int weight, boolean high) {
-            this(Key.key("factions", "atmosphere.voice." + name), time, weight, high);
-        }
+    /** A voice that is heard in a mood, with its loudness for the player in LUFS. The background is at about -57. */
+    record Call(@NotNull Voice voice, @NotNull Time time, int loudness) {
     }
 
     private final int minPause;
     private final int maxPause;
-    private final List<Voice> voices;
+    private final List<Call> calls;
 
-    Mood(int minPause, int maxPause, Voice... voices) {
+    Mood(int minPause, int maxPause, Call... calls) {
         this.minPause = minPause;
         this.maxPause = maxPause;
-        this.voices = List.of(voices);
+        this.calls = List.of(calls);
     }
 
-    /** The number the shader knows this mood by. 0 is a place without one. */
+    /** The number the shader knows this mood by. 0 is a place without a look of its own. */
     int getId() {
-        return ordinal() + 1;
+        return compareTo(AUTUMN) <= 0 ? ordinal() + 1 : 0;
     }
 
     @NotNull Key getBiomeTag() {
         return Key.key("erethon", "atmosphere/" + name().toLowerCase(Locale.ROOT));
     }
 
-    /** Seconds between two voices. */
+    /** Whether its voices reach a place with this much light from the sky. Closed rooms are silent. */
+    boolean isHeard(int skyLight) {
+        return skyLight >= 5 || this == CAVE;
+    }
+
+    /** Seconds of silence between two voices. */
     double pause(double random) {
         return minPause + random * (maxPause - minPause);
     }
 
-    /** Picks a voice for the time of day. Every mood has one that is heard at any time. */
-    @NotNull Voice pickVoice(boolean day, double random) {
-        List<Voice> fitting = voices.stream().filter(voice -> voice.time().includes(day)).toList();
-        double rest = random * fitting.stream().mapToInt(Voice::weight).sum();
-        for (Voice voice : fitting) {
-            rest -= voice.weight();
-            if (rest < 0) {
-                return voice;
-            }
-        }
-        return fitting.getLast();
+    /** Picks a voice for the time of day, but not the last one again if there are others. null if none is heard now. */
+    @Nullable Call pickCall(boolean day, @Nullable Voice last, double random) {
+        List<Call> fitting = calls.stream().filter(call -> call.time().includes(day)).toList();
+        List<Call> others = fitting.stream().filter(call -> call.voice() != last).toList();
+        List<Call> choice = others.isEmpty() ? fitting : others;
+        return choice.isEmpty() ? null : choice.get((int) (random * choice.size()));
     }
 }

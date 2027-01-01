@@ -41,16 +41,6 @@ class AtmosphereViewTest {
         slots.values().forEach(value -> assertEquals(value & 0xFFFFFF, value));
     }
 
-    @Test
-    void everyMoodHasAVoiceAtAnyTime() {
-        for (Mood mood : Mood.values()) {
-            for (double random = 0; random < 1; random += 0.05) {
-                assertNotEquals(Mood.Time.NIGHT, mood.pickVoice(true, random).time());
-                assertNotEquals(Mood.Time.DAY, mood.pickVoice(false, random).time());
-            }
-        }
-    }
-
     private static Map<Integer, Integer> slots(int[] payload) {
         Map<Integer, Integer> slots = new HashMap<>();
         for (int i = 0; i < payload.length; i += 2) {
