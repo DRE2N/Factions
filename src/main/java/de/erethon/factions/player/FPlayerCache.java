@@ -246,7 +246,12 @@ public class FPlayerCache extends UserCache<FPlayer> {
     @Override
     public @Nullable FPlayer getByName(@NotNull String name) {
         UUID uuid = names.get(name);
-        return uuid != null ? getByUniqueId(uuid) : getByPlayer(Bukkit.getOfflinePlayer(name));
+        if (uuid != null) {
+            return getByUniqueId(uuid);
+        }
+        // Players type these names. Looking up one the server has never seen would ask Mojang and hold the server until the answer is there.
+        OfflinePlayer known = Bukkit.getOfflinePlayerIfCached(name);
+        return known != null ? getByPlayer(known) : null;
     }
 
     @Override

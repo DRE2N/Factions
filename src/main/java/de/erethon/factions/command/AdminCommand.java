@@ -33,7 +33,7 @@ public class AdminCommand extends FCommand {
         FPlayer fTarget = getFPlayerInFaction(args[1]);
         Faction faction = fTarget.getFaction();
         assureSenderHasAdminPerms(sender, faction);
-        fAssure(!fTarget.isAdmin(), () -> FMessage.ERROR_TARGET_IS_ALREADY_ADMIN.getMessage(fTarget.getLastName(), faction.getName()));
+        assure(!fTarget.isAdmin(), FMessage.ERROR_TARGET_IS_ALREADY_ADMIN, fTarget.getLastName(), faction.getName());
         faction.setAdmin(fTarget);
         BroadcastUtil.broadcast(FMessage.FACTION_INFO_ADMIN_CHANGED.message(sender.getName(), fTarget.getLastName(), faction.getName()));
     }

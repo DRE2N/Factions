@@ -163,6 +163,11 @@ public abstract class FLegalEntity extends EConfig implements FEntity {
         return description == null ? FMessage.GENERAL_DEFAULT_DESCRIPTION.getMessage() : description;
     }
 
+    /** The description, or the placeholder for a missing one in the reader's language. */
+    public @NotNull Component displayDescription() {
+        return description == null ? FMessage.GENERAL_DEFAULT_DESCRIPTION.message() : Component.text(description);
+    }
+
     public void setDescription(@Nullable String description) {
         this.description = description;
     }

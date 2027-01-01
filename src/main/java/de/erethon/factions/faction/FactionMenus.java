@@ -2,6 +2,7 @@ package de.erethon.factions.faction;
 
 import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
+import de.erethon.factions.data.FMessage;
 import de.erethon.factions.dialog.FDialogFactory;
 import de.erethon.factions.economy.FEconomy;
 import de.erethon.factions.economy.gui.FactionEconomyUi;
@@ -142,7 +143,7 @@ public final class FactionMenus {
         fact(player, page, 7, "fact.access", tr(player, access));
 
         put(page, "description_heading", tr(player, "description"));
-        put(page, "description", Component.text(faction.getDisplayDescription()));
+        put(page, "description", faction.displayDescription());
 
         put(page, "members_heading", tr(player, "membersHeading", Component.text(members.size()), Component.text(faction.getMaxMembers())));
         int lastPage = Math.max(0, (members.size() - 1) / MEMBER_ROWS);
@@ -335,7 +336,7 @@ public final class FactionMenus {
         hover = hover.appendNewline().append(tr(player, "hover.coreRegion", Component.text(faction.getCoreRegion().getName())));
         long online = faction.getMembers().stream().filter(uuid -> Bukkit.getPlayer(uuid) != null).count();
         hover = hover.appendNewline().append(tr(player, "hover.online", Component.text(online)));
-        String description = faction.getDisplayDescription();
+        String description = faction.getDescription() == null ? FMessage.GENERAL_DEFAULT_DESCRIPTION.plain(locale) : faction.getDescription();
         if (description.length() > 120) description = description.substring(0, 117) + "…";
         hover = hover.appendNewline().append(Component.text(description, NamedTextColor.GRAY));
         return hover.appendNewline().append(tr(player, "hover.click"));

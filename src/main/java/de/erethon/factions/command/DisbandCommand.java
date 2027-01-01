@@ -1,6 +1,5 @@
 package de.erethon.factions.command;
 
-import de.erethon.bedrock.command.CommandFailedException;
 import de.erethon.factions.command.logic.FCommand;
 import de.erethon.factions.data.FMessage;
 import de.erethon.factions.event.FactionDisbandEvent;
@@ -30,7 +29,7 @@ public class DisbandCommand extends FCommand {
         if (args.length == 1) {
             Faction faction = getFaction(getFPlayer(sender));
             assureSenderHasAdminPerms(sender, faction);
-            throw new CommandFailedException(FMessage.CMD_DISBAND_CONFIRMATION_REQUIRED, getUsage().replace("([faction])", "") + " confirm");
+            throw new Failure(FMessage.CMD_DISBAND_CONFIRMATION_REQUIRED, getUsage().replace("([faction])", "") + " confirm");
         }
         Map.Entry<Faction, Boolean> result = getSenderFactionOrFromArgs(sender, args[1]);
         Faction faction = result.getKey();

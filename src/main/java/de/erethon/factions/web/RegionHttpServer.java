@@ -81,7 +81,8 @@ public class RegionHttpServer extends Thread {
             respondRegions(exchange);
             return;
         }
-        String regionId = cleanPath.substring(0, cleanPath.indexOf('/'));
+        int slash = cleanPath.indexOf('/'); // None in "/v1/regions/5", which is answered as not found below
+        String regionId = slash < 0 ? cleanPath : cleanPath.substring(0, slash);
 
         if (cache.containsRegion(regionId)) {
             handleRegionRequest(exchange, regionId, cleanPath.substring(Math.min(cleanPath.length() - 1, regionId.length() + 1)));

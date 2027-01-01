@@ -19,6 +19,8 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
 import de.erethon.factions.util.FException;
 import de.erethon.factions.util.FPermissionUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.World;
@@ -61,6 +63,11 @@ public abstract class FCommand extends ECommand {
             onExecute(sender, args);
         } catch (FException e) {
             sender.sendMessage(e.getPlayerMessage());
+        } catch (Failure e) {
+            if (!(sender instanceof Player)) {
+                throw e; // the console reads the default language, which is the text of the exception
+            }
+            sender.sendMessage(e.text);
         } finally {
             executingSender.remove();
         }
@@ -357,7 +364,7 @@ public abstract class FCommand extends ECommand {
         try {
             return Double.parseDouble(arg);
         } catch (NumberFormatException e) {
-            throw new CommandFailedException(FMessage.ERROR_NOT_PARSABLE_DOUBLE, arg);
+            throw new Failure(FMessage.ERROR_NOT_PARSABLE_DOUBLE, arg);
         }
     }
 
@@ -365,14 +372,31 @@ public abstract class FCommand extends ECommand {
         try {
             return Integer.parseInt(arg);
         } catch (NumberFormatException e) {
-            throw new CommandFailedException(FMessage.ERROR_NOT_PARSABLE_INTEGER, arg);
+            throw new Failure(FMessage.ERROR_NOT_PARSABLE_INTEGER, arg);
         }
     }
 
     /* Assure methods */
 
+    @Override
+    protected void assure(boolean b, Message message) {
+        if (!b) {
+            throw new Failure(message);
+        }
+    }
+
+    @Override
     protected void assure(boolean b, @NotNull Message playerMessage, @NotNull String... args) {
-        FException.throwIf(!b, "Command assurance failed: " + playerMessage.getPath(), playerMessage, args);
+        if (!b) {
+            throw new Failure(playerMessage, args);
+        }
+    }
+
+    /** For arguments that are texts of their own, such as a time span in the reader's language. */
+    protected void assure(boolean b, @NotNull Message playerMessage, @NotNull Component... args) {
+        if (!b) {
+            throw new Failure(playerMessage, args);
+        }
     }
 
     protected void fAssure(boolean b, @NotNull Supplier<String> message) {
@@ -425,7 +449,8 @@ public abstract class FCommand extends ECommand {
     }
 
     protected void assureRegionIsClaimable(@NotNull Region region) {
-        assure(region instanceof ClaimableRegion, FMessage.ERROR_REGION_IS_NOT_CLAIMABLE);
+        // Where nobody may build, nobody can found a town either, whatever the region file says
+        assure(region instanceof ClaimableRegion && region.getType().isAllowsBuilding(), FMessage.ERROR_REGION_IS_NOT_CLAIMABLE);
     }
 
     protected void assureSameAlliance(@NotNull FEntity a, @NotNull FEntity b) {
@@ -450,5 +475,40 @@ public abstract class FCommand extends ECommand {
 
     public static @NotNull String formatDefaultHelp(@Nullable String usage, @Nullable String description) {
         return description != null ? colorUsage(usage) + " <dark_gray>-<gray> " + description : colorUsage(usage);
+    }
+
+    /**
+     * A failed command whose reason is a translation, so a player reads it in their own language. The library
+     * only keeps the text in the default language.
+     */
+    public static class Failure extends CommandFailedException {
+
+        private final Component text;
+
+        public Failure(Message message) {
+            this(message, new String[0]);
+        }
+
+        public Failure(Message message, String... args) {
+            super(message, args);
+            Component[] components = new Component[args.length];
+            for (int i = 0; i < args.length; i++) {
+                components[i] = Component.text(args[i]);
+            }
+            this.text = message.translatable(components);
+        }
+
+        public Failure(Message message, Component... args) {
+            super(message, plain(args));
+            this.text = message.translatable(args);
+        }
+
+        private static String[] plain(Component[] args) {
+            String[] strings = new String[args.length];
+            for (int i = 0; i < args.length; i++) {
+                strings[i] = PlainTextComponentSerializer.plainText().serialize(args[i]);
+            }
+            return strings;
+        }
     }
 }

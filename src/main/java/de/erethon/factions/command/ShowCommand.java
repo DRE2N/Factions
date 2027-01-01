@@ -49,7 +49,7 @@ public class ShowCommand extends FCommand {
         MessageUtil.sendCenteredMessage(sender, FMessage.CMD_SHOW_SEPARATOR.message());
         sender.sendMessage(FMessage.CMD_SHOW_SHORT_NAME.message(faction.getDisplayShortName()));
         sender.sendMessage(FMessage.CMD_SHOW_LONG_NAME.message(faction.getDisplayLongName()));
-        sender.sendMessage(FMessage.CMD_SHOW_DESCRIPTION.message(faction.getDisplayDescription()));
+        sender.sendMessage(FMessage.CMD_SHOW_DESCRIPTION.message(faction.displayDescription()));
         sender.sendMessage(FMessage.CMD_SHOW_ALLIANCE.message(faction.getAlliance().getColoredName()));
         sender.sendMessage(FMessage.CMD_SHOW_LEVEL.message(plugin.getFactionTitles().faction(faction, locale(sender))));
         sender.sendMessage(FMessage.CMD_SHOW_MONEY.message(faction.getFAccount().getFormatted(faction.getFAccount().getBalance(FEconomy.TAX_CURRENCY)),

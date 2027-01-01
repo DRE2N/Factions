@@ -270,9 +270,9 @@ public final class RecruitmentService implements Listener {
         if (!faction.getRecruitment().isPosted() || plugin.getFactionCache().getById(faction.getId()) != faction) return text("problem.gone");
         if (isFull(faction)) return text("problem.full");
         long left = faction.getRecruitment().declinedFor(fPlayer.getUniqueId(), now, settings().declinedMillis());
-        if (left > 0) return text("problem.declined", Component.text(DateUtil.formatDateDiff(now + left)));
+        if (left > 0) return text("problem.declined", DateUtil.translatedDateDiff(now + left));
         long cooldown = fPlayer.getLastFactionJoinDate() + plugin.getFConfig().getFactionJoinCooldown();
-        if (cooldown > now) return text("problem.cooldown", Component.text(DateUtil.formatDateDiff(cooldown)));
+        if (cooldown > now) return text("problem.cooldown", DateUtil.translatedDateDiff(cooldown));
         if (requestedBy(fPlayer.getUniqueId()).size() >= settings().maximumOpenRequests()) {
             return text("problem.tooMany", Component.text(settings().maximumOpenRequests()));
         }

@@ -29,6 +29,7 @@ public class ShortNameCommand extends FCommand {
         assureSenderHasAdminPerms(sender, faction);
         int maximumChars = plugin.getFConfig().getMaximumShortNameChars();
         assure(args[1].length() <= maximumChars, FMessage.ERROR_TEXT_IS_TOO_LONG, String.valueOf(maximumChars));
+        assure(!plugin.getFConfig().isNameForbidden(args[1]), FMessage.ERROR_NAME_IS_FORBIDDEN);
         assure(plugin.getFactionCache().getByName(args[1]) == null, FMessage.ERROR_NAME_IN_USE, args[1]);
         faction.setShortName(args[1]);
         BroadcastUtil.broadcast(FMessage.FACTION_INFO_SHORT_NAME_CHANGED.message(faction.getName(), args[1]));

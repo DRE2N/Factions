@@ -53,14 +53,14 @@ public class UIFactionsListener implements Listener {
                     int maxLevel = region instanceof PvERegion pve ? pve.getUpperLevelBound() : -1;
                     if (RegionTitle.painted(p.getPlayer())) {
                         String range = minLevel != -1 && maxLevel != -1 ? "Lv " + minLevel + "\u2013" + maxLevel : null;
-                        return RegionTitle.regionBanner(fPlayer.getDisplayRegionWithOwner(),
+                        return RegionTitle.regionBanner(fPlayer.getDisplayRegionWithOwner(p.getPlayer().locale()),
                                 region.hasAlliance() ? region.getAlliance().getColor() : null, range);
                     }
                     Component level = Component.empty();
                     if (minLevel != -1 && maxLevel != -1) {
                         level = Component.text().color(NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(" [" + minLevel + "-" + maxLevel + "] ").build();
                     }
-                    return level.append(Component.text().color(region.hasAlliance() ? region.getAlliance().getColor() : NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(fPlayer.getDisplayRegionWithOwner()).build());
+                    return level.append(Component.text().color(region.hasAlliance() ? region.getAlliance().getColor() : NamedTextColor.GRAY).decorate(TextDecoration.BOLD).content(fPlayer.getDisplayRegionWithOwner(p.getPlayer().locale())).build());
                 },
                 TickUtil.SECOND*6, REGION_DISPLAY_ID));
         uiUpdater.getActionBar().getCenter().add(UIComponent.reactivatable(p -> Component.empty(), TickUtil.SECOND * 4, FACTIONS_INFO_ID));

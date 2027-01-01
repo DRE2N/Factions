@@ -40,7 +40,7 @@ public class JoinCommand extends FCommand {
             assure(faction.isOpen() || faction.isInvitedPlayer(fPlayer), FMessage.CMD_JOIN_NOT_INVITED);
 
             long cooldownExpirationDate = fPlayer.getLastFactionJoinDate() + plugin.getFConfig().getFactionJoinCooldown();
-            assure(cooldownExpirationDate <= System.currentTimeMillis(), FMessage.CMD_JOIN_ON_COOLDOWN, DateUtil.formatDateDiff(cooldownExpirationDate));
+            assure(cooldownExpirationDate <= System.currentTimeMillis(), FMessage.CMD_JOIN_ON_COOLDOWN, DateUtil.translatedDateDiff(cooldownExpirationDate));
         }
         faction.playerJoin(fPlayer);
         sender.sendMessage(FMessage.CMD_JOIN_SUCCESS.message(faction.getName()));

@@ -22,6 +22,7 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.integration.UIFactionsListener;
 import de.erethon.factions.util.FLogger;
 import de.erethon.factions.util.FPermissionUtil;
+import de.erethon.factions.util.FUtil;
 import de.erethon.factions.war.WarStats;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
@@ -251,9 +252,9 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
     public @NotNull Component asComponent(@NotNull FEntity viewer) {
         Component component = Component.text(getDisplayName());
         Component hoverMessage = getAllianceTag();
-        String membership = getDisplayMembership();
+        Locale locale = viewer instanceof FPlayer other && other.getPlayer() != null ? other.getPlayer().locale() : Locale.US;
+        String membership = getDisplayMembership(locale);
         if (hasFaction()) {
-            Locale locale = viewer instanceof FPlayer other && other.getPlayer() != null ? other.getPlayer().locale() : Locale.US;
             membership = plugin.getFactionTitles().rank(faction, uuid, locale) + ", " + membership;
         }
         hoverMessage = hoverMessage.appendNewline().append(Component.text(membership, getRelation(viewer).getColor()));
@@ -364,7 +365,7 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
      * @return how much of the amount is still allowed today
      */
     public int takeWarSupplyAllowance(int amount, int dailyCap) {
-        long today = LocalDate.now().toEpochDay();
+        long today = LocalDate.now(FUtil.ZONE_ID).toEpochDay();
         if (warSupplyDay != today) {
             warSupplyDay = today;
             warSupplyGiven = 0;
@@ -415,7 +416,7 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
 
     public @NotNull Component getAllianceTag() {
         return alliance == null ?
-                Component.text().color(NamedTextColor.GRAY).content(FMessage.GENERAL_NONE.getMessage()).build() :
+                FMessage.GENERAL_NONE.message().color(NamedTextColor.GRAY) :
                 alliance.getColoredName();
     }
 
@@ -453,10 +454,8 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
     }
 
     public @NotNull Component getFactionTag() {
-        return Component.text()
-                .color(alliance == null ? NamedTextColor.GRAY : alliance.getColor())
-                .content(faction == null ? FMessage.GENERAL_LONER.getMessage() : faction.getName())
-                .build();
+        return (faction == null ? FMessage.GENERAL_LONER.message() : Component.text(faction.getName()))
+                .color(alliance == null ? NamedTextColor.GRAY : alliance.getColor());
     }
 
     @Override
@@ -645,7 +644,12 @@ public class FPlayer implements FEntity, LoadableUser, PlayerWrapper, ESender {
     }
 
     public @NotNull String getDisplayRegionWithOwner() {
-        return lastRegion == null ? FMessage.GENERAL_WILDERNESS.getMessage() :
+        return getDisplayRegionWithOwner(null);
+    }
+
+    /** @param locale the language of the reader, null for that of the server */
+    public @NotNull String getDisplayRegionWithOwner(@Nullable Locale locale) {
+        return lastRegion == null ? (locale == null ? FMessage.GENERAL_WILDERNESS.getMessage() : FMessage.GENERAL_WILDERNESS.plain(locale)) :
                 lastRegion.hasFaction() ? lastRegion.getName(true) + " (" + lastRegion.getFaction().getName(true) + ")" : lastRegion.getName(true);
     }
 

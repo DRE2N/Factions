@@ -41,7 +41,7 @@ public class AllianceShowCommand extends FCommand {
         MessageUtil.sendCenteredMessage(sender, FMessage.CMD_ALLIANCE_SHOW_SEPARATOR.message());
         sender.sendMessage(FMessage.CMD_ALLIANCE_SHOW_SHORT_NAME.message(alliance.getDisplayShortName()));
         sender.sendMessage(FMessage.CMD_ALLIANCE_SHOW_LONG_NAME.message(alliance.getDisplayLongName()));
-        sender.sendMessage(FMessage.CMD_ALLIANCE_SHOW_DESCRIPTION.message(alliance.getDisplayDescription()));
+        sender.sendMessage(FMessage.CMD_ALLIANCE_SHOW_DESCRIPTION.message(alliance.displayDescription()));
         sender.sendMessage(FMessage.CMD_ALLIANCE_SHOW_MONEY.message(alliance.getFAccount().getFormatted(alliance.getFAccount().getBalance(FEconomy.TAX_CURRENCY))));
         sender.sendMessage(FMessage.CMD_ALLIANCE_SHOW_MEMBERS.message(Component.text(alliance.getFactions().size()), getFactionsComponent(alliance, getFPlayer(sender))));
         sender.sendMessage(Component.empty());

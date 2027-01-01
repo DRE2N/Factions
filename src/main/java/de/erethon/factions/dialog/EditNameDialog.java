@@ -37,9 +37,16 @@ public class EditNameDialog {
                         submitter.sendMessage(FMessage.ERROR_NAME_IN_USE.message(name));
                         return;
                     }
+                    String shortName = text(response.getText("short_name"));
+                    String longName = text(response.getText("long_name"));
+                    if (config.isNameForbidden(name) || shortName != null && config.isNameForbidden(shortName)
+                            || longName != null && config.isNameForbidden(longName)) {
+                        submitter.sendMessage(FMessage.ERROR_NAME_IS_FORBIDDEN.message());
+                        return;
+                    }
                     faction.setName(name);
-                    faction.setShortName(text(response.getText("short_name")));
-                    faction.setLongName(text(response.getText("long_name")));
+                    faction.setShortName(shortName);
+                    faction.setLongName(longName);
                     MessageUtil.sendMessage(submitter, Component.translatable(KEY + "success"));
                 });
     }

@@ -143,6 +143,7 @@ public class CreateCommand extends FCommand {
 
         int maximumChars = plugin.getFConfig().getMaximumNameChars();
         assure(args[1].length() <= maximumChars, FMessage.ERROR_TEXT_IS_TOO_LONG, String.valueOf(maximumChars));
+        assure(!plugin.getFConfig().isNameForbidden(args[1]), FMessage.ERROR_NAME_IS_FORBIDDEN); // Here already, before anybody pays
         assure(plugin.getFactionCache().getByName(args[1]) == null, FMessage.ERROR_NAME_IN_USE, args[1]);
         pendingCreations.put(playerId, args[1]);
         plugin.getLogger().info("Player " + fPlayer.getName() + " is creating faction '" + args[1] + "'");

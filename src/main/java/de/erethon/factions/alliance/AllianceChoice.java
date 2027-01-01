@@ -165,7 +165,7 @@ public final class AllianceChoice {
         }
         long end = lockedUntil(fPlayer);
         return end <= System.currentTimeMillis() ? Component.translatable("factions.alliance.choose.unlockedInfo")
-                : Component.translatable("factions.alliance.choose.cooldownInfo", Component.text(DateUtil.formatDateDiff(end)));
+                : Component.translatable("factions.alliance.choose.cooldownInfo", DateUtil.translatedDateDiff(end));
     }
 
     /**
@@ -253,7 +253,7 @@ public final class AllianceChoice {
         if (old != null && !fPlayer.isBypassRaw()) {
             long cooldownEnd = lockedUntil(fPlayer);
             if (cooldownEnd > now) {
-                player.sendMessage(FMessage.CMD_ALLIANCE_CHOOSE_ON_COOLDOWN.message(DateUtil.formatDateDiff(cooldownEnd)));
+                player.sendMessage(FMessage.CMD_ALLIANCE_CHOOSE_ON_COOLDOWN.message(DateUtil.translatedDateDiff(cooldownEnd)));
                 return false;
             }
         }

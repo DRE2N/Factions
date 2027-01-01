@@ -7,6 +7,7 @@ import de.erethon.factions.region.ClaimableRegion;
 import de.erethon.factions.region.PvERegion;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.WarRegion;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 
 import java.util.Iterator;
@@ -46,19 +47,19 @@ public class RegionInfoCommand extends FCommand {
         } else if (region instanceof ClaimableRegion claimable) {
             sender.sendMessage(FMessage.CMD_REGION_INFO_PRICE.message(String.valueOf(claimable.calculatePriceFor(getFactionRaw(sender)))));
         }
-        sender.sendMessage(FMessage.CMD_REGION_INFO_DESCRIPTION.message(region.getDisplayDescription()));
+        sender.sendMessage(FMessage.CMD_REGION_INFO_DESCRIPTION.message(region.displayDescription()));
     }
 
-    private String getAdjacentRegions(Region region) {
+    private Component getAdjacentRegions(Region region) {
         if (region.getAdjacentRegions().isEmpty()) {
-            return FMessage.GENERAL_NONE.getMessage();
+            return FMessage.GENERAL_NONE.message();
         }
         StringBuilder sb = new StringBuilder();
         Iterator<Region> iterator = region.getAdjacentRegions().iterator();
         while (true) {
             sb.append(iterator.next().getName());
             if (!iterator.hasNext()) {
-                return sb.toString();
+                return Component.text(sb.toString());
             }
             sb.append(", ");
         }
