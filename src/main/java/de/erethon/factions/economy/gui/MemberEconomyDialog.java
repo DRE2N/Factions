@@ -4,7 +4,9 @@ import de.erethon.factions.Factions;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.building.BuildSite;
 import de.erethon.factions.dialog.FDialogFactory;
+import de.erethon.factions.economy.DeliveryItems;
 import de.erethon.factions.economy.EconomyRules;
+import de.erethon.factions.economy.contract.TownContractDialogs;
 import de.erethon.factions.economy.population.PopulationLevel;
 import de.erethon.factions.economy.report.EconomyCycleReport;
 import de.erethon.factions.economy.report.ResourceFlowReport;
@@ -13,14 +15,12 @@ import de.erethon.factions.faction.Faction;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Short economy view for members who are not leaders or officers: how the town is doing, what it sends to the
@@ -69,13 +69,13 @@ public final class MemberEconomyDialog {
             body.add(Component.text(de ? "Die Stadt braucht gerade nichts, das du liefern kannst." : "The town needs nothing you can deliver right now.", NamedTextColor.GREEN));
         } else {
             EconomyRules.Delivery delivery = rules.deliveries().get(need);
-            int held = count(player, delivery.item());
+            int held = DeliveryItems.count(player, delivery);
             body.add(Component.empty());
             body.add(Component.text(de ? "Die Stadt braucht am dringendsten: " : "The town needs most: ", NamedTextColor.WHITE)
                     .append(need.displayName().color(NamedTextColor.GOLD)));
-            body.add(Component.text((de ? "  Liefere " : "  Deliver ") + delivery.item().name().toLowerCase().replace('_', ' ')
-                    + (delivery.itemsPerUnit() > 1 ? " (" + delivery.itemsPerUnit() + (de ? " pro Einheit)" : " per unit)") : "")
-                    + (de ? ". Du hast " : ". You have ") + held + ".", NamedTextColor.GRAY));
+            body.add(Component.text(de ? "  Liefere " : "  Deliver ", NamedTextColor.GRAY).append(TownContractDialogs.itemName(player, delivery.item()))
+                    .append(Component.text((delivery.itemsPerUnit() > 1 ? " (" + delivery.itemsPerUnit() + (de ? " pro Einheit)" : " per unit)") : "")
+                    + (de ? ". Du hast " : ". You have ") + held + ".")));
             buttons.add(FDialogFactory.button(Component.text(de ? "Liefern" : "Deliver", NamedTextColor.GREEN),
                     Component.text(de ? "Bis zu " + rules.deliveryBatch() + " Gegenstände abgeben" : "Hand in up to " + rules.deliveryBatch() + " items"),
                     clicker -> {
@@ -98,6 +98,7 @@ public final class MemberEconomyDialog {
 
     private static @Nullable Resource mostNeeded(@NotNull EconomyCycleReport report, @NotNull EconomyRules rules, @NotNull Faction faction) {
         return rules.deliveries().keySet().stream()
+                .filter(resource -> !resource.isHidden())
                 .filter(resource -> !faction.getStorage().isFull(resource))
                 .filter(resource -> {
                     ResourceFlowReport flow = report.resources().get(resource);
@@ -114,30 +115,17 @@ public final class MemberEconomyDialog {
             return;
         }
         int room = Math.max(0, faction.getStorage().getResourceLimit(resource) - faction.getStorage().getResource(resource));
-        int items = Math.min(count(player, delivery.item()), Factions.get().getEconomyRules().deliveryBatch());
+        int items = Math.min(DeliveryItems.count(player, delivery), Factions.get().getEconomyRules().deliveryBatch());
         int units = Math.min(room, items / delivery.itemsPerUnit());
         if (units <= 0) {
             player.sendMessage(Component.text(de ? "Nichts zu liefern: zu wenige Gegenstände oder das Lager ist voll."
                     : "Nothing to deliver: not enough items, or the storage is full.", NamedTextColor.RED));
             return;
         }
-        int taken = units * delivery.itemsPerUnit();
-        Map<Integer, ItemStack> missing = player.getInventory().removeItem(new ItemStack(delivery.item(), taken));
-        int notTaken = missing.values().stream().mapToInt(ItemStack::getAmount).sum();
-        units = (taken - notTaken) / delivery.itemsPerUnit();
+        DeliveryItems.take(player, delivery, units * delivery.itemsPerUnit());
         faction.getStorage().addResource(resource, units);
         player.sendMessage(Component.text(de ? "Geliefert: " + units + " " : "Delivered " + units + " ", NamedTextColor.GREEN)
                 .append(resource.displayName()));
-    }
-
-    private static int count(@NotNull Player player, @NotNull org.bukkit.Material item) {
-        int total = 0;
-        for (ItemStack stack : player.getInventory().getStorageContents()) {
-            if (stack != null && stack.getType() == item && !stack.hasItemMeta()) {
-                total += stack.getAmount();
-            }
-        }
-        return total;
     }
 
     private static @NotNull Component line(@NotNull String label, @NotNull String value, @NotNull NamedTextColor color) {

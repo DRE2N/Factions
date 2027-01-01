@@ -76,6 +76,8 @@ public enum Resource {
             JEWELRY, FURNITURE, BOOKS, PAPER, INK);
     private static final List<Resource> ACTIVE = Arrays.stream(values()).filter(resource -> !resource.isRetired()).toList();
 
+    private static volatile Set<Resource> hidden = Set.of();
+
     /** All resources that players and content authors should see, in display order. */
     public static @NotNull List<Resource> active() {
         return ACTIVE;
@@ -83,6 +85,21 @@ public enum Resource {
 
     public boolean isRetired() {
         return RETIRED.contains(this);
+    }
+
+    /** Whether players do not see it: it is retired, or the server hides it in war/economy.yml as it is not finished. */
+    public boolean isHidden() {
+        return isRetired() || hidden.contains(this);
+    }
+
+    /** Takes over the hidden goods from war/economy.yml. */
+    public static void hide(@NotNull Set<Resource> resources) {
+        hidden = Set.copyOf(resources);
+    }
+
+    /** The active ones that players see. */
+    public static @NotNull List<Resource> visible() {
+        return ACTIVE.stream().filter(resource -> !resource.isHidden()).toList();
     }
 
     public static @Nullable Resource getById(@NotNull String id) {

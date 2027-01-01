@@ -1,6 +1,7 @@
 package de.erethon.factions.buildpalette;
 
 import de.erethon.factions.buildpalette.BlockConversion.Step;
+import de.erethon.factions.economy.EconomyRules;
 import de.erethon.factions.economy.resource.Resource;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -46,7 +47,7 @@ class BlockConversionTest {
         Map<Material, Double> cheapest = BlockConversion.cheapest(palettes, List.of(step(Material.COBBLESTONE, 1, Material.STONE)));
         ConfigurationSection deliveries = file("economy").getConfigurationSection("deliveries");
         for (String key : deliveries.getKeys(false)) {
-            Material item = Material.matchMaterial(deliveries.getString(key + ".item"));
+            Material item = EconomyRules.Delivery.vanilla(deliveries.getString(key + ".item"));
             int items = deliveries.getInt(key + ".itemsPerUnit");
             assertTrue(items >= BlockConversion.leastItemsPerUnit(item, cheapest), key + " needs " + BlockConversion.leastItemsPerUnit(item, cheapest) + " items");
         }

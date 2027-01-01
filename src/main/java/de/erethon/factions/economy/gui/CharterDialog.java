@@ -49,7 +49,7 @@ public final class CharterDialog {
         List<FDialogFactory.Button> buttons = new ArrayList<>();
         if (privileged && remaining <= 0) {
             for (TownCharters.Charter charter : charters.charters().values()) {
-                if (current != null && current.id().equals(charter.id())) continue;
+                if (charter.isHidden() || current != null && current.id().equals(charter.id())) continue;
                 buttons.add(FDialogFactory.closingButton(Component.text(charter.name(de), NamedTextColor.GOLD),
                         Component.text(charter.description(de)),
                         clicker -> choose(clicker, faction, charter)));

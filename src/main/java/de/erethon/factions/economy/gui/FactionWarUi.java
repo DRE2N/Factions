@@ -59,6 +59,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -71,6 +72,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.stream.IntStream;
 
 /**
  * The war window. Everyone sees how the war stands on a map of the border regions. Whoever leads a faction can
@@ -662,7 +664,7 @@ public final class FactionWarUi {
 
     /** Opens the stores and upgrades of a region. Those who can not use them see the region instead. */
     public void showFront(@NotNull Player player, @NotNull WarRegion region) {
-        showFront(player, region, WarObjectiveUpgrade.values()[0]);
+        showFront(player, region, upgrades().getFirst());
     }
 
     private void showFront(Player player, WarRegion region, WarObjectiveUpgrade chosen) {
@@ -678,7 +680,7 @@ public final class FactionWarUi {
                 .append(tr(viewer, "command")).append(Component.text(": ")).append(commander(viewer, tracker)));
         ui.put(page, "depot_heading", tr(viewer, "order_front"));
         supplies(viewer, page, tracker);
-        List<Resource> goods = plugin.getWarUpgradeConfig().getMaterielResources();
+        List<Resource> goods = materiel();
         SupplyDispatcher dispatcher = plugin.getWar().getSupplyDispatcher();
         Component others = Component.empty();
         for (int i = 0; i < goods.size(); i++) {
@@ -699,8 +701,10 @@ public final class FactionWarUi {
         ui.put(page, "depot_room", tr(viewer, "room_per_good", number(tracker.getDepotCapacity())).append(others));
 
         ui.put(page, "upgrades_heading", tr(viewer, "upgrades"));
-        for (WarObjectiveUpgrade upgrade : WarObjectiveUpgrade.values()) {
-            int i = upgrade.ordinal(), level = tracker.getUpgradeLevel(upgrade), max = tracker.getMaxUpgradeLevel(upgrade);
+        List<WarObjectiveUpgrade> upgrades = upgrades();
+        for (int slot = 0; slot < upgrades.size(); slot++) {
+            WarObjectiveUpgrade upgrade = upgrades.get(slot);
+            int i = slot, level = tracker.getUpgradeLevel(upgrade), max = tracker.getMaxUpgradeLevel(upgrade);
             boolean supported = supported(tracker, upgrade);
             boolean selected = upgrade == chosen;
             page.icon("upgrade_icon_" + i, upgradeIcon(upgrade), selected ? COPPER : supported ? WHITE : DIM);
@@ -718,6 +722,18 @@ public final class FactionWarUi {
         page.action("go:goods", this::showSupply);
         notice(viewer, page, Component.empty());
         page.show(player);
+    }
+
+    /** Upgrades that can be paid for. Those that cost a hidden good are not, whatever the level. */
+    public static @NotNull List<WarObjectiveUpgrade> upgrades() {
+        WarUpgradeConfig config = Factions.get().getWarUpgradeConfig();
+        List<WarObjectiveUpgrade> upgrades = Arrays.stream(WarObjectiveUpgrade.values()).filter(upgrade -> IntStream.rangeClosed(1, config.getMaxLevel(upgrade))
+                .noneMatch(level -> config.getCost(upgrade, level).materiel().keySet().stream().anyMatch(Resource::isHidden))).toList();
+        return upgrades.isEmpty() ? List.of(WarObjectiveUpgrade.values()) : upgrades;
+    }
+
+    private List<Resource> materiel() {
+        return plugin.getWarUpgradeConfig().getMaterielResources().stream().filter(good -> !good.isHidden()).toList();
     }
 
     private static boolean supported(RegionalWarTracker tracker, WarObjectiveUpgrade upgrade) {
@@ -822,7 +838,7 @@ public final class FactionWarUi {
     private List<Resource> goods() {
         List<Resource> goods = new ArrayList<>();
         goods.add(null);
-        goods.addAll(plugin.getWarUpgradeConfig().getMaterielResources());
+        goods.addAll(materiel());
         return goods;
     }
 

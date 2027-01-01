@@ -165,7 +165,7 @@ public final class ProjectDialogs {
         }
         if (draft.goods.size() < MOST_GOODS) {
             for (Resource resource : Factions.get().getEconomyRules().deliveries().keySet()) {
-                if (resource.isRetired() || draft.goods.containsKey(resource)) continue;
+                if (resource.isHidden() || draft.goods.containsKey(resource)) continue;
                 buttons.add(FDialogFactory.button(resource.displayName(), null, clicker -> amount(clicker, draft, resource)));
             }
         }

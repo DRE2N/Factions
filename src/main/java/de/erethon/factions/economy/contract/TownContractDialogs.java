@@ -100,7 +100,7 @@ public final class TownContractDialogs {
     public static void choose(@NotNull Player player, @Nullable Board board) {
         if (!service().mayPost(player)) return;
         Faction faction = Factions.get().getFPlayerCache().getByPlayer(player).getFaction();
-        List<Button> buttons = Factions.get().getEconomyRules().deliveries().keySet().stream().filter(resource -> !resource.isRetired())
+        List<Button> buttons = Factions.get().getEconomyRules().deliveries().keySet().stream().filter(resource -> !resource.isHidden())
                 .map(resource -> FDialogFactory.button(resource.displayName(), stock(faction, resource), clicker -> write(clicker, resource, board))).toList();
         FDialogFactory.showMultiAction(player, text("new"), List.of(text("choose"),
                 text("count", Component.text(service().count(faction)), Component.text(service().rules().perTown()))), buttons);

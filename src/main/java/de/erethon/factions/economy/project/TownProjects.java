@@ -69,7 +69,7 @@ public final class TownProjects {
         for (String state : plugin.getDatabaseManager().loadTownProjects()) {
             try {
                 TownProject project = TownProject.load(state);
-                projects.put(project.id(), project);
+                if (!plugin.getFactionCache().isUnreadable(project.faction())) projects.put(project.id(), project);
             } catch (Exception e) {
                 FLogger.ERROR.log("Could not read a town project: " + e);
             }

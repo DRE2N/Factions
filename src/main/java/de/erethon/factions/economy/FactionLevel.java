@@ -54,7 +54,7 @@ public enum FactionLevel {
 
     public boolean hasRequiredBuildingsToLevelUpToThis(@NotNull Faction faction) {
         for (Building building : requiredBuildings) {
-            if (!faction.hasBuilding(building)) {
+            if (!building.isHidden() && !faction.hasBuilding(building)) {
                 return false;
             }
         }

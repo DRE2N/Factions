@@ -1,5 +1,7 @@
 package de.erethon.factions.economy.population;
 
+import de.erethon.factions.Factions;
+import de.erethon.factions.building.Building;
 import de.erethon.factions.economy.FStorage;
 import de.erethon.factions.economy.PopulationResourceConsumption;
 import de.erethon.factions.economy.resource.Resource;
@@ -113,7 +115,7 @@ public enum PopulationLevel {
      */
     public boolean canLevelUp(FStorage storage) {
         for (PopulationResourceConsumption consumption : requiredResources) {
-            if (PopulationNeeds.available(consumption.resource(), storage::getResource) < consumption.minimumInStorageToLevelUp()) {
+            if (!consumption.resource().isHidden() && PopulationNeeds.available(consumption.resource(), storage::getResource) < consumption.minimumInStorageToLevelUp()) {
                 return false;
             }
         }
@@ -136,23 +138,24 @@ public enum PopulationLevel {
     }
 
     /**
-     * Returns a set of all resources required by this population level.
+     * Returns a set of all resources required by this population level. Nobody wants goods that players do not see.
      *
      * @return A set of resources.
      */
     public Set<Resource> getResources() {
         return requiredResources.stream()
                 .map(PopulationResourceConsumption::resource)
+                .filter(resource -> !resource.isHidden())
                 .collect(Collectors.toSet());
     }
 
     /**
-     * Returns the minimum variety requirement for this population level.
+     * Returns the minimum variety requirement for this population level, less the goods it can not get as they are hidden.
      *
      * @return the minimum variety.
      */
     public int getMinimumVariety() {
-        return minimumVariety;
+        return minimumVariety == 0 ? 0 : Math.max(1, minimumVariety - (requiredResources.size() - getResources().size()));
     }
 
     /**
@@ -171,7 +174,7 @@ public enum PopulationLevel {
      * @return true if all required buildings are present; false otherwise.
      */
     public boolean hasRequiredBuildings(Faction faction) {
-        for (String id : buildings) {
+        for (String id : getRequiredBuildingIds()) {
             if (!faction.hasBuilding(id.toLowerCase())) {
                 return false;
             }
@@ -180,7 +183,10 @@ public enum PopulationLevel {
     }
 
     public @NotNull Set<String> getRequiredBuildingIds() {
-        return buildings;
+        return buildings.stream().filter(id -> {
+            Building building = Factions.get().getBuildingManager().getById(id.toLowerCase());
+            return building == null || !building.isHidden();
+        }).collect(Collectors.toSet());
     }
 
     /**

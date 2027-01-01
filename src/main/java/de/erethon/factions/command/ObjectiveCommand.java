@@ -11,6 +11,7 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FPermissionUtil;
 import de.erethon.factions.util.FBroadcastUtil;
+import de.erethon.factions.economy.gui.FactionWarUi;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarObjectiveUpgrade;
 import de.erethon.factions.war.WarUpgradeConfig;
@@ -117,7 +118,7 @@ public class ObjectiveCommand extends FCommand {
         }
         assurePlayerHasFaction(fPlayer);
         WarObjectiveUpgrade upgrade = WarObjectiveUpgrade.getByName(args[2]);
-        assure(upgrade != null, FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, args[2]);
+        assure(upgrade != null && FactionWarUi.upgrades().contains(upgrade), FMessage.ERROR_WAR_OBJECTIVE_TYPE_NOT_FOUND, args[2]);
         int level = tracker.getUpgradeLevel(upgrade) + 1;
         WarUpgradeConfig.UpgradeCost cost = tracker.getModifiedUpgradeCost(fPlayer.getAlliance(), upgrade, level);
         tracker.buyUpgrade(fPlayer.getFaction(), upgrade, level, fPlayer.getPlayer(), result -> {
@@ -142,7 +143,7 @@ public class ObjectiveCommand extends FCommand {
     private void listUpgrades(CommandSender sender, FPlayer fPlayer, WarRegion region) {
         RegionalWarTracker tracker = region.getRegionalWarTracker();
         sender.sendMessage(FMessage.WAR_OBJECTIVE_UPGRADE_LIST_HEADER.message(region.getName()));
-        for (WarObjectiveUpgrade upgrade : WarObjectiveUpgrade.values()) {
+        for (WarObjectiveUpgrade upgrade : FactionWarUi.upgrades()) {
             if (upgrade == WarObjectiveUpgrade.WAYPOINT && !tracker.getTier().supportsWaypoint()) {
                 continue;
             }
@@ -168,7 +169,7 @@ public class ObjectiveCommand extends FCommand {
         assure(region.getAlliance() != null && region.getAlliance() == faction.getAlliance(), FMessage.ERROR_PERMITLESS_ALLIANCE);
         boolean supplies = args[2].equalsIgnoreCase(WarUpgradeConfig.SUPPLIES);
         Resource resource = supplies ? null : Resource.getById(args[2]);
-        assure(supplies || resource != null, FMessage.ERROR_WAR_OBJECTIVE_UNKNOWN_CARGO, args[2]);
+        assure(supplies || resource != null && !resource.isHidden(), FMessage.ERROR_WAR_OBJECTIVE_UNKNOWN_CARGO, args[2]);
         int amount = parseInt(args[3]);
         assure(amount > 0, FMessage.ERROR_WAR_OBJECTIVE_UNKNOWN_CARGO, args[3]);
 
@@ -265,10 +266,10 @@ public class ObjectiveCommand extends FCommand {
             return getTabList(SUBCOMMANDS, args[1]);
         }
         if (args.length == 3 && "upgrade".equalsIgnoreCase(args[1])) {
-            return getTabList(Arrays.stream(WarObjectiveUpgrade.values()).map(Enum::name).toList(), args[2]);
+            return getTabList(FactionWarUi.upgrades().stream().map(Enum::name).toList(), args[2]);
         }
         if (args.length == 3 && "supply".equalsIgnoreCase(args[1])) {
-            List<String> cargo = new java.util.ArrayList<>(Resource.active().stream().map(Resource::getId).toList());
+            List<String> cargo = new java.util.ArrayList<>(Resource.visible().stream().map(Resource::getId).toList());
             cargo.add(0, WarUpgradeConfig.SUPPLIES);
             return getTabList(cargo, args[2]);
         }

@@ -3,11 +3,11 @@ package de.erethon.factions.economy.contract;
 import de.erethon.factions.Factions;
 import de.erethon.factions.buildpalette.BuildPaletteManager;
 import de.erethon.factions.alliance.Alliance;
+import de.erethon.factions.economy.DeliveryItems;
 import de.erethon.factions.economy.EconomyRules;
 import de.erethon.factions.economy.FEconomy;
 import de.erethon.factions.economy.resource.Resource;
 import de.erethon.factions.faction.Faction;
-import de.erethon.factions.home.Items;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.recruitment.BoardPlaces.Board;
 import de.erethon.factions.region.Region;
@@ -19,7 +19,6 @@ import de.erethon.tyche.models.Transaction;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,7 +63,10 @@ public final class TownContracts {
 
     public TownContracts(@NotNull Factions plugin) {
         this.plugin = plugin;
-        for (TownContract contract : plugin.getDatabaseManager().loadTownContracts()) contracts.put(contract.id(), contract);
+        for (TownContract contract : plugin.getDatabaseManager().loadTownContracts()) {
+            // Those of a town that could not be loaded wait in the database
+            if (!plugin.getFactionCache().isUnreadable(contract.faction())) contracts.put(contract.id(), contract);
+        }
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::closeOld, CHECK_TICKS, CHECK_TICKS);
     }
 
@@ -189,7 +191,7 @@ public final class TownContracts {
 
     public int held(@NotNull Player player, @NotNull TownContract contract) {
         EconomyRules.Delivery delivery = delivery(contract.resource());
-        return delivery == null ? 0 : Items.count(player, delivery.item().getKey().toString());
+        return delivery == null ? 0 : DeliveryItems.count(player, delivery);
     }
 
     /** Units the player can hand in right now. */
@@ -238,7 +240,7 @@ public final class TownContracts {
         if (units <= 0) return;
         int items = units * delivery.itemsPerUnit();
         long pay = contract.pay(units);
-        Items.take(player, delivery.item().getKey().toString(), items);
+        DeliveryItems.take(player, delivery, items);
         if (contract.project() == null) faction.getStorage().addResource(contract.resource(), units);
         change(contract, units, pay);
         busy.add(uuid);
@@ -281,14 +283,10 @@ public final class TownContracts {
 
     private static void giveBack(Player player, EconomyRules.Delivery delivery, int items) {
         if (!player.isOnline()) {
-            FLogger.ERROR.log(player.getUniqueId() + " left before getting back " + items + " " + delivery.item());
+            FLogger.ERROR.log(player.getUniqueId() + " left before getting back " + items + " " + delivery.id());
             return;
         }
-        int size = delivery.item().getMaxStackSize();
-        for (int left = items; left > 0; left -= size) {
-            player.getInventory().addItem(new ItemStack(delivery.item(), Math.min(left, size))).values()
-                    .forEach(rest -> player.getWorld().dropItemNaturally(player.getLocation(), rest));
-        }
+        DeliveryItems.give(player, delivery, items);
     }
 
     // Ending

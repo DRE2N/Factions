@@ -950,6 +950,16 @@ public class FEconomy {
         }
     }
 
+    /** Whoever lived in homes that are gone leaves, unless there is room elsewhere in town. */
+    public void homesLost(@NotNull PopulationLevel level, int homes) {
+        int housing = (int) faction.getAttributeValue("housing_" + level.name().toLowerCase(), 0);
+        int homeless = Math.min(homes, faction.getPopulation(level) - housing);
+        if (homeless > 0) {
+            faction.getPopulation().put(level, faction.getPopulation(level) - homeless);
+            FLogger.ECONOMY.detail("[" + faction.getName() + "] " + homeless + " " + level.name() + " left with their homes.");
+        }
+    }
+
     private boolean hasCurrentLevelNeedsForGrowth(@NotNull PopulationLevel level) {
         for (Resource resource : level.getResources()) {
             if (resourceSatisfaction.getOrDefault(level, Map.of()).getOrDefault(resource, 0.0) < 1.0) {

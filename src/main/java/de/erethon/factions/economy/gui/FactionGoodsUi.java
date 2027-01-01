@@ -29,10 +29,10 @@ final class FactionGoodsUi {
         return resource.isRetired() ? "other" : resource.getId();
     }
 
-    /** Retired goods only show up while the town still has some of them in storage. */
+    /** Retired and hidden goods only show up while the town still has some of them in storage. */
     private static List<Resource> visible(Faction faction) {
-        List<Resource> result = new ArrayList<>(Resource.active());
-        Arrays.stream(Resource.values()).filter(resource -> resource.isRetired() && faction.getStorage().getResource(resource) > 0)
+        List<Resource> result = new ArrayList<>(Resource.visible());
+        Arrays.stream(Resource.values()).filter(resource -> resource.isHidden() && faction.getStorage().getResource(resource) > 0)
                 .forEach(result::add);
         return result.size() > TILES ? result.subList(0, TILES) : result;
     }
@@ -47,12 +47,12 @@ final class FactionGoodsUi {
 
     /** Goods that are gone or soon will be, the most urgent first. */
     List<Resource> runningOut(Faction faction) {
-        return Resource.active().stream().filter(resource -> forecast(faction, resource).runningOut())
+        return Resource.visible().stream().filter(resource -> forecast(faction, resource).runningOut())
                 .sorted(Comparator.comparingInt(resource -> forecast(faction, resource).days())).toList();
     }
 
     List<Resource> full(Faction faction) {
-        return Resource.active().stream()
+        return Resource.visible().stream()
                 .filter(resource -> forecast(faction, resource).state() == GoodsForecast.State.FULL).toList();
     }
 

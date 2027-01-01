@@ -32,6 +32,11 @@ public record TownCharters(boolean enabled, int cooldownDays, @NotNull Map<Strin
                           @NotNull String descriptionEn, @NotNull String descriptionDe, @NotNull Material icon,
                           @NotNull Map<Resource, Double> production, @NotNull Map<String, Double> attributes) {
 
+        /** Whether it only helps with goods players do not see. */
+        public boolean isHidden() {
+            return attributes.isEmpty() && !production.isEmpty() && production.keySet().stream().allMatch(Resource::isHidden);
+        }
+
         public @NotNull String name(boolean german) {
             return german ? nameDe : nameEn;
         }

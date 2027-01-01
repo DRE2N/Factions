@@ -18,6 +18,7 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionManager;
 import de.erethon.factions.region.RegionType;
 import de.erethon.factions.util.FLogger;
+import de.erethon.factions.util.Visuals;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -30,6 +31,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,6 +54,8 @@ public class Building {
     private  BuildingManager manager;
 
     public static final String YAML = ".yml";
+    /** How long the preview stays once the player stands still. */
+    private static final int FRAME_TICKS = 60;
 
     private final File file;
     protected final FileConfiguration config;
@@ -63,6 +67,7 @@ public class Building {
     private boolean allowOverlap;
     private boolean isUnique;
     private boolean showInBuildingMenu = true;
+    private boolean hidden = false;
     private int size;
     private Map<Resource, Integer> unlockCost = new HashMap<>();
     private final List<BlockRequirement> requiredBlocks = new ArrayList<>();
@@ -229,7 +234,7 @@ public class Building {
             }
             buildings.put(bs.getBuilding().getId(), buildings.getOrDefault(bs.getBuilding().getId(), 0) + 1);
         }
-        for (String id : requiredBuildings.keySet()) {
+        for (String id : getRequiredBuildings().keySet()) {
             if (!buildings.containsKey(id)) {
                 return false;
             }
@@ -289,6 +294,12 @@ public class Building {
         double maxX = Math.max(corner1.getX(), corner2.getX());
         double maxY = Math.max(corner1.getY(), corner2.getY());
         double maxZ = Math.max(corner1.getZ(), corner2.getZ());
+
+        if (!Visuals.wantsParticles(player)) {
+            Visuals.box(player, "building", new Vector(minX, minY, minZ), new Vector(maxX, maxY, maxZ),
+                    allowed ? Material.LIME_CONCRETE : Material.RED_CONCRETE, 0.1f, FRAME_TICKS);
+            return;
+        }
 
         for (double x = minX; x <= maxX; x+=1) {
             for (double y = minY; y <= maxY; y+=1) {
@@ -355,7 +366,17 @@ public class Building {
     }
 
     public boolean isShownInBuildingMenu() {
-        return showInBuildingMenu;
+        return showInBuildingMenu && !hidden;
+    }
+
+    /** Hidden buildings are not finished: players do not see them, and nothing asks for them. Those that stand keep working. */
+    public boolean isHidden() {
+        return hidden;
+    }
+
+    private static boolean isHiddenId(@NotNull String id) {
+        Building building = Factions.get().getBuildingManager().getById(id);
+        return building != null && building.isHidden();
     }
 
     public int getSize() {
@@ -367,7 +388,12 @@ public class Building {
     }
 
     public @NotNull Map<Resource, Integer> getUnlockCost() {
-        return unlockCost;
+        if (unlockCost.keySet().stream().noneMatch(Resource::isHidden)) {
+            return unlockCost;
+        }
+        Map<Resource, Integer> visible = new HashMap<>(unlockCost);
+        visible.keySet().removeIf(Resource::isHidden);
+        return visible;
     }
 
     public void setUnlockCost(@NotNull Map<Resource, Integer> unlockCost) {
@@ -408,7 +434,12 @@ public class Building {
     }
 
     public @NotNull Map<String, Integer> getRequiredBuildings() {
-        return requiredBuildings;
+        if (requiredBuildings.keySet().stream().noneMatch(Building::isHiddenId)) {
+            return requiredBuildings;
+        }
+        Map<String, Integer> visible = new HashMap<>(requiredBuildings);
+        visible.keySet().removeIf(Building::isHiddenId);
+        return visible;
     }
 
     public @NotNull Set<RegionType> getRequiredRegionTypes() {
@@ -444,7 +475,7 @@ public class Building {
     }
 
     public @Nullable BuildingUpgradeConfig getUpgradeConfig() {
-        return upgradeConfig;
+        return upgradeConfig == null || isHiddenId(upgradeConfig.targetBuildingId()) ? null : upgradeConfig;
     }
 
     public @NotNull Material getIcon() {
@@ -487,6 +518,7 @@ public class Building {
         isUnique = config.getBoolean("unique", false);
         allowOverlap = config.getBoolean("allowOverlap", false);
         showInBuildingMenu = config.getBoolean("showInBuildingMenu", true);
+        hidden = config.getBoolean("hidden", false);
         size = config.getInt("size");
         requiredLevel = parseEnum(FactionLevel.class, config.getString("requiredLevel", "HAMLET"), FactionLevel.HAMLET, "requiredLevel");
         if (config.contains("requiredBuildings")) {
