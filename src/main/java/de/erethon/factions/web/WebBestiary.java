@@ -13,7 +13,11 @@ import de.erethon.aether.combat.MobLevelInfo;
 import de.erethon.aether.creature.ModelledMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.creature.Skin;
+import de.erethon.aether.creature.boss.AlgatusBoss;
+import de.erethon.aether.creature.boss.BroodmotherBoss;
+import de.erethon.aether.creature.boss.GildedBoss;
 import de.erethon.aether.creature.boss.GildedHand;
+import de.erethon.aether.creature.boss.TwinsBoss;
 import de.erethon.aether.spawning.AESpawner;
 import de.erethon.ariadne.Ariadne;
 import de.erethon.ariadne.dungeon.Attack;
@@ -77,6 +81,16 @@ final class WebBestiary {
     /** When a creature uses a spell, as in its file. */
     private static final List<String> TRIGGERS = List.of("onTarget", "onAttack", "onTimer", "onDamaged", "onDeath");
 
+    /**
+     * The models of bosses that change their body during the fight, in the order in which they appear, after the one in their
+     * file. Aether only knows them in its code, where changeForm in ActionBoss is called.
+     */
+    private static final Map<Class<?>, List<String>> LATER_MODELS = Map.of(
+            GildedBoss.class, List.of("gilded_rift", "gilded_sun"),
+            AlgatusBoss.class, List.of("skarul"),
+            TwinsBoss.class, List.of("twin_iva"),
+            BroodmotherBoss.class, List.of("broodmother_spent"));
+
     private final Locale locale;
     private final WebCodex codex;
     private final WebItems items;
@@ -115,6 +129,7 @@ final class WebBestiary {
         json.addProperty("weakness", data.getWeakness() == null ? null : data.getWeakness().name().toLowerCase(Locale.ROOT));
 
         json.addProperty("model", model(data));
+        json.add("laterModels", WebCodex.texts(LATER_MODELS.getOrDefault(data.getEntityClass(), List.of()).stream().filter(WebBestiary::hasModel).toList()));
         json.add("skins", skins(data));
         json.add("equipment", equipment(data));
 
@@ -218,7 +233,11 @@ final class WebBestiary {
     /** The model of Daedalus that {@link #model(String)} gives, or null if it looks like something from Minecraft. */
     private static @Nullable String model(NPCData data) {
         String id = data.getCfg().getString("modelId");
-        return id != null && ModelledMob.class.isAssignableFrom(data.getEntityClass()) && FileModelConverter.getFileModelConverter(id) != null ? id : null;
+        return id != null && ModelledMob.class.isAssignableFrom(data.getEntityClass()) && hasModel(id) ? id : null;
+    }
+
+    private static boolean hasModel(String id) {
+        return FileModelConverter.getFileModelConverter(id) != null;
     }
 
     /** The pictures that somebody who looks like a player can have. One that Aether has not loaded yet is missing until then. */
