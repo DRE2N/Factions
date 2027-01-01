@@ -1,12 +1,14 @@
 package de.erethon.factions.integration.qxl.objective;
 
 import de.erethon.factions.event.FPlayerCrossRegionEvent;
+import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
 import de.erethon.questsxl.common.doc.QLoadableDoc;
 import de.erethon.questsxl.common.doc.QParamDoc;
 import de.erethon.questsxl.common.script.QConfig;
 import de.erethon.questsxl.common.script.QTranslatable;
 import de.erethon.questsxl.component.objective.ActiveObjective;
+import de.erethon.questsxl.player.QPlayer;
 import org.bukkit.entity.Player;
 
 @QLoadableDoc(
@@ -30,6 +32,30 @@ public class FactionRegionObjective extends FBaseObjective<FPlayerCrossRegionEve
     @Override
     public Class<FPlayerCrossRegionEvent> getEventType() {
         return FPlayerCrossRegionEvent.class;
+    }
+
+    @Override
+    public void onStart(ActiveObjective active) {
+        super.onStart(active);
+        checkPresence(active);
+    }
+
+    @Override
+    public void onResume(ActiveObjective active) {
+        super.onResume(active);
+        checkPresence(active);
+    }
+
+    /** Who is already in the region does not cross its border. A tick later, because the stage is still starting. */
+    private void checkPresence(ActiveObjective active) {
+        if (!(active.getHolder() instanceof QPlayer holder)) return;
+        active.getRuntimeScope().later(() -> {
+            Player player = holder.getPlayer();
+            if (player == null || !player.isOnline()) return;
+            FPlayer fPlayer = getFPlayer(holder);
+            if (fPlayer == null || !region.equals(fPlayer.getLastRegion()) || !conditions(player)) return;
+            checkCompletion(active, this, holder);
+        }, 1);
     }
 
     @Override
