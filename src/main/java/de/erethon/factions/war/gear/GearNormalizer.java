@@ -4,6 +4,7 @@ import de.erethon.factions.war.hud.WarIcon;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
 import de.erethon.factions.Factions;
 import de.erethon.hecate.Hecate;
+import de.erethon.hecate.casting.CharacterCastingManager;
 import de.erethon.hecate.data.HCharacter;
 import de.erethon.hephaestus.Hephaestus;
 import de.erethon.hephaestus.items.HItem;
@@ -65,10 +66,10 @@ public class GearNormalizer implements Listener {
         boolean wanted = active && plugin.getGearNormalizationConfig().enabled();
         if (wanted) {
             boolean arrived = normalized.add(player.getUniqueId());
-            refresh(player);
+            changeLevel(player);
             if (arrived) tellLoan(player);
         } else if (normalized.remove(player.getUniqueId())) {
-            refresh(player);
+            changeLevel(player);
         }
     }
 
@@ -82,7 +83,7 @@ public class GearNormalizer implements Listener {
         } else if (requestedItemLevels.remove(player.getUniqueId()) == null) {
             return;
         }
-        refresh(player);
+        changeLevel(player);
     }
 
     /** Lowers better gear to the level a player is brought down to in a region. A level of 0 or less removes it again. */
@@ -90,8 +91,13 @@ public class GearNormalizer implements Listener {
         Integer wanted = itemLevel > 0 && plugin.getGearNormalizationConfig().enabled() ? Math.min(itemLevel, GearNormalizationConfig.MAX_ITEM_LEVEL) : null;
         Integer before = wanted == null ? regionItemLevels.remove(player.getUniqueId()) : regionItemLevels.put(player.getUniqueId(), wanted);
         if (!java.util.Objects.equals(before, wanted)) {
-            refresh(player);
+            changeLevel(player);
         }
+    }
+
+    /** Another level must neither hurt nor heal, unlike other gear. */
+    private void changeLevel(@NotNull Player player) {
+        CharacterCastingManager.keepHealthShare(player, () -> refresh(player));
     }
 
     private @Nullable GearNormalizationConfig configFor(@NotNull Player player) {
