@@ -7,6 +7,7 @@ import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
+import de.erethon.factions.util.Visuals;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarObjectiveUpgrade;
 import io.papermc.paper.math.BlockPosition;
@@ -147,7 +148,11 @@ public class GateWarStructure extends WarStructure implements SiegeTarget {
         opened.clear();
         setBlocks(false);
         center.getWorld().playSound(center, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, SoundCategory.BLOCKS, 2f, 0.6f);
-        center.getWorld().spawnParticle(Particle.EXPLOSION, center, 6, 1.5, 1.5, 1.5);
+        Visuals.particles(center, 32, viewer -> viewer.spawnParticle(Particle.EXPLOSION, center, 6, 1.5, 1.5, 1.5));
+        if (!blocks.isEmpty()) {
+            Visuals.crumbs(center, blocks.values().iterator().next().getMaterial(), 110, 1.5, 1.5);
+        }
+        Visuals.pop(center, "vanguard", "flare", 1, 5, 6);
         FBroadcastUtil.broadcastWar(WarIcon.GATE, Component.translatable("factions.war.gate.broken", Component.text(region.getName())));
     }
 

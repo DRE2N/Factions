@@ -7,6 +7,7 @@ import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.LazyChunk;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionCache;
+import de.erethon.factions.util.Visuals;
 import io.papermc.paper.event.packet.PlayerChunkLoadEvent;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.format.ShadowColor;
@@ -64,6 +65,12 @@ public class DeadLandsService implements Listener {
 
     private static final String INFO_ID = "factionsDeadLands";
     private static final int STEP_TICKS = 5;
+    private static final Vector UP = new Vector(0, 1, 0);
+    private static final Color FIRE_LIGHT = Color.fromRGB(0xFFB050);
+    private static final Color SOUL_LIGHT = Color.fromRGB(0x4FB8C8);
+    private static final Color SOURCE_LIGHT = Color.fromRGB(0xFFF3C8);
+    /** Particles that are meant to be seen from the other end of a region. */
+    private static final double FAR = 200;
     private static final float STEP_SECONDS = STEP_TICKS / 20f;
 
     private static final float KINDLE_SECONDS = 5;
@@ -126,6 +133,8 @@ public class DeadLandsService implements Listener {
     private final Map<UUID, Float> leftWarmth = new HashMap<>();
     private final Set<LazyChunk> scanning = new HashSet<>();
     private List<DeadLandsRegion> regions = List.of();
+    /** By the brazier or the region whose light it is. */
+    private final Map<Object, LightWave> waves = new HashMap<>();
     private @Nullable BukkitTask task;
     private long ticks;
 
@@ -142,6 +151,8 @@ public class DeadLandsService implements Listener {
             task.cancel();
         }
         regions.forEach(biomes::restore);
+        waves.values().forEach(LightWave::close);
+        waves.clear();
         visitors.forEach((player, visitor) -> {
             visitor.view.hide();
             hideBar(player, visitor);
@@ -238,9 +249,13 @@ public class DeadLandsService implements Listener {
         Vector source = region.getSource();
         if (source != null && !region.isCleared() && world.isChunkLoaded(source.getBlockX() >> 4, source.getBlockZ() >> 4)) {
             Location center = center(region, source);
-            world.spawnParticle(Particle.REVERSE_PORTAL, center, 40, 0.4, 0.6, 0.4, 0.12);
-            world.spawnParticle(Particle.SCULK_SOUL, center, 4, 1.2, 0.6, 1.2, 0.03);
-            world.spawnParticle(Particle.LARGE_SMOKE, center, 12, 2, 0.4, 2, 0.02);
+            Visuals.particles(center, 32, viewer -> {
+                viewer.spawnParticle(Particle.REVERSE_PORTAL, center, 40, 0.4, 0.6, 0.4, 0.12);
+                viewer.spawnParticle(Particle.SCULK_SOUL, center, 4, 1.2, 0.6, 1.2, 0.03);
+                viewer.spawnParticle(Particle.LARGE_SMOKE, center, 12, 2, 0.4, 2, 0.02);
+            });
+            Visuals.pop(center, "shadow", "void", 1.2f, 2.4f, 19);
+            Visuals.scatter(center, UP, "shadow", "shard", 5, 2.5, 0.5f, 18);
             if (ticks % 40 == 0) {
                 world.playSound(center, Sound.ENTITY_WARDEN_HEARTBEAT, SoundCategory.AMBIENT, 2.5f, 0.5f);
             }
@@ -266,36 +281,66 @@ public class DeadLandsService implements Listener {
         Location center = brazier.center(world);
         if (brazier.isBurning()) {
             double spread = brazier.getRadius() * 0.4;
-            world.spawnParticle(Particle.FLAME, center.clone().add(0, 0.5, 0), 10, 0.2, 0.3, 0.2, 0.03);
-            world.spawnParticle(Particle.LAVA, center, 2, 0.1, 0.1, 0.1, 0);
-            world.spawnParticle(Particle.FIREFLY, center.clone().add(0, 1.5, 0), 3, spread, 1, spread, 0);
+            Location flames = center.clone().add(0, 0.5, 0), sparks = center.clone().add(0, 1.5, 0);
+            Visuals.particles(center, 32, viewer -> {
+                viewer.spawnParticle(Particle.FLAME, flames, 10, 0.2, 0.3, 0.2, 0.03);
+                viewer.spawnParticle(Particle.LAVA, center, 2, 0.1, 0.1, 0.1, 0);
+                viewer.spawnParticle(Particle.FIREFLY, sparks, 3, spread, 1, spread, 0);
+            });
+            Visuals.scatter(flames, UP, "bladeweaver", "flame", 4, 1.1, 0.5f, 18);
             world.playSound(center, Sound.BLOCK_CAMPFIRE_CRACKLE, SoundCategory.BLOCKS, 1.5f, 0.8f);
         } else {
-            world.spawnParticle(Particle.SOUL, center.clone().add(0, 0.6, 0), 1, 0.15, 0.2, 0.15, 0.01);
+            Location soul = center.clone().add(0, 0.6, 0);
+            Visuals.particles(center, 32, viewer -> viewer.spawnParticle(Particle.SOUL, soul, 1, 0.15, 0.2, 0.15, 0.01));
+            Visuals.scatter(soul, UP, "guardian", "shard", 1, 1, 0.3f, 18);
         }
     }
 
     /** Draws the ring that runs over the ground while a light grows or shrinks, and the wave from a broken source. */
-    private static void animate(DeadLandsRegion region) {
+    private void animate(DeadLandsRegion region) {
+        waves.values().removeIf(LightWave::isOver);
         World world = region.getWorld();
         long now = world.getGameTime();
         for (Brazier brazier : region.getBraziers()) {
             if (brazier.isAnimating(now)) {
                 boolean growing = brazier.isBurning();
-                ring(brazier.center(world), brazier.currentRadius(now), growing ? Particle.FLAME : Particle.SOUL_FIRE_FLAME,
-                        growing ? Particle.END_ROD : Particle.SMOKE);
+                ring(brazier, brazier.center(world), brazier.currentRadius(now), growing ? Particle.FLAME : Particle.SOUL_FIRE_FLAME,
+                        growing ? Particle.END_ROD : Particle.SMOKE, growing ? FIRE_LIGHT : SOUL_LIGHT);
+            } else {
+                endWave(brazier);
             }
         }
         if (region.getSource() != null && region.isSourceDying(now)) {
-            ring(center(region, region.getSource()), (now - region.getFadeStart()) * 1.3f, Particle.END_ROD, Particle.CHERRY_LEAVES);
+            ring(region, center(region, region.getSource()), (now - region.getFadeStart()) * 1.3f, Particle.END_ROD, Particle.CHERRY_LEAVES, SOURCE_LIGHT);
+        } else {
+            endWave(region);
         }
     }
 
-    private static void ring(Location center, float radius, Particle main, Particle accent) {
+    private void endWave(Object key) {
+        LightWave wave = waves.remove(key);
+        if (wave != null) {
+            wave.close();
+        }
+    }
+
+    /** @param key whose light it is */
+    private void ring(Object key, Location center, float radius, Particle main, Particle accent, Color color) {
         if (radius < 1 || radius > 130 || !center.isChunkLoaded()) {
+            endWave(key);
             return;
         }
+        if (Visuals.isAvailable()) {
+            LightWave wave = waves.get(key);
+            if (wave == null || !wave.hasColor(color)) {
+                endWave(key);
+                waves.put(key, new LightWave(center, radius, color));
+            } else {
+                wave.radius(radius);
+            }
+        }
         World world = center.getWorld();
+        List<Location> ring = new ArrayList<>();
         int points = Math.min(72, (int) (radius * 2.2f) + 6);
         double offset = ThreadLocalRandom.current().nextDouble(Math.PI);
         for (int i = 0; i < points; i++) {
@@ -309,8 +354,13 @@ public class DeadLandsService implements Listener {
                 continue;
             }
             point.setY(ground);
-            world.spawnParticle(i % 4 == 0 ? accent : main, point, 1, 0.1, 0.15, 0.1, 0.01, null, true);
+            ring.add(point);
         }
+        Visuals.particles(center, radius + FAR, viewer -> {
+            for (int i = 0; i < ring.size(); i++) {
+                viewer.spawnParticle(i % 4 == 0 ? accent : main, ring.get(i), 1, 0.1, 0.15, 0.1, 0.01, null, true);
+            }
+        });
     }
 
     /* Players */
@@ -628,7 +678,7 @@ public class DeadLandsService implements Listener {
         Location center = brazier.center(region.getWorld());
         float progress = brazier.addKindling(Math.min(players.size(), MAX_CHANNELERS) * STEP_SECONDS / KINDLE_SECONDS);
         for (Player player : players) {
-            beam(player, center, Particle.FLAME);
+            beam(player, center, Particle.FLAME, "bladeweaver");
             inform(player, Component.translatable("factions.deadLands.brazier.kindling", progressBar(progress)));
         }
         center.getWorld().playSound(center, Sound.ITEM_FIRECHARGE_USE, SoundCategory.BLOCKS, 0.25f + progress * 0.5f, 0.5f + progress);
@@ -650,12 +700,13 @@ public class DeadLandsService implements Listener {
         Location center = center(region, region.getSource());
         float progress = region.addSourceDamage(Math.min(players.size(), MAX_CHANNELERS) * STEP_SECONDS / Math.max(1, region.getSourceSeconds()));
         for (Player player : players) {
-            beam(player, center, Particle.END_ROD);
+            beam(player, center, Particle.END_ROD, "hierophant");
             inform(player, Component.translatable("factions.deadLands.source.breaking", progressBar(progress)));
         }
         if (ticks % 20 == 0) {
             center.getWorld().playSound(center, Sound.BLOCK_SCULK_CATALYST_BREAK, SoundCategory.BLOCKS, 2, 0.5f + progress * 0.5f);
-            center.getWorld().spawnParticle(Particle.SCULK_CHARGE_POP, center, (int) (10 + progress * 50), 0.6, 0.6, 0.6, 0.15);
+            Visuals.particles(center, 32, viewer -> viewer.spawnParticle(Particle.SCULK_CHARGE_POP, center, (int) (10 + progress * 50), 0.6, 0.6, 0.6, 0.15));
+            Visuals.scatter(center, null, "hierophant", "shard", (int) (2 + progress * 8), 2, 0.4f, 10);
         }
         if (progress >= 1) {
             players.forEach(player -> visitors.get(player).stopChannel());
@@ -675,12 +726,15 @@ public class DeadLandsService implements Listener {
         return Component.translatable("factions.deadLands.progress", Component.text("|".repeat(filled)), Component.text("|".repeat(20 - filled)));
     }
 
-    private static void beam(Player player, Location target, Particle particle) {
+    private static void beam(Player player, Location target, Particle particle, String theme) {
         Location from = player.getLocation().add(0, 1.1, 0);
         Vector path = target.toVector().subtract(from.toVector());
-        for (int i = 1; i <= 6; i++) {
-            player.getWorld().spawnParticle(particle, from.clone().add(path.clone().multiply(i / 6.0)), 1, 0.05, 0.05, 0.05, 0.005);
-        }
+        Visuals.particles(from, 32, viewer -> {
+            for (int i = 1; i <= 6; i++) {
+                viewer.spawnParticle(particle, from.clone().add(path.clone().multiply(i / 6.0)), 1, 0.05, 0.05, 0.05, 0.005);
+            }
+        });
+        Visuals.ray(player, from, target.toVector(), theme, STEP_TICKS);
     }
 
     public void ignite(@NotNull DeadLandsRegion region, @NotNull Brazier brazier) {
@@ -696,10 +750,15 @@ public class DeadLandsService implements Listener {
                 Location flames = center.clone().add(0, 1, 0);
                 world.playSound(center, Sound.BLOCK_BEACON_ACTIVATE, SoundCategory.BLOCKS, 4, 0.8f);
                 world.playSound(center, Sound.ITEM_TOTEM_USE, SoundCategory.BLOCKS, 0.8f, 0.6f);
-                world.spawnParticle(Particle.FLASH, flames, 1, 0, 0, 0, 0, Color.fromRGB(0xFFB050), true);
-                world.spawnParticle(Particle.FLAME, flames, 160, 0.3, 0.8, 0.3, 0.22, null, true);
-                world.spawnParticle(Particle.LAVA, center, 30, 0.4, 0.2, 0.4, 0);
-                world.spawnParticle(Particle.CAMPFIRE_SIGNAL_SMOKE, flames, 8, 0.3, 0.2, 0.3, 0.02, null, true);
+                Visuals.particles(center, FAR, viewer -> {
+                    viewer.spawnParticle(Particle.FLASH, flames, 1, 0, 0, 0, 0, FIRE_LIGHT, true);
+                    viewer.spawnParticle(Particle.FLAME, flames, 160, 0.3, 0.8, 0.3, 0.22, null, true);
+                    viewer.spawnParticle(Particle.LAVA, center, 30, 0.4, 0.2, 0.4, 0);
+                    viewer.spawnParticle(Particle.CAMPFIRE_SIGNAL_SMOKE, flames, 8, 0.3, 0.2, 0.3, 0.02, null, true);
+                });
+                Visuals.pop(flames, "bladeweaver", "flare", 1, 7, 8);
+                Visuals.scatter(flames, UP, "bladeweaver", "flame", 16, 5, 1, 18);
+                Visuals.ring(flames, "bladeweaver", 5, 14);
             }
         }
         if (fresh) {
@@ -724,8 +783,11 @@ public class DeadLandsService implements Listener {
             showFire(world, brazier);
             world.playSound(center, Sound.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 2, 0.6f);
             world.playSound(center, Sound.PARTICLE_SOUL_ESCAPE, SoundCategory.BLOCKS, 4, 0.5f);
-            world.spawnParticle(Particle.SOUL, smoke, 40, 0.4, 0.6, 0.4, 0.08);
-            world.spawnParticle(Particle.LARGE_SMOKE, smoke, 60, 0.4, 0.6, 0.4, 0.05);
+            Visuals.particles(center, 32, viewer -> {
+                viewer.spawnParticle(Particle.SOUL, smoke, 40, 0.4, 0.6, 0.4, 0.08);
+                viewer.spawnParticle(Particle.LARGE_SMOKE, smoke, 60, 0.4, 0.6, 0.4, 0.05);
+            });
+            Visuals.scatter(smoke, UP, "guardian", "shard", 10, 3, 0.5f, 18);
         }
         inform(region, Component.translatable("factions.deadLands.brazier.out"));
     }
@@ -747,9 +809,15 @@ public class DeadLandsService implements Listener {
         if (center.isChunkLoaded()) {
             world.playSound(center, Sound.ENTITY_WITHER_DEATH, SoundCategory.AMBIENT, 6, 0.6f);
             world.playSound(center, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 6, 0.5f);
-            world.spawnParticle(Particle.EXPLOSION_EMITTER, center, 3, 1, 1, 1, 0, null, true);
-            world.spawnParticle(Particle.END_ROD, center, 300, 0.5, 1.5, 0.5, 0.35, null, true);
-            world.spawnParticle(Particle.SCULK_SOUL, center, 80, 1, 1, 1, 0.15, null, true);
+            Visuals.particles(center, FAR, viewer -> {
+                viewer.spawnParticle(Particle.EXPLOSION_EMITTER, center, 3, 1, 1, 1, 0, null, true);
+                viewer.spawnParticle(Particle.END_ROD, center, 300, 0.5, 1.5, 0.5, 0.35, null, true);
+                viewer.spawnParticle(Particle.SCULK_SOUL, center, 80, 1, 1, 1, 0.15, null, true);
+            });
+            Visuals.pop(center, "hierophant", "flare", 2, 14, 12);
+            Visuals.pop(center, "shadow", "void", 4, 0.1f, 14);
+            Visuals.scatter(center, null, "hierophant", "shard", 24, 12, 1.2f, 24);
+            Visuals.ring(center, "hierophant", 12, 18);
         }
     }
 

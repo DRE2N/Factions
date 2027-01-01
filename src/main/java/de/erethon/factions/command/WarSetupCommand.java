@@ -16,6 +16,7 @@ import de.erethon.factions.war.structure.WarCastleStructure;
 import de.erethon.factions.war.structure.WarStructure;
 import io.papermc.paper.math.Position;
 import net.kyori.adventure.text.Component;
+import de.erethon.factions.util.Visuals;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -29,6 +30,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayDeque;
@@ -327,6 +329,12 @@ public class WarSetupCommand extends FCommand {
         Particle.DustOptions dust = new Particle.DustOptions(color, 1.5f);
         Position min = structure.getMinPosition(), max = structure.getMaxPosition();
         double[] from = {min.x(), min.y(), min.z()}, to = {max.x() + 1, max.y() + 1, max.z() + 1};
+        if (!Visuals.wantsParticles(player)) {
+            Material block = color == Color.ORANGE ? Material.ORANGE_CONCRETE : color == Color.LIME ? Material.LIME_CONCRETE
+                    : color == Color.AQUA ? Material.LIGHT_BLUE_CONCRETE : color == Color.RED ? Material.RED_CONCRETE : Material.YELLOW_CONCRETE;
+            Visuals.box(player, "warsetup:" + structure.getName(), new Vector(from[0], from[1], from[2]), new Vector(to[0], to[1], to[2]), block, 0.12f, 20);
+            return;
+        }
         for (int axis = 0; axis < 3; axis++) {
             int second = (axis + 1) % 3, third = (axis + 2) % 3;
             double step = Math.max(0.5, (to[axis] - from[axis]) / 60);

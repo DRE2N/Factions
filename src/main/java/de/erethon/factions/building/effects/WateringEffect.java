@@ -7,7 +7,9 @@ import de.erethon.factions.building.BuildingEffect;
 import de.erethon.factions.building.BuildingEffectData;
 import de.erethon.factions.region.RegionPOIContainer;
 import de.erethon.factions.region.RegionPOIType;
+import de.erethon.factions.util.Visuals;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
@@ -72,7 +74,8 @@ public class WateringEffect extends BuildingEffect implements Listener {
         if (block.getBlockData() instanceof Farmland farmland) {
             farmland.setMoisture(7);
             block.setBlockData(farmland);
-            block.getWorld().spawnParticle(Particle.SPLASH, block.getLocation().add(0.5, 1, 0.5), 3);
+            Location top = block.getLocation().add(0.5, 1, 0.5);
+            Visuals.particles(top, 32, viewer -> viewer.spawnParticle(Particle.SPLASH, top, 3));
         }
     }
 

@@ -6,6 +6,7 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RoadMap;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FPermissionUtil;
+import de.erethon.factions.util.Visuals;
 import de.erethon.factions.war.entities.caravans.ActiveCaravanRoute;
 import de.erethon.factions.war.entities.caravans.CaravanRoute;
 import de.erethon.factions.war.entities.caravans.CaravanRouting;
@@ -16,12 +17,15 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -33,6 +37,8 @@ public class CaravanCommand extends FCommand {
     private static final int SHOW_SECONDS = 10;
     /** Players do not see particles further away. */
     private static final int SHOW_RADIUS = 64;
+    /** Longer lines would run through hills. */
+    private static final double LINE_LENGTH = 4;
 
     public CaravanCommand() {
         setCommand("caravan");
@@ -157,6 +163,10 @@ public class CaravanCommand extends FCommand {
             return;
         }
         List<RoadMap.Point> nodes = route.nodes();
+        if (!Visuals.wantsParticles(player)) {
+            drawLines(player, world, nodes);
+            return;
+        }
         for (int i = 0; i < nodes.size(); i++) {
             RoadMap.Point node = nodes.get(i), next = nodes.get(Math.min(i + 1, nodes.size() - 1));
             draw(player, world, node.x(), node.z(), 8);
@@ -168,15 +178,45 @@ public class CaravanCommand extends FCommand {
         }
     }
 
+    /** A line over the ground, and a post at every node. */
+    private void drawLines(Player player, World world, List<RoadMap.Point> nodes) {
+        List<Vector[]> lines = new ArrayList<>();
+        for (int i = 0; i < nodes.size(); i++) {
+            RoadMap.Point node = nodes.get(i), next = nodes.get(Math.min(i + 1, nodes.size() - 1));
+            Location last = spot(player, world, node.x(), node.z());
+            if (last != null) {
+                lines.add(new Vector[]{last.toVector(), last.toVector().add(new Vector(0, 1.5, 0))});
+            }
+            int pieces = (int) Math.ceil(Math.hypot(next.x() - node.x(), next.z() - node.z()) / LINE_LENGTH);
+            for (int piece = 1; piece <= pieces; piece++) {
+                double along = piece / (double) pieces;
+                Location here = spot(player, world, node.x() + (next.x() - node.x()) * along, node.z() + (next.z() - node.z()) * along);
+                if (last != null && here != null) {
+                    lines.add(new Vector[]{last.toVector(), here.toVector()});
+                }
+                last = here;
+            }
+        }
+        Visuals.lines(player, "caravan", lines, Material.LIME_CONCRETE, 0.12f, 30);
+    }
+
     private void draw(Player player, World world, double x, double z, int count) {
+        Location spot = spot(player, world, x, z);
+        if (spot == null) {
+            return;
+        }
+        double spread = count > 1 ? 0.4 : 0;
+        player.spawnParticle(Particle.HAPPY_VILLAGER, spot, count, spread, spread / 2, spread, 0);
+    }
+
+    /** Right above the ground, or null if it is too far away. */
+    private Location spot(Player player, World world, double x, double z) {
         Location location = player.getLocation();
         int blockX = (int) Math.floor(x), blockZ = (int) Math.floor(z);
         if (Math.hypot(x - location.getX(), z - location.getZ()) > SHOW_RADIUS || !world.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
-            return;
+            return null;
         }
-        double y = world.getHighestBlockYAt(blockX, blockZ, HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1.2;
-        double spread = count > 1 ? 0.4 : 0;
-        player.spawnParticle(Particle.HAPPY_VILLAGER, new Location(world, x + 0.5, y, z + 0.5), count, spread, spread / 2, spread, 0);
+        return new Location(world, x + 0.5, world.getHighestBlockYAt(blockX, blockZ, HeightMap.MOTION_BLOCKING_NO_LEAVES) + 1.2, z + 0.5);
     }
 
     @Override

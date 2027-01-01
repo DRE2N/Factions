@@ -3,6 +3,7 @@ package de.erethon.factions.war.structure;
 import de.erethon.factions.alliance.Alliance;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.WarRegion;
+import de.erethon.factions.util.Visuals;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarObjectiveUpgrade;
 import de.erethon.factions.war.campaign.WarCouncil;
@@ -19,6 +20,7 @@ import org.bukkit.block.Container;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -110,17 +112,34 @@ public class WarCastleStructure extends WarStructure {
         if (!player.getInventory().getItemInMainHand().getType().isBlock()) {
             return;
         }
+        boolean plain = Visuals.wantsParticles(player);
+        List<Vector[]> strips = new ArrayList<>();
         Block center = player.getLocation().getBlock();
         for (int x = -PREVIEW_RADIUS; x <= PREVIEW_RADIUS; x++) {
-            for (int z = -PREVIEW_RADIUS; z <= PREVIEW_RADIUS; z++) {
-                for (int y = -1; y <= 3; y++) {
+            for (int y = -1; y <= 3; y++) {
+                Vector[] strip = null;
+                for (int z = -PREVIEW_RADIUS; z <= PREVIEW_RADIUS; z++) {
                     Block block = center.getRelative(x, y, z);
                     Block below = block.getRelative(0, -1, 0);
-                    if (block.isPassable() && !below.isPassable() && containsPosition(block.getX(), block.getY(), block.getZ()) && isAboveMarking(block)) {
-                        player.spawnParticle(Particle.DUST, block.getX() + 0.5, block.getY() + 0.1, block.getZ() + 0.5, 2, 0.25, 0, 0.25, 0, PREVIEW_DUST);
+                    if (!block.isPassable() || below.isPassable() || !containsPosition(block.getX(), block.getY(), block.getZ()) || !isAboveMarking(block)) {
+                        strip = null;
+                        continue;
                     }
+                    if (plain) {
+                        player.spawnParticle(Particle.DUST, block.getX() + 0.5, block.getY() + 0.1, block.getZ() + 0.5, 2, 0.25, 0, 0.25, 0, PREVIEW_DUST);
+                        continue;
+                    }
+                    // Blocks in a row share a line, so that there are only a few of them
+                    if (strip == null) {
+                        strip = new Vector[]{new Vector(block.getX() + 0.5, block.getY() + 0.05, block.getZ() + 0.2), null};
+                        strips.add(strip);
+                    }
+                    strip[1] = new Vector(block.getX() + 0.5, block.getY() + 0.05, block.getZ() + 0.8);
                 }
             }
+        }
+        if (!plain) {
+            Visuals.lines(player, "castle", strips, Material.LIME_CONCRETE, 0.08f, 25);
         }
     }
 

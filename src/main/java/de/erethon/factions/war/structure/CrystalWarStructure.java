@@ -9,6 +9,7 @@ import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.policy.FPolicy;
 import de.erethon.factions.region.WarRegion;
 import de.erethon.factions.util.FBroadcastUtil;
+import de.erethon.factions.util.Visuals;
 import de.erethon.factions.war.RegionalWarTracker;
 import de.erethon.factions.war.WarObjectiveUpgrade;
 import de.erethon.factions.war.entities.CrystalBody;
@@ -121,8 +122,10 @@ public class CrystalWarStructure extends WarStructure implements SiegeTarget {
         }
         if (body != null) {
             Location burst = getLocation().add(0, BURST_HEIGHT, 0);
-            burst.getWorld().spawnParticle(Particle.EXPLOSION, burst, 3, 0.6, 0.8, 0.6);
-            burst.getWorld().spawnParticle(Particle.BLOCK, burst, 120, 0.6, 0.9, 0.6, 0.1, Material.AMETHYST_CLUSTER.createBlockData());
+            Visuals.particles(burst, 32, viewer -> viewer.spawnParticle(Particle.EXPLOSION, burst, 3, 0.6, 0.8, 0.6));
+            Visuals.crumbs(burst, Material.AMETHYST_BLOCK, 120, 0.6, 0.9);
+            Visuals.pop(burst, "shadow", "flare", 1, 5, 7);
+            Visuals.scatter(burst, null, "shadow", "shard", 16, 5, 0.8f, 14);
             burst.getWorld().playSound(burst, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.BLOCKS, 1.5f, 1.3f);
             burst.getWorld().playSound(burst, org.bukkit.Sound.BLOCK_AMETHYST_CLUSTER_BREAK, SoundCategory.BLOCKS, 2f, 0.6f);
         }
@@ -249,7 +252,7 @@ public class CrystalWarStructure extends WarStructure implements SiegeTarget {
             model.hit();
         }
         Location middle = getLocation().add(0, BURST_HEIGHT, 0);
-        middle.getWorld().spawnParticle(Particle.BLOCK, middle, 14, 0.45, 0.7, 0.45, 0.05, Material.AMETHYST_CLUSTER.createBlockData());
+        Visuals.crumbs(middle, Material.AMETHYST_BLOCK, 14, 0.45, 0.7);
         // The emptier it is, the lower it sounds
         middle.getWorld().playSound(middle, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_HIT, SoundCategory.BLOCKS, 1.2f, (float) (0.6 + 0.8 * energy));
     }
