@@ -12,16 +12,16 @@ import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.WarRegion;
 import net.kyori.adventure.text.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.CombatEntry;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.bukkit.Location;
 import org.bukkit.GameMode;
-import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.craftbukkit.entity.CraftLivingEntity;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -76,14 +76,28 @@ public class WarListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onKill(PlayerDeathEvent event) {
-        ServerPlayer sKilled = ((CraftPlayer) event.getPlayer()).getHandle();
         FPlayer fKilled = plugin.getFPlayerCache().getByPlayer(event.getPlayer());
         Region deathRegion = fKilled.getCurrentRegion();
+        boolean late = plugin.getLoggedOutPlayers().isDyingLate(event.getPlayer());
+        // Whatever killed them, nobody loses items to the war. That also goes for who was killed while logged out, even if the fight is over by now.
+        if (late || War.isFoughtOver(deathRegion)) {
+            prepareWarRespawn(event, fKilled);
+        }
+        if (!late) {
+            creditKill(event.getPlayer(), fKilled, deathRegion);
+        }
+    }
+
+    /**
+     * Counts a kill for the killer, their helpers and the war.
+     *
+     * @param killed the player, or the body that stayed behind when they logged out
+     */
+    public void creditKill(org.bukkit.entity.LivingEntity killed, FPlayer fKilled, Region deathRegion) {
+        LivingEntity sKilled = ((CraftLivingEntity) killed).getHandle();
         boolean warGround = deathRegion != null && deathRegion.getType().isWarGround();
-        // Whatever killed them, nobody loses items to the war
-        prepareWarRespawn(event, fKilled, deathRegion);
         LivingEntity sKiller = sKilled.getKillCredit();
-        if (sKiller == null || !(sKiller.getBukkitEntity() instanceof Player killer) || killer == event.getPlayer()) {
+        if (sKiller == null || !(sKiller.getBukkitEntity() instanceof Player killer) || killer == killed) {
             return;
         }
         FPlayer fKiller = plugin.getFPlayerCache().getByPlayer(killer);
@@ -109,7 +123,7 @@ public class WarListener implements Listener {
         boolean defense = deathRegion instanceof WarRegion ownRegion && killerSide == ownRegion.getAlliance();
         if (plugin.getCurrentWarPhase().isInfluencingScoring()) {
             ScoringConfig scoring = plugin.getScoringConfig();
-            int earlier = killHistory.record(killer.getUniqueId(), event.getPlayer().getUniqueId(), System.currentTimeMillis(), scoring.getRepeatVictimMinutes() * 60_000L);
+            int earlier = killHistory.record(killer.getUniqueId(), fKilled.getUniqueId(), System.currentTimeMillis(), scoring.getRepeatVictimMinutes() * 60_000L);
             int killScore = defense ? scoring.getDefenseKillScore(earlier) : scoring.getKillScore(earlier);
             if (killScore > 0) {
                 plugin.getWar().getScore().add(killerSide, killScore, defense ? WarScoreType.DEFENSE : WarScoreType.PLAYER_KILL);
@@ -123,7 +137,7 @@ public class WarListener implements Listener {
         }
     }
 
-    private void countAssists(ServerPlayer killed, Player killer) {
+    private void countAssists(LivingEntity killed, Player killer) {
         Set<Player> assistants = new HashSet<>();
         for (CombatEntry entry : killed.getCombatTracker().entries) {
             Entity attacker = entry.source().getEntity();
@@ -136,10 +150,7 @@ public class WarListener implements Listener {
         }
     }
 
-    private void prepareWarRespawn(PlayerDeathEvent event, FPlayer fKilled, Region deathRegion) {
-        if (deathRegion == null || !deathRegion.getType().isWarGround() || !plugin.getCurrentWarPhase().isAllowPvP()) {
-            return;
-        }
+    private void prepareWarRespawn(PlayerDeathEvent event, FPlayer fKilled) {
         event.setKeepInventory(true);
         event.setKeepLevel(true);
         event.getDrops().clear();
@@ -165,7 +176,8 @@ public class WarListener implements Listener {
         }
     }
 
-    @EventHandler
+    // After QuestsXL, which sends everyone to their own respawn point
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
         PendingWarRespawn pending = pendingWarRespawns.remove(event.getPlayer().getUniqueId());
         if (pending == null) {

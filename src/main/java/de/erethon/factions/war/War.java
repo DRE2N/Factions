@@ -60,6 +60,11 @@ public class War {
         }
     }
 
+    /** Whether the alliances fight over a region right now. Who dies there keeps their items, who logs out there can still be killed. */
+    public static boolean isFoughtOver(@Nullable Region region) {
+        return region != null && region.getType().isWarGround() && plugin.getCurrentWarPhase().isAllowPvP();
+    }
+
     /** Enters the current war phase. Needs the plugin to know this war already. */
     public void start() {
         if (score == null) {

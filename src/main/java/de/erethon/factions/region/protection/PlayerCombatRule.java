@@ -5,9 +5,12 @@ import de.erethon.factions.entity.Relation;
 import de.erethon.factions.player.FPlayer;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionMode;
+import de.erethon.hecate.arenas.ArenaFights;
 import de.erethon.spellbook.api.Hostility;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Whether one player may fight another. Damage and everything else a skill does to a player, such as pulls, stuns
@@ -34,8 +37,27 @@ public final class PlayerCombatRule implements Hostility.Rule {
         Hostility.addRule(INSTANCE);
     }
 
+    /** Opponents in a running arena match fight each other, whatever their alliances are and wherever the arena is. */
+    public static boolean areArenaOpponents(Player attacker, Player defender) {
+        return Bukkit.getPluginManager().isPluginEnabled("Hecate") && Arenas.areOpponents(attacker, defender);
+    }
+
+    /** On its own, so that the class of Hecate is only needed with Hecate. */
+    private static final class Arenas {
+        private static boolean areOpponents(Player attacker, Player defender) {
+            return ArenaFights.areOpponents(attacker, defender);
+        }
+    }
+
     public static Verdict judge(FPlayer attacker, FPlayer defender) {
-        Region defenderRegion = defender.getCurrentRegion();
+        if (areArenaOpponents(attacker.getPlayer(), defender.getPlayer())) {
+            return Verdict.ALLOWED;
+        }
+        return judge(attacker, defender, defender.getCurrentRegion());
+    }
+
+    /** @param defenderRegion where the defender, or the body they left behind, is */
+    public static Verdict judge(FPlayer attacker, FPlayer defender, @Nullable Region defenderRegion) {
         if (defenderRegion != null) {
             RegionMode mode = defenderRegion.getMode();
             if (mode == RegionMode.PVE || mode == RegionMode.SAFE_ZONE) {
@@ -55,13 +77,20 @@ public final class PlayerCombatRule implements Hostility.Rule {
     /** Creatures are not judged here: a monster may pull a player anywhere, and what players do to creatures is damage. */
     @Override
     public boolean allows(LivingEntity actor, LivingEntity target) {
-        if (!(actor instanceof Player attacker) || !(target instanceof Player defender)) {
+        if (!(actor instanceof Player attacker)) {
             return true;
         }
         Factions plugin = Factions.get();
+        FPlayer loggedOut = target instanceof Player ? null : plugin.getLoggedOutPlayers().getPlayerOf(target);
+        if (loggedOut == null && !(target instanceof Player)) {
+            return true;
+        }
         if (plugin.getFConfig().isExcludedWorld(attacker.getWorld())) {
             return true;
         }
-        return judge(plugin.getFPlayerCache().getByPlayer(attacker), plugin.getFPlayerCache().getByPlayer(defender)) == Verdict.ALLOWED;
+        FPlayer fAttacker = plugin.getFPlayerCache().getByPlayer(attacker);
+        Verdict verdict = loggedOut != null ? judge(fAttacker, loggedOut, plugin.getRegionManager().getRegionByLocation(target.getLocation()))
+                : judge(fAttacker, plugin.getFPlayerCache().getByPlayer((Player) target));
+        return verdict == Verdict.ALLOWED;
     }
 }

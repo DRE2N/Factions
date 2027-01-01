@@ -57,20 +57,7 @@ public class FPlayerListener implements Listener {
 
     @EventHandler
     public void onLogout(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
-        questScaledLevels.remove(player.getUniqueId());
-        FPlayer fPlayer = plugin.getFPlayerCache().getByPlayerIfCached(player);
-        if (fPlayer == null) {
-            return;
-        }
-        Region region = fPlayer.getLastRegion();
-        // If the player is in a warzone, spawn a LoggedOutPlayer entity so that the player can be killed
-        /*if (region != null && (region.getMode() == RegionMode.PVP || region.getMode() == RegionMode.PVPVE)) {
-            CraftWorld world = (CraftWorld) region.getWorld();
-            ServerLevel level = world.getHandle();
-            LoggedOutPlayer loggedOutPlayer = new LoggedOutPlayer(level, player);
-            level.addFreshEntity(loggedOutPlayer);
-        }*/
+        questScaledLevels.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler

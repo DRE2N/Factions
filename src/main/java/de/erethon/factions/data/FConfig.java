@@ -85,6 +85,7 @@ public class FConfig extends EConfig {
     private int effectsPerTick = 5;
 
     /* War */
+    private int loggedOutBodySeconds = 60; // 0 to turn it off
     private long warCastleRestoreInterval = TickUtil.MINUTE;
     private int warMaximumOccupiedRegions = 2;
     private double warScorePerKill = 5.0;
@@ -154,6 +155,7 @@ public class FConfig extends EConfig {
         initValue("taxConversionRate", taxConversionRate);
         initValue("ticksPerBuildingTick", ticksPerBuildingTick);
         initValue("effectsPerTick", effectsPerTick);
+        initValue("war.loggedOutBodySeconds", loggedOutBodySeconds);
         initValue("war.castleRestoreInterval", warCastleRestoreInterval);
         initValue("war.maximumOccupiedRegions", warMaximumOccupiedRegions);
         initValue("war.scorePerKill", warScorePerKill);
@@ -232,6 +234,8 @@ public class FConfig extends EConfig {
         taxConversionRate = config.getDouble("taxConversionRate", taxConversionRate);
         ticksPerBuildingTick = config.getInt("ticksPerBuildingTick", ticksPerBuildingTick);
         effectsPerTick = config.getInt("effectsPerTick", effectsPerTick);
+        // Players are only kept in memory for five minutes after they left
+        loggedOutBodySeconds = Math.clamp(config.getInt("war.loggedOutBodySeconds", loggedOutBodySeconds), 0, 240);
         warCastleRestoreInterval = config.getLong("war.castleRestoreInterval", warCastleRestoreInterval);
         warMaximumOccupiedRegions = config.getInt("war.maximumOccupiedRegions", warMaximumOccupiedRegions);
         warScorePerKill = config.getDouble("war.scorePerKill", warScorePerKill);
@@ -455,6 +459,11 @@ public class FConfig extends EConfig {
     }
     public int getEffectsPerTick() {
         return effectsPerTick;
+    }
+
+    /** How long players stay behind as a body when they log out where the war is fought. */
+    public int getLoggedOutBodySeconds() {
+        return loggedOutBodySeconds;
     }
 
     public long getWarCastleRestoreInterval() {

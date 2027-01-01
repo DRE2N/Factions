@@ -58,24 +58,27 @@ public class EntityProtectionListener implements Listener {
             return;
         }
         Entity damaged = event.getEntity();
-        if (!(damaged instanceof Player damagedPlayer)) {
+        FPlayer loggedOut = damaged instanceof Player ? null : plugin.getLoggedOutPlayers().getPlayerOf(damaged);
+        if (loggedOut == null && !(damaged instanceof Player)) {
             forbidIfInProtectedTerritory(event, attacker, damaged, FMessage.PROTECTION_CANNOT_ATTACK_FACTION, FMessage.PROTECTION_CANNOT_DESTROY_FACTION);
             return;
         }
         FPlayer fAttacker = plugin.getFPlayerCache().getByPlayer(attacker);
-        FPlayer fDefender = plugin.getFPlayerCache().getByPlayer(damagedPlayer);
+        FPlayer fDefender = loggedOut != null ? loggedOut : plugin.getFPlayerCache().getByPlayer((Player) damaged);
+        Region defenderRegion = plugin.getRegionManager().getRegionByLocation(damaged.getLocation());
         // The same answer decides what skills may do to a player besides damage.
-        PlayerCombatRule.Verdict verdict = PlayerCombatRule.judge(fAttacker, fDefender);
+        PlayerCombatRule.Verdict verdict = loggedOut != null ? PlayerCombatRule.judge(fAttacker, fDefender, defenderRegion)
+                : PlayerCombatRule.judge(fAttacker, fDefender);
         if (verdict != PlayerCombatRule.Verdict.ALLOWED) {
             event.setCancelled(true);
             fAttacker.sendActionBarMessage((verdict == PlayerCombatRule.Verdict.WRONG_PHASE ? FMessage.PROTECTION_CANNOT_ATTACK_IN_CURRENT_PHASE
                     : FMessage.PROTECTION_CANNOT_ATTACK_PLAYER).message(fDefender.getDisplayMembership()));
             return;
         }
-        if (fAttacker.getRelation(fDefender) != Relation.ENEMY) {
+        // An arena is fair, whoever owns the land
+        if (fAttacker.getRelation(fDefender) != Relation.ENEMY || damaged instanceof Player player && PlayerCombatRule.areArenaOpponents(attacker, player)) {
             return;
         }
-        Region defenderRegion = fDefender.getCurrentRegion();
         Alliance dAlliance = fDefender.getAlliance();
         if (defenderRegion == null || defenderRegion.getAlliance() != dAlliance) {
             return;
