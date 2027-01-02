@@ -3,7 +3,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
 #rhea-page { position: relative; width: 700px; height: 360px; overflow: hidden; color: #f1ece2;
-  font: 13px/15px Alegreya, sans-serif; background: linear-gradient(#0b1013b0, #0b1013d8), url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
+  font: 13px/15px Alegreya, sans-serif; background: url('assets/paint-backdrop.png') 0 0 / 100% 100%; }
+/* Ink keeps the title readable on the painted sky. */
+header::before { content: ''; position: absolute; left: 130px; top: 0; width: 440px; height: 47px; background: url('assets/paint-title.png') center / 100% 100%; }
 
 /* Leads back, or closes the page if it was opened directly. */
 .back { position: absolute; left: 13px; top: 9px; width: 28px; height: 28px; cursor: pointer;
@@ -13,17 +15,16 @@ html, body { margin: 0; background: transparent; }
 .subtitle { position: absolute; left: 50px; top: 27px; width: 600px; height: 17px; text-align: center; align-content: center;
   font-size: 14px; line-height: 17px; color: #d5d9d6; }
 
-.alliance { position: absolute; top: 49px; width: 220px; height: 284px; border: 1px solid #0a0d0f; outline: 1px solid var(--edge); outline-offset: -3px;
-  background: linear-gradient(var(--deep) 100px, #0d1214 280px); box-shadow: 0 0 7px #000c; }
-.a0 { left: 12px; --color: #d0353b; --edge: #a8484a; --deep: #3a1216; }
-.a1 { left: 240px; --color: #3f9a4d; --edge: #58955f; --deep: #123020; }
-.a2 { left: 468px; --color: #3b6fe0; --edge: #5b7dc4; --deep: #131f45; }
+.alliance { position: absolute; top: 49px; width: 220px; height: 284px; isolation: isolate; --sheet: url('assets/paint-sheet-banner.png'); }
+/* A stroke in the color of the alliance, and on top of it a torn sheet with its picture. */
+.alliance::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--edge); mask: var(--sheet) center / 100% 100%; transform: translate(1.5px, 2px); }
+.alliance::after { content: ''; position: absolute; inset: 0 2px 2px 0; z-index: -1; mask: var(--sheet) center / 100% 100%;
+  background: linear-gradient(200deg, #0a0d0fe0, transparent 52px) 0 0 / 100% 132px no-repeat, linear-gradient(#0a0d0f90, transparent 36px, transparent 60px, var(--deep) 130px) 0 0 / 100% 132px no-repeat,
+    var(--art) 0 0 / 100% 132px no-repeat, url('assets/paint-grain.png') 0 0 / 482px 152px, linear-gradient(var(--deep) 130px, color-mix(in srgb, var(--deep) 45%, #0d1214) 280px); }
+.a0 { left: 12px; --art: url('assets/paint-alliance-0.webp'); --color: #d0353b; --edge: #a8484a; --deep: #3a1216; }
+.a1 { left: 240px; --art: url('assets/paint-alliance-1.webp'); --color: #3f9a4d; --edge: #58955f; --deep: #123020; }
+.a2 { left: 468px; --art: url('assets/paint-alliance-2.webp'); --color: #3b6fe0; --edge: #5b7dc4; --deep: #131f45; }
 .alliance > * { position: absolute; }
-/* The picture runs out into the color of the alliance. */
-.art { left: 2px; top: 2px; width: 214px; height: 114px; background: center / cover no-repeat; }
-.a0 .art { background-image: linear-gradient(#0a0d0fd0, transparent 32%, transparent 45%, var(--deep) 98%), url('assets/alliance-0.png'); }
-.a1 .art { background-image: linear-gradient(#0a0d0fd0, transparent 32%, transparent 45%, var(--deep) 98%), url('assets/alliance-1.png'); }
-.a2 .art { background-image: linear-gradient(#0a0d0fd0, transparent 32%, transparent 45%, var(--deep) 98%), url('assets/alliance-2.png'); }
 .arms { left: 77px; top: 53px; width: 64px; height: 64px; image-rendering: pixelated; filter: drop-shadow(0 2px 3px #000); }
 .tag { left: 8px; top: 7px; width: 202px; height: 16px; text-align: right; font-weight: 700; }
 .name { left: 5px; top: 117px; width: 208px; height: 20px; text-align: center; align-content: center;
